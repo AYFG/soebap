@@ -1,0 +1,27 @@
+{
+  "description": "볼륨 = 볼륨에 쓰는 무게 × 횟수. 워밍업은 0으로 봅니다.",
+  "tolerance": 0.001,
+  "sets": [
+    {"name":"바벨은 적은 무게 그대로","input":{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":60,"reps":12,"isWarmup":false,"bodyWeightAvgKg":null},"expected":720},
+    {"name":"덤벨은 한 손 무게의 2배","input":{"equipment":"DUMBBELL","bodyPart":"SHOULDERS","weightKg":20,"reps":10,"isWarmup":false,"bodyWeightAvgKg":null},"expected":400},
+    {"name":"기타는 기구에 적힌 무게","input":{"equipment":"OTHER","bodyPart":"BACK","weightKg":45,"reps":10,"isWarmup":false,"bodyWeightAvgKg":null},"expected":450},
+    {"name":"소수 무게","input":{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":62.5,"reps":8,"isWarmup":false,"bodyWeightAvgKg":null},"expected":500},
+    {"name":"13회 이상도 넣는다","input":{"equipment":"OTHER","bodyPart":"LEGS","weightKg":50,"reps":20,"isWarmup":false,"bodyWeightAvgKg":null},"expected":1000},
+    {"name":"맨몸 0은 체중만","input":{"equipment":"BODYWEIGHT","bodyPart":"BACK","weightKg":0,"reps":8,"isWarmup":false,"bodyWeightAvgKg":70},"expected":560},
+    {"name":"맨몸에 10kg을 달면 체중에 더한다","input":{"equipment":"BODYWEIGHT","bodyPart":"BACK","weightKg":10,"reps":8,"isWarmup":false,"bodyWeightAvgKg":70},"expected":640},
+    {"name":"보조로 20kg을 덜면 체중에서 뺀다","input":{"equipment":"BODYWEIGHT","bodyPart":"CHEST","weightKg":-20,"reps":8,"isWarmup":false,"bodyWeightAvgKg":70},"expected":400},
+    {"name":"체중 평균이 없는 맨몸은 null","input":{"equipment":"BODYWEIGHT","bodyPart":"BACK","weightKg":10,"reps":8,"isWarmup":false,"bodyWeightAvgKg":null},"expected":null},
+    {"name":"맨몸 복근은 더한 무게만","input":{"equipment":"BODYWEIGHT","bodyPart":"ABS","weightKg":5,"reps":15,"isWarmup":false,"bodyWeightAvgKg":70},"expected":75},
+    {"name":"맨몸 복근은 체중 평균이 없어도 계산한다","input":{"equipment":"BODYWEIGHT","bodyPart":"ABS","weightKg":0,"reps":20,"isWarmup":false,"bodyWeightAvgKg":null},"expected":0},
+    {"name":"기구를 쓰는 복근은 기구에 적힌 무게","input":{"equipment":"OTHER","bodyPart":"ABS","weightKg":30,"reps":15,"isWarmup":false,"bodyWeightAvgKg":null},"expected":450},
+    {"name":"워밍업은 0","input":{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":40,"reps":10,"isWarmup":true,"bodyWeightAvgKg":null},"expected":0},
+    {"name":"체중 평균이 없는 맨몸도 워밍업은 0","input":{"equipment":"BODYWEIGHT","bodyPart":"BACK","weightKg":0,"reps":5,"isWarmup":true,"bodyWeightAvgKg":null},"expected":0},
+    {"name":"0회는 0","input":{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":60,"reps":0,"isWarmup":false,"bodyWeightAvgKg":null},"expected":0}
+  ],
+  "totals": [
+    {"name":"워밍업을 빼고 더한다","input":[{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":40,"reps":10,"isWarmup":true,"bodyWeightAvgKg":null},{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":60,"reps":12,"isWarmup":false,"bodyWeightAvgKg":null},{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":60,"reps":10,"isWarmup":false,"bodyWeightAvgKg":null}],"expected":1320},
+    {"name":"기구가 섞인 하루","input":[{"equipment":"BARBELL","bodyPart":"CHEST","weightKg":60,"reps":10,"isWarmup":false,"bodyWeightAvgKg":null},{"equipment":"DUMBBELL","bodyPart":"CHEST","weightKg":20,"reps":10,"isWarmup":false,"bodyWeightAvgKg":null},{"equipment":"BODYWEIGHT","bodyPart":"CHEST","weightKg":0,"reps":10,"isWarmup":false,"bodyWeightAvgKg":70},{"equipment":"OTHER","bodyPart":"TRICEPS","weightKg":25,"reps":12,"isWarmup":false,"bodyWeightAvgKg":null}],"expected":2000},
+    {"name":"계산할 수 없는 세트는 뺀다","input":[{"equipment":"BARBELL","bodyPart":"BACK","weightKg":100,"reps":5,"isWarmup":false,"bodyWeightAvgKg":null},{"equipment":"BODYWEIGHT","bodyPart":"BACK","weightKg":0,"reps":8,"isWarmup":false,"bodyWeightAvgKg":null}],"expected":500},
+    {"name":"세트가 없으면 0","input":[],"expected":0}
+  ]
+}

@@ -7,12 +7,13 @@ soebap/
 ├─ apps/
 │  ├─ mobile/     # Expo
 │  └─ server/     # Spring Boot
+├─ fixtures/      # 앱과 서버가 함께 쓰는 계산 테스트 데이터
 └─ docs/
 ```
 
 - 휴대폰의 SQLite가 원본이고 서버는 사본입니다. → [ADR 0001](adr/0001-phone-is-source-of-truth.md)
 - API 규격은 서버의 OpenAPI 문서가 기준이며, 앱의 TypeScript 타입은 여기서 생성합니다.
-- 1RM과 7일 평균은 앱과 서버에 각각 구현하고, 같은 테스트 데이터로 결과가 일치하는지 검사합니다. 무게 제안은 앱에만 있습니다.
+- 1RM, 7일 평균, 볼륨은 앱과 서버에 각각 구현하고, [같은 테스트 데이터](../fixtures/README.md)로 결과가 일치하는지 검사합니다. 무게 제안은 앱에만 있습니다.
 
 ## 앱
 
