@@ -118,3 +118,5 @@ export const cancelRestNotifications = () => notifee.cancelAllNotifications([ID.
 export const cancelRestCountdown = () => notifee.cancelNotification(ID.countdown);
 export const cancelRestEnd = () => notifee.cancelNotification(ID.restEnd);
 export const cancelIdleReminder = () => notifee.cancelNotification(ID.idle);
+
+export { openNotificationSettings, useNotificationsBlocked } from './use-blocked';

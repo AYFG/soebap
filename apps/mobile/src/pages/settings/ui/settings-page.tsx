@@ -13,6 +13,7 @@ import {
 } from '@/entities/setting';
 import { setHabitualSkip } from '@/features/skip-meal';
 import { localDate } from '@/shared/lib';
+import { openNotificationSettings, useNotificationsBlocked } from '@/shared/notifications';
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 const LABELS: Record<NotificationSetting, string> = {
@@ -33,6 +34,7 @@ export function SettingsPage() {
   const router = useRouter();
   const { data: settings } = useQuery(notificationSettingsQuery);
   const { data: skips } = useQuery(habitualSkipsQuery);
+  const blocked = useNotificationsBlocked();
   const { data: connection } = useQuery(connectionQuery);
   return (
     <Screen>
@@ -68,6 +70,13 @@ export function SettingsPage() {
           })}
         </View>
         <Txt className="px-6 pb-2 pt-8 text-muted">알림</Txt>
+        {blocked ? (
+          <View className="border-b border-line px-6 pb-4 pt-1">
+            <Txt className="text-lg font-semibold">휴대폰에서 쇠밥의 알림이 꺼져 있습니다</Txt>
+            <Txt className="mt-1 text-muted">화면이 꺼져 있으면 휴식이 끝나도 진동과 소리가 나지 않습니다.</Txt>
+            <Button label="휴대폰 설정 열기" variant="line" className="mt-3" onPress={openNotificationSettings} />
+          </View>
+        ) : null}
         {settings
           ? NOTIFICATION_SETTINGS.map((key) => (
               <Pressable

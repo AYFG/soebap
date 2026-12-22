@@ -1,12 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { routinesQuery } from '@/entities/routine';
+import { NOTIFICATION_SETTINGS, notificationSettingsQuery } from '@/entities/setting';
 import { activeWorkoutQuery } from '@/entities/workout';
 import { startWorkout } from '@/features/start-workout';
-import { requestNotificationPermission } from '@/shared/notifications';
+import { openNotificationSettings, requestNotificationPermission, useNotificationsBlocked } from '@/shared/notifications';
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 import { NextRoutineCard } from '@/widgets/next-routine-card';
 
@@ -14,6 +15,8 @@ export function HomePage() {
   const router = useRouter();
   const { data } = useQuery(routinesQuery);
   const { data: active } = useQuery(activeWorkoutQuery);
+  const { data: notifications } = useQuery(notificationSettingsQuery);
+  const blocked = useNotificationsBlocked();
   /** 다음 차례가 아닌 루틴을 골랐을 때만. 차례가 바뀌면 버린다. */
   const [picked, setPicked] = useState<{ id: string; nextId: string } | null>(null);
 
@@ -31,6 +34,9 @@ export function HomePage() {
     router.push('/workout');
     void requestNotificationPermission();
   };
+
+  // 앱에서 알림을 모두 껐으면 알리지 않는다.
+  const warnBlocked = blocked && !!notifications && NOTIFICATION_SETTINGS.some((k) => notifications[k]);
 
   return (
     <Screen>
@@ -56,6 +62,13 @@ export function HomePage() {
         </View>
       )}
       <View className="px-6">
+        {warnBlocked ? (
+          <Pressable accessibilityRole="button" className="min-h-[48px] justify-center pb-3 active:opacity-60" onPress={openNotificationSettings}>
+            <Txt className="text-muted">
+              알림이 꺼져 있어 휴식 끝을 알릴 수 없습니다. <Txt className="font-semibold text-ink">설정 열기</Txt>
+            </Txt>
+          </Pressable>
+        ) : null}
         {active ? (
           <Button label="이어서 하기" variant="solid" onPress={() => router.push('/workout')} />
         ) : selectedId ? (
