@@ -31,12 +31,12 @@ apps/mobile/
 
 | 레이어 | 슬라이스 |
 |---|---|
-| pages | `home` `active-workout` `workout-history` `cardio` `meals` `progress` `routines` `settings` |
-| widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `meal-day-list` `progress-chart` `goal-summary` |
+| pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `routines` `settings` |
+| widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` |
 | features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
-| features: 기록 | `log-cardio` `log-meal` `skip-meal` `analyze-meal-photo` `reuse-meal` `log-body-weight` |
-| features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `restore-data` |
-| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `body-weight` `goal` `setting` |
+| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo`(4단계) `confirm-meal-photo` `reuse-meal` `log-body-weight` |
+| features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` |
+| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` |
 
 - 레이어 규칙은 Steiger로 검사합니다.
 - 세트 완료와 휴식 타이머처럼 서로 이어지는 기능은 `exercise-card` 위젯에서 연결합니다.
@@ -65,6 +65,10 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | NativeWind / Tailwind CSS | 4.2 / 3.4 (NativeWind 4가 3만 지원) |
 | Steiger / FSD 플러그인 | 0.11 / 0.9 |
 | 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
+| 카메라와 QR / 앨범 | expo-camera 58.0 / expo-image-picker 58.0 |
+| 기기 토큰 / 통신 상태 | expo-secure-store 58.0 / expo-network 58.0 |
+| 그래프 | react-native-svg 15.16 |
+| API 타입 생성 | openapi-typescript 7.13 |
 | 끌어서 순서 바꾸기 | react-native-reorderable-list 0.18 |
 | 테스트 | Vitest 5.1. DB는 Node.js 내장 SQLite로 대신함 |
 | ESLint | 9.39 (Expo 설정 기준) |
@@ -142,6 +146,7 @@ Kafka, Redis, 마이크로서비스, 모듈별 DB 분리. 현재 이것들이 �
 | Gradle | 9.9.4 | 최신 안정 버전 |
 | Spring AI | 2.1.1 | Spring Boot 4.2용. MCP 서버를 상태 없는 방식(`STATELESS`)으로 씀 |
 | mcp-security | 0.1.15 | Spring AI 2.1용. 아직 1.0 전이라 올릴 때 아래 항목을 다시 확인 |
+| anthropic-java | 3.26.0 | Claude API 공식 SDK. 실행 파일이 약 60MB 커짐 |
 | webauthn4j-test | 0.32.1 | Spring Security의 패스키 기능과 같은 버전. 테스트에만 씀 |
 
 Hibernate, Flyway, Testcontainers, MariaDB 드라이버는 Spring Boot가 정한 버전을 씁니다.

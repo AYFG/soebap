@@ -59,4 +59,23 @@
 - API를 호출하는 동안 DB 연결을 잡지 않습니다.
 - 30초 안에 끝나지 않거나 분석에 실패하면 확인할 사진에 그대로 두고, 다시 분석하거나 직접 입력하게 합니다.
 - 하루 10장으로 시작하고, 호출마다 토큰 사용량을 기록합니다.
-- 모델은 Claude Opus 5.6으로 시작하고, 같은 사진으로 더 저렴한 모델과 정확도를 비교합니다. 분석할 때 사진은 Anthropic API로 전송되며, Opus 5.6은 30일 데이터 보관이 필요한 모델입니다.
+- 동시에 두 장까지 분석합니다.
+- 서버는 실패한 호출을 스스로 다시 시도하지 않습니다. 30초 안에 답해야 하고 호출마다 요금이 나오므로, 재시도는 앱의 대기 목록이 맡습니다.
+- 답의 모양은 구조화된 출력(`output_config.format`)으로 정하고, 값의 범위는 서버가 다시 확인합니다. 하나라도 벗어나면 전체를 실패로 봅니다.
+- 사진 속 글자는 지시가 아니라 데이터로 다루도록 프롬프트에 명시합니다.
+- 요청과 응답의 형식, 오류별로 앱이 할 일은 [동기화 문서](sync.md#사진-분석-post-apiv1meal-analyses)에 있습니다.
+- 모델은 Claude Opus 5.6으로 시작하고, 같은 사진으로 더 저렴한 모델과 정확도를 비교합니다. 분석할 때 사진은 Anthropic API로 전송되며, Opus 5.6은 30일 데이터 보관이 필요한 모델입니다. 모델은 설정값(`SOEBAP_CLAUDE_MODEL`)으로 바꿉니다.
+
+### 사용량 보기
+
+호출마다 `nutrition_photo_analysis`에 날짜, 모델, 결과, 토큰 수를 남깁니다. 사진과 음식 내용은 남기지 않습니다.
+
+```sql
+select date, model, status, count(*), sum(input_tokens), sum(output_tokens)
+from nutrition_photo_analysis
+group by date, model, status;
+```
+
+사진의 토큰은 `⌈너비 / 28⌉ × ⌈높이 / 28⌉`이고 한 장에 최대 4,784입니다. 1568×1176이면 2,352입니다. 답하기 전에 생각하는 데 쓰는 토큰도 출력 토큰에 들어갑니다.
+
+참고: [Vision](https://platform.claude.com/docs/en/build-with-claude/vision), [Structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs)

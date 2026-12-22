@@ -50,6 +50,46 @@
         }
       }
     },
+    "/api/v1/meal-analyses" : {
+      "post" : {
+        "tags" : [ "meal-analysis-controller" ],
+        "summary" : "음식 사진 한 장을 분석한다. 결과는 저장하지 않는다",
+        "operationId" : "analyzeMealPhoto",
+        "requestBody" : {
+          "content" : {
+            "image/jpeg" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealAnalysis"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/pair" : {
       "post" : {
         "tags" : [ "device-pairing-controller" ],
@@ -211,6 +251,48 @@
           }
         },
         "required" : [ "applied", "rejected" ]
+      },
+      "AnalyzedFood" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "confidence" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          }
+        },
+        "required" : [ "amount", "confidence", "kcal", "name", "proteinG" ]
+      },
+      "MealAnalysis" : {
+        "type" : "object",
+        "properties" : {
+          "foods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnalyzedFood"
+            }
+          }
+        },
+        "required" : [ "foods" ]
       },
       "PairRequest" : {
         "type" : "object",
