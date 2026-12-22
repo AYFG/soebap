@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "쇠밥",
+    "slug": "soebap",
+    "scheme": "soebap",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#121212",
+    "platforms": ["android"],
+    "android": {
+      "package": "dev.soebap.app",
+      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.VIBRATE", "android.permission.USE_EXACT_ALARM"],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      ["expo-router", { "root": "app" }],
+      "expo-sqlite",
+      "expo-system-ui",
+      ["expo-splash-screen", { "backgroundColor": "#121212" }],
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Pretendard-Regular.otf",
+            "./assets/fonts/Pretendard-SemiBold.otf",
+            "./assets/fonts/Pretendard-ExtraBold.otf"
+          ]
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": true }
+  }
+}

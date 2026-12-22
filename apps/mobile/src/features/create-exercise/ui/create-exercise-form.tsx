@@ -1,0 +1,63 @@
+import { useState } from 'react';
+import { ScrollView, TextInput, View } from 'react-native';
+
+import {
+  BODY_PART_LABELS,
+  BODY_PARTS,
+  createExercise,
+  EQUIPMENT_LABELS,
+  EQUIPMENTS,
+  type BodyPart,
+  type Equipment,
+} from '@/entities/exercise';
+import { colors, fonts } from '@/shared/config';
+import { Button, Txt } from '@/shared/ui';
+
+export function CreateExerciseForm({ onCreated }: { onCreated: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [bodyPart, setBodyPart] = useState<BodyPart>('CHEST');
+  const [equipment, setEquipment] = useState<Equipment>('BARBELL');
+  const trimmed = name.trim();
+  return (
+    <View className="flex-1 px-6">
+      <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
+        <TextInput
+          autoFocus
+          accessibilityLabel="종목 이름"
+          placeholder="종목 이름"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.ink}
+          maxLength={50}
+          value={name}
+          onChangeText={setName}
+          style={{
+            minHeight: 56,
+            fontSize: 24,
+            fontFamily: fonts.semibold,
+            color: colors.ink,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.line,
+          }}
+        />
+        <Txt className="mb-2 mt-6 text-muted">부위</Txt>
+        <View className="flex-row flex-wrap gap-2">
+          {BODY_PARTS.map((p) => (
+            <Button key={p} label={BODY_PART_LABELS[p]} variant="line" selected={p === bodyPart} onPress={() => setBodyPart(p)} />
+          ))}
+        </View>
+        <Txt className="mb-2 mt-6 text-muted">기구</Txt>
+        <View className="flex-row flex-wrap gap-2">
+          {EQUIPMENTS.map((e) => (
+            <Button key={e} label={EQUIPMENT_LABELS[e]} variant="line" selected={e === equipment} onPress={() => setEquipment(e)} />
+          ))}
+        </View>
+      </ScrollView>
+      <Button
+        label="추가"
+        variant="solid"
+        disabled={trimmed === ''}
+        onPress={() => onCreated(createExercise({ name: trimmed, bodyPart, equipment }))}
+      />
+    </View>
+  );
+}

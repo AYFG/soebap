@@ -1,0 +1,45 @@
+import { adjustRest } from '@/entities/exercise';
+import { getActiveWorkout, REST_CLEARED, touchState, type WorkoutState } from '@/entities/workout';
+import { transact } from '@/shared/db';
+
+/** 휴식이 끝난 뒤 화면 색이 바뀌어 있는 시간 */
+export const REST_DONE_MS = 10_000;
+
+export type RestPhase =
+  | { kind: 'NONE' }
+  | { kind: 'RESTING'; remainingSeconds: number; remainingRatio: number }
+  | { kind: 'DONE' };
+
+type RestState = Pick<WorkoutState, 'restStartedAt' | 'restEndsAt' | 'lastInputAt'>;
+
+/** 저장된 시각만으로 지금 상태를 구한다. 앱이 꺼졌다 켜져도 정확하다. */
+export function restPhase({ restStartedAt, restEndsAt, lastInputAt }: RestState, now: number): RestPhase {
+  if (restStartedAt === null || restEndsAt === null) return { kind: 'NONE' };
+  const remaining = restEndsAt - now;
+  if (remaining > 0) {
+    return {
+      kind: 'RESTING',
+      remainingSeconds: Math.ceil(remaining / 1000),
+      remainingRatio: Math.min(1, remaining / (restEndsAt - restStartedAt)),
+    };
+  }
+  return -remaining < REST_DONE_MS && lastInputAt < restEndsAt ? { kind: 'DONE' } : { kind: 'NONE' };
+}
+
+/** 이번 휴식을 늘리거나 줄이고, 그 종목의 휴식 시간으로 기억한다. */
+export function adjustRestTimer(deltaSeconds: number, now = Date.now()): void {
+  transact(() => {
+    const active = getActiveWorkout();
+    if (!active?.state.restEndsAt) return;
+    const { restSetId, restEndsAt } = active.state;
+    const rested = active.exercises.find((e) => [...e.sets, ...e.warmups].some((s) => s.id === restSetId));
+    if (!rested) return;
+    const applied = adjustRest(rested.exerciseId, deltaSeconds);
+    touchState(active.session.id, now, { restEndsAt: restEndsAt + applied * 1000 });
+  });
+}
+
+export function endRest(now = Date.now()): void {
+  const active = getActiveWorkout();
+  if (active) touchState(active.session.id, now, REST_CLEARED);
+}

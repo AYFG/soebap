@@ -1,0 +1,208 @@
+import { eq } from 'drizzle-orm';
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+
+import { listExercises, seedExercises, updateExercise } from '@/entities/exercise';
+import {
+  addRoutineExercises,
+  createRoutine,
+  getNextRoutineId,
+  listRoutines,
+  reorderRoutineExercises,
+  setRoutineDeleted,
+  setRoutineExerciseDeleted,
+  updateRoutineExercise,
+} from '@/entities/routine';
+import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, reopenSession } from '@/entities/workout';
+import { getExerciseHistory } from '@/entities/workout-set';
+import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
+import { adjustRestTimer, endRest, restPhase } from '@/features/control-rest-timer';
+import { finishAbandonedWorkout, finishWorkout } from '@/features/finish-workout';
+import { confirmOrder, reorderExercises } from '@/features/reorder-exercises';
+import { setExerciseSkipped } from '@/features/skip-exercise';
+import { startWorkout } from '@/features/start-workout';
+import { swapExercise } from '@/features/swap-exercise';
+import { db, migrateDatabase, schema } from '@/shared/db';
+
+const T0 = new Date(2030, 0, 1, 19).getTime();
+const MIN = 60_000;
+
+const exerciseId = (name: string) => listExercises().find((e) => e.name === name)!.id;
+
+function makeRoutine(...names: string[]) {
+  const id = createRoutine();
+  addRoutineExercises(id, names.map(exerciseId));
+  for (const e of listRoutines().find((r) => r.id === id)!.exercises) updateRoutineExercise(e.id, { targetSets: 2 });
+  return id;
+}
+
+const current = () => currentExercise(getActiveWorkout()!.exercises)!;
+const lift = (at: number, over: object = {}) =>
+  completeSet({ sessionExerciseId: current().id, weightKg: 60, reps: 10, isWarmup: false, rpe: 8, ...over }, at);
+
+beforeAll(async () => {
+  await migrateDatabase();
+});
+
+beforeEach(() => {
+  for (const t of [
+    schema.localWorkoutState,
+    schema.workoutSet,
+    schema.workoutSessionExercise,
+    schema.workoutSession,
+    schema.workoutRoutineExercise,
+    schema.workoutRoutine,
+    schema.workoutExercise,
+  ]) {
+    db.delete(t).run();
+  }
+  seedExercises();
+});
+
+test('기본 종목은 한 번만 넣는다', () => {
+  seedExercises();
+  expect(listExercises()).toHaveLength(35);
+});
+
+test('루틴 이름은 부위로 짓고, 순서를 바꾸거나 종목을 지우면 다시 짓는다', () => {
+  const id = makeRoutine('케이블 푸시다운', '벤치프레스', '오버헤드프레스', '딥스');
+  const routine = () => listRoutines().find((r) => r.id === id)!;
+  expect(routine().name).toBe('가슴·어깨·삼두');
+  const ids = routine().exercises.map((e) => e.id);
+  reorderRoutineExercises(id, [...ids].reverse());
+  expect(routine().name).toBe('삼두·어깨·가슴');
+  setRoutineExerciseDeleted(routine().exercises[0]!, true);
+  expect(routine().name).toBe('어깨·가슴');
+});
+
+test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', () => {
+  const [a, b, c] = [makeRoutine('벤치프레스'), makeRoutine('랫풀다운'), makeRoutine('스쿼트')];
+  const run = (id: string, day: number) => {
+    startWorkout(id, T0 + day * 24 * 60 * MIN);
+    lift(T0 + day * 24 * 60 * MIN + MIN);
+    finishWorkout(T0 + day * 24 * 60 * MIN + 2 * MIN);
+  };
+  expect(getNextRoutineId()).toBe(a);
+  run(a, 0);
+  expect(getNextRoutineId()).toBe(b);
+  run(b, 5);
+  setRoutineDeleted(b, true);
+  expect(getNextRoutineId()).toBe(c);
+  run(c, 6);
+  expect(getNextRoutineId()).toBe(a);
+});
+
+test('시작부터 끝까지: 휴식, 되돌리기, 요약', () => {
+  const routine = makeRoutine('벤치프레스', '랫풀다운');
+  const id = startWorkout(routine, T0);
+  expect(startWorkout(routine, T0)).toBe(id);
+  confirmOrder(id, T0);
+
+  // 워밍업은 본 세트 수에 넣지 않는다
+  expect(lift(T0 + MIN, { isWarmup: true, rpe: null, weightKg: 30 }).kind).toBe('RESTING');
+  expect(current().sets).toHaveLength(0);
+
+  expect(lift(T0 + 3 * MIN).kind).toBe('RESTING');
+  expect(lift(T0 + 3 * MIN + 100).kind).toBe('IGNORED');
+  expect(getActiveWorkout()!.state.restEndsAt).toBe(T0 + 5 * MIN);
+  expect(restPhase(getActiveWorkout()!.state, T0 + 4 * MIN)).toEqual({ kind: 'RESTING', remainingSeconds: 60, remainingRatio: 0.5 });
+  expect(restPhase(getActiveWorkout()!.state, T0 + 5 * MIN + 9_000).kind).toBe('DONE');
+  expect(restPhase(getActiveWorkout()!.state, T0 + 5 * MIN + 10_000).kind).toBe('NONE');
+
+  expect(undoSet(T0 + 4 * MIN)).toMatchObject({ weightKg: 60, reps: 10 });
+  expect(current().sets).toHaveLength(0);
+  expect(undoSet(T0 + 4 * MIN)).toBeNull();
+
+  lift(T0 + 5 * MIN);
+  lift(T0 + 7 * MIN);
+  expect(current().exercise.name).toBe('랫풀다운');
+  lift(T0 + 9 * MIN, { weightKg: 50 });
+  expect(lift(T0 + 11 * MIN, { weightKg: 50 })).toEqual({ kind: 'FINISHED', sessionId: id });
+  expect(getActiveWorkout()).toBeNull();
+  expect(getSummary(id)).toMatchObject({ durationSeconds: 11 * 60, setCount: 4, volumeKg: 2200, volumeIncomplete: false });
+
+  expect(undoFinalSet(id, T0 + 12 * MIN)).toMatchObject({ weightKg: 50 });
+  expect(current().sets).toHaveLength(1);
+});
+
+test('휴식 시간을 바꾸면 그 종목에 기억하고, 15초 아래로 내려가지 않는다', () => {
+  startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  adjustRestTimer(15, T0 + 1000);
+  expect(getActiveWorkout()!.state.restEndsAt).toBe(T0 + 135_000);
+  expect(current().exercise.restSeconds).toBe(135);
+  updateExercise(current().exerciseId, { restSeconds: 15 });
+  adjustRestTimer(-15, T0 + 2000);
+  expect(getActiveWorkout()!.state.restEndsAt).toBe(T0 + 135_000);
+  endRest(T0 + 3000);
+  expect(restPhase(getActiveWorkout()!.state, T0 + 3000).kind).toBe('NONE');
+});
+
+test('순서, 건너뛰기, 교체는 오늘만 바뀌고 하던 종목은 이어서 한다', () => {
+  const routine = makeRoutine('벤치프레스', '오버헤드프레스', '케이블 푸시다운');
+  const id = startWorkout(routine, T0);
+  const [bench, press, push] = getActiveWorkout()!.exercises.map((e) => e.id) as [string, string, string];
+  lift(T0);
+  reorderExercises(id, [press, push, bench], T0 + MIN);
+  expect(current().id).toBe(press);
+
+  setExerciseSkipped(current(), true, T0 + MIN);
+  expect(current().id).toBe(push);
+
+  const undo = swapExercise(current(), exerciseId('라잉 트라이셉스 익스텐션'), T0 + MIN);
+  expect(current()).toMatchObject({ exercise: { name: '라잉 트라이셉스 익스텐션' }, targetSets: 2 });
+  undo();
+  expect(current().id).toBe(push);
+
+  setExerciseSkipped(current(), true, T0 + MIN);
+  expect(current()).toMatchObject({ id: bench, sets: [{ weightKg: 60 }] });
+  expect(listRoutines().find((r) => r.id === routine)!.exercises.map((e) => e.exercise.name)).toEqual([
+    '벤치프레스',
+    '오버헤드프레스',
+    '케이블 푸시다운',
+  ]);
+});
+
+test('종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0 + 5 * MIN);
+  expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS - 1)).toBeNull();
+  expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS)).toEqual({ sessionId: id, kept: true });
+  expect(getWorkout(id)!.session).toMatchObject({ endedAt: T0 + 5 * MIN, autoFinished: true });
+  expect(reopenSession(id, T0 + 90 * MIN)).toBe(true);
+  expect(getActiveWorkout()!.session).toMatchObject({ endedAt: null, autoFinished: false });
+});
+
+test('한 세트도 하지 않은 운동은 남기지 않고 다음 차례도 바꾸지 않는다', () => {
+  const a = makeRoutine('벤치프레스');
+  makeRoutine('스쿼트');
+  startWorkout(a, T0);
+  expect(finishWorkout(T0 + MIN)).toMatchObject({ kept: false });
+  expect(getNextRoutineId()).toBe(a);
+});
+
+test('지난 운동은 최근 것부터 모으고, 되돌린 세트와 지금 운동은 뺀다', () => {
+  const routine = makeRoutine('벤치프레스');
+  for (const [day, weightKg] of [[0, 60], [2, 62.5]] as const) {
+    const t = T0 + day * 24 * 60 * MIN;
+    startWorkout(routine, t);
+    lift(t, { isWarmup: true, weightKg: 30 });
+    lift(t + MIN, { weightKg: 100 });
+    undoSet(t + MIN);
+    lift(t + 2 * MIN, { weightKg });
+    lift(t + 3 * MIN, { weightKg });
+  }
+  const now = startWorkout(routine, T0 + 4 * 24 * 60 * MIN);
+  lift(T0 + 4 * 24 * 60 * MIN);
+  const history = getExerciseHistory(exerciseId('벤치프레스'), now);
+  expect(history.map((h) => h.sets.map((s) => s.weightKg))).toEqual([[62.5, 62.5], [60, 60]]);
+  expect(history[0]!.warmups).toEqual([{ weightKg: 30, reps: 10 }]);
+});
+
+test('고칠 때마다 revision 이 1씩 늘고, 지우면 표시만 남는다', () => {
+  startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  const { restSetId } = getActiveWorkout()!.state;
+  undoSet(T0 + 1000);
+  const row = db.select().from(schema.workoutSet).where(eq(schema.workoutSet.id, restSetId!)).get();
+  expect(row).toMatchObject({ revision: 2, deleted: true, uploadedRevision: 0 });
+});

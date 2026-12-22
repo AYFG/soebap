@@ -1,0 +1,9 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+coverage/
