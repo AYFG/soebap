@@ -12,6 +12,7 @@ export default defineConfig({
       '@': path('./src'),
       'expo-sqlite': path('./test/expo-sqlite.ts'),
       'expo-crypto': path('./test/expo-crypto.ts'),
+      'expo-secure-store': path('./test/expo-secure-store.ts'),
       'react-native': path('./test/react-native.ts'),
     },
   },

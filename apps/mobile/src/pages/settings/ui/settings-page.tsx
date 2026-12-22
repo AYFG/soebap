@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { MAIN_SLOTS, MEAL_SLOT_LABELS } from '@/entities/meal';
+import { connectionQuery, type Connection } from '@/entities/server-connection';
 import {
   habitualSkipsQuery,
   NOTIFICATION_SETTINGS,
@@ -22,10 +23,17 @@ const LABELS: Record<NotificationSetting, string> = {
 
 const ROW = 'min-h-[64px] flex-row items-center justify-between border-b border-line px-6 active:opacity-60';
 
+function serverState(connection: Connection | null): string {
+  if (!connection) return '안 함';
+  if (connection.revoked) return '끊김';
+  return connection.importStep === 'ASK' ? '확인 필요' : '연결됨';
+}
+
 export function SettingsPage() {
   const router = useRouter();
   const { data: settings } = useQuery(notificationSettingsQuery);
   const { data: skips } = useQuery(habitualSkipsQuery);
+  const { data: connection } = useQuery(connectionQuery);
   return (
     <Screen>
       <Header title="설정" onBack={() => router.back()} />
@@ -35,6 +43,10 @@ export function SettingsPage() {
         </Pressable>
         <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/goal')}>
           <Txt className="text-lg">목표</Txt>
+        </Pressable>
+        <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/server')}>
+          <Txt className="text-lg">서버 연결</Txt>
+          <Txt className="text-lg text-muted">{connection === undefined ? '' : serverState(connection)}</Txt>
         </Pressable>
         <Txt className="px-6 pt-8 text-muted">늘 거르는 끼니</Txt>
         <Txt className="px-6 pb-3 pt-1 text-sm text-muted">고른 끼니는 매일 &apos;안 먹음&apos;으로 시작합니다. 먹은 날은 그대로 기록하면 바뀝니다.</Txt>

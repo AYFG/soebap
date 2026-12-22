@@ -18,6 +18,7 @@ import { Screen, Txt, UndoBar } from '@/shared/ui';
 import { useAutoFinish } from './model/use-auto-finish';
 import { useDailyTasks } from './model/use-daily-tasks';
 import { useDatabase } from './model/use-database';
+import { useServerUpload } from './model/use-server-upload';
 import { useWorkoutNotifications } from './model/use-workout-notifications';
 
 void SplashScreen.preventAutoHideAsync();
@@ -52,6 +53,7 @@ function Navigation() {
   useWorkoutNotifications();
   useAutoFinish();
   useDailyTasks();
+  useServerUpload();
   return (
     <View style={{ flex: 1 }}>
       <Stack
