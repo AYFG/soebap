@@ -77,3 +77,237 @@ body       body_weight
 1. 새 휴대폰을 등록하면 이전 휴대폰의 토큰을 중지합니다. 원본은 항상 한 대입니다.
 2. `GET /api/v1/sync/snapshot`으로 전체 기록을 나눠서 받습니다. `revision`도 그대로 이어받습니다.
 3. 이전 휴대폰에서 올리지 않은 기록과 음식 사진은 복구되지 않습니다. 등록 화면에서 미리 알립니다.
+
+## 주고받는 형식
+
+앱과 서버가 함께 지키는 약속입니다. 기계가 읽는 규격은 서버가 만드는 OpenAPI 문서(`docs/openapi.json`, 서버 1단계에서 추가)이고, 이 절은 그 의미를 설명합니다. 예시 값은 모두 가상입니다.
+
+### 공통
+
+- 필드 이름은 camelCase, 요청과 응답은 JSON입니다. 요청 본문은 1MB까지이고 `Content-Length`가 있어야 합니다.
+- 시각은 UTC ISO 8601(`2030-01-28T12:10:00.000Z`, 밀리초까지), 날짜는 `2030-01-28`, `id`는 소문자 UUID 문자열입니다.
+- 무게는 kg이고 소수 둘째 자리까지입니다. 계산하다 생긴 긴 소수는 반올림해서 보냅니다.
+- "선택" 필드는 `null`로 보내거나 뺄 수 있습니다. 나머지는 반드시 보냅니다.
+- 오류는 `application/problem+json`으로 돌려주고, 앱은 `code`로 구분합니다. `detail`은 사람이 읽는 설명입니다.
+
+| 상태 | `code` | 뜻 |
+|---|---|---|
+| 400 | `INVALID_REQUEST` | 요청 전체의 형식이 잘못됨 |
+| 400 | `PAIRING_CODE_INVALID` | 등록 코드가 틀렸거나, 이미 썼거나, 5분이 지남 |
+| 401 | `UNAUTHORIZED` | 기기 토큰이 없거나 틀렸거나, 다른 휴대폰을 등록해 중지됨 |
+| 411, 413 | `LENGTH_REQUIRED`, `REQUEST_TOO_LARGE` | 본문 길이를 모르거나 너무 큼 |
+| 429 | `TOO_MANY_ATTEMPTS` | 시도가 너무 많음. `Retry-After` 초 뒤에 다시 시도 |
+
+5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다.
+
+### 기기 등록: `POST /api/v1/devices/pair`
+
+QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 서버 주소와 일회용 코드가 들어 있습니다. 카메라를 쓸 수 없을 때를 위해 웹 화면에 주소와 코드를 글자로도 보여줍니다.
+
+```json
+{ "code": "7K3M9QX2TB", "deviceName": "내 휴대폰" }
+```
+
+```json
+{ "deviceId": "01890000-0000-7000-8000-000000000001", "deviceToken": "가상의-토큰" }
+```
+
+- 이후 요청에는 `Authorization: Bearer <deviceToken>`을 붙입니다. 토큰은 이 응답에서만 볼 수 있습니다.
+- 이전 휴대폰의 토큰은 이때 바로 중지됩니다.
+- 서버에 가져올 기록이 있는지는 등록한 뒤 `snapshot`의 첫 쪽이 비어 있는지로 확인합니다.
+- 연결을 끊을 때는 앱이 토큰을 지웁니다. 서버를 부르는 API는 없습니다.
+
+### 업로드: `POST /api/v1/sync/changes`
+
+```json
+{
+  "changes": [
+    {
+      "type": "workout_routine",
+      "id": "01890000-0000-7000-8000-000000000010",
+      "revision": 3,
+      "deleted": false,
+      "data": { "name": "가슴·어깨·삼두", "position": 0 }
+    }
+  ]
+}
+```
+
+```json
+{
+  "applied": [
+    { "type": "workout_routine", "id": "01890000-0000-7000-8000-000000000010", "revision": 3 }
+  ],
+  "rejected": [
+    {
+      "type": "workout_set",
+      "id": "01890000-0000-7000-8000-000000000020",
+      "revision": 1,
+      "code": "INVALID_DATA",
+      "message": "reps: 0 이상이어야 합니다"
+    }
+  ]
+}
+```
+
+- 한 번에 500개까지 보냅니다. 보낸 순서대로 처리하므로 상위 데이터를 앞에 둡니다. 일부가 거절돼도 상태는 200입니다.
+- `applied`에는 저장한 것과 이미 있어서 무시한 것이 함께 들어갑니다. `revision`은 휴대폰이 보낸 값입니다.
+- `data`에는 바뀐 필드만이 아니라 **전체 값**을 넣습니다. `deleted`가 `true`일 때도 넣습니다. 서버가 처음 보는 기록이 이미 지워진 상태로 올 수 있기 때문입니다.
+- 상위 기록을 지우면 딸린 기록도 휴대폰이 각각 `deleted`로 보냅니다. 서버가 대신 지우지 않습니다. 지운 종목과 루틴을 가리키는 지난 운동은 그대로 둡니다.
+- 모르는 필드가 있으면 거절합니다. 조용히 버리면 서버 사본에서 그 값이 빠진 것을 알 수 없습니다. 필드를 늘릴 때는 서버를 먼저 배포합니다.
+
+| 거절 `code` | 뜻 |
+|---|---|
+| `UNKNOWN_TYPE` | 서버가 모르는 `type` |
+| `INVALID_DATA` | 값이 빠졌거나 범위를 벗어남 |
+| `PARENT_NOT_FOUND` | 가리키는 상위 기록이 서버에 없음. 상위가 거절되면 딸린 기록은 이 값으로 거절됨 |
+| `ID_CONFLICT` | 다른 사용자의 `id`와 겹침 |
+
+거절된 기록은 업로드 완료로 표시하지 않고, 다음 동기화 때 다시 보냅니다.
+
+### 전체 복원: `GET /api/v1/sync/snapshot`
+
+`?limit=500&cursor=…` 둘 다 선택입니다. `limit`은 1–500이고 기본값은 500입니다.
+
+```json
+{
+  "items": [
+    {
+      "type": "workout_routine",
+      "id": "01890000-0000-7000-8000-000000000010",
+      "revision": 3,
+      "deleted": false,
+      "data": { "name": "가슴·어깨·삼두", "position": 0 }
+    }
+  ],
+  "nextCursor": "d29ya291dF9yb3V0aW5l"
+}
+```
+
+- `items`의 모양은 업로드의 `changes`와 같습니다. 지운 기록도 `deleted: true`로 들어 있습니다.
+- 상위 데이터부터 나오므로 받은 순서대로 저장하면 됩니다.
+- `nextCursor`가 `null`이면 끝입니다. 아니면 그 값을 그대로 `cursor`에 넣어 다음 쪽을 받습니다. 값의 의미는 해석하지 않습니다.
+
+### `type`별 `data`
+
+`type`은 테이블 이름과 같습니다. 순서(`position`)는 0부터, 세트 번호는 1부터입니다. 순서 번호가 겹치거나 비어도 서버는 거절하지 않습니다.
+
+**`workout_exercise`** 종목
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `name` | 문자열 1–100자 | |
+| `bodyPart` | `CHEST` `BACK` `SHOULDERS` `LEGS` `BICEPS` `TRICEPS` `ABS` | 가슴, 등, 어깨, 하체, 이두, 삼두, 복근 |
+| `equipment` | `BARBELL` `DUMBBELL` `BODYWEIGHT` `OTHER` | 바벨, 덤벨, 맨몸, 기타 |
+| `barWeightKg` | 숫자 0–999.99, 선택 | 바벨이 아니면 비움 |
+| `restSeconds` | 정수 0–3600 | |
+| `incrementKg` | 숫자 0.01–999.99 | 증량 단위 |
+
+`BODYWEIGHT`이면서 `ABS`인 종목(크런치, 레그레이즈)은 볼륨에 체중을 더하지 않고 1RM도 계산하지 않습니다. 이를 위한 컬럼은 따로 두지 않습니다.
+
+**`workout_routine`** 루틴
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `name` | 문자열 1–100자 | |
+| `position` | 정수 0 이상 | A, B, C 순서 |
+
+**`workout_routine_exercise`** 루틴 종목
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `routineId` | UUID | 루틴 |
+| `exerciseId` | UUID | 종목 |
+| `position` | 정수 0 이상 | |
+| `targetSets` | 정수 1–100 | |
+| `minReps`, `maxReps` | 정수 1–1000 | `minReps` ≤ `maxReps` |
+
+**`workout_session`** 운동
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `routineId` | UUID | 루틴 |
+| `date` | 날짜 | 기록 당시의 휴대폰 기준 |
+| `startedAt` | 시각, 선택 | 나중에 추가한 운동이면 비움 |
+| `endedAt` | 시각, 선택 | 진행 중이거나 나중에 추가한 운동이면 비움 |
+| `autoEnded` | 참·거짓 | 자동 종료 여부 |
+
+**`workout_session_exercise`** 운동 종목
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `sessionId` | UUID | 운동 |
+| `exerciseId` | UUID | 종목 |
+| `position` | 정수 0 이상 | |
+| `targetSets`, `minReps`, `maxReps` | 루틴 종목과 같음 | 시작할 때 복사한 값 |
+| `status` | `ACTIVE` `SKIPPED` `SWAPPED` | 진행, 건너뜀, 다른 종목으로 교체됨. 새로 들어온 종목은 별도 `ACTIVE` 기록 |
+
+**`workout_set`** 세트. 완료한 세트만 보냅니다.
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `sessionExerciseId` | UUID | 운동 종목 |
+| `setNumber` | 정수 1–1000 | 워밍업을 포함한 순서 |
+| `weightKg` | 숫자 −999.99–999.99 | 적은 값 그대로. 덤벨은 한 손, 맨몸은 더한 무게 |
+| `reps` | 정수 0–1000 | |
+| `isWarmup` | 참·거짓 | |
+| `rpe` | 정수 7–10, 선택 | RPE 없이 완료했으면 비움 |
+| `completedAt` | 시각, 선택 | 나중에 추가한 세트면 비움 |
+
+**`workout_cardio`** 유산소
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `kind` | `TREADMILL` `OUTDOOR_RUN` `CYCLE` `ROWING` `STAIR_CLIMBER` | 러닝머신, 야외 달리기, 사이클, 로잉머신, 천국의 계단 |
+| `date` | 날짜 | |
+| `durationSeconds` | 정수 1–86400 | |
+| `distanceMeters` | 정수 0–1000000, 선택 | |
+| `speedLevel`, `incline`, `resistance` | 숫자 0–999.9, 선택 | 소수 첫째 자리까지. 기구에 나온 값 그대로 |
+| `sessionId` | UUID, 선택 | 묶인 운동 |
+
+아래는 2단계에서 받습니다. 그 전에 보내면 `UNKNOWN_TYPE`으로 거절합니다.
+
+**`nutrition_meal`** 끼니
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `slot` | `BREAKFAST` `LUNCH` `DINNER` `SNACK` | 아침, 점심, 저녁, 간식 |
+| `status` | `EATEN` `SKIPPED` | 먹음, 안 먹음 |
+| `date` | 날짜 | |
+| `eatenAt` | 시각, 선택 | 안 먹었거나 모르면 비움 |
+| `note` | 문자열 1000자까지, 선택 | |
+
+**`nutrition_meal_item`** 음식
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `mealId` | UUID | 끼니 |
+| `name` | 문자열 1–100자 | |
+| `amount` | 문자열 1–50자 | 대략적인 양. 예: `1.5인분` |
+| `kcal` | 정수 0–20000, 선택 | |
+| `proteinG` | 숫자 0–999.9, 선택 | 소수 첫째 자리까지 |
+| `source` | `MANUAL` `AI` `AI_EDITED` | 직접, AI, AI 수정 |
+
+**`nutrition_saved_food`** 저장한 음식: `name`, `amount`, `kcal`, `proteinG`. 형식은 음식과 같습니다.
+
+**`body_weight`** 체중
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `date` | 날짜 | 하루에 하나. 같은 날 다시 적으면 같은 `id`를 고침 |
+| `weightKg` | 숫자 1–999.99 | |
+| `measuredAt` | 시각, 선택 | 나중에 채운 값이면 비움 |
+
+**`body_goal`** 목표
+
+| 필드 | 형식 | 설명 |
+|---|---|---|
+| `startDate` | 날짜 | 적용 시작일 |
+| `targetWeightKg` | 숫자 1–999.99 | |
+| `weeklyLossKg` | 숫자 0–99.99 | 한 주에 줄일 체중 |
+| `kcal` | 정수 0–20000 | 하루 칼로리 목표 |
+| `proteinG` | 정수 0–1000 | 하루 단백질 목표 |
+| `sex` | `MALE` `FEMALE` | |
+| `heightCm` | 숫자 1–299.9 | 소수 첫째 자리까지 |
+| `birthYear` | 정수 1900–2100 | |
+| `activity` | `LOW` `NORMAL` `HIGH` | 적음, 보통, 많음 |
