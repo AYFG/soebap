@@ -3,7 +3,7 @@
 ## 전체
 
 ```text
-workout-log/
+soebap/
 ├─ apps/
 │  ├─ mobile/     # Expo
 │  └─ server/     # Spring Boot
