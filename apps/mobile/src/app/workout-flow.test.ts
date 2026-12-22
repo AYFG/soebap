@@ -11,9 +11,12 @@ import {
   setRoutineExerciseDeleted,
   updateRoutineExercise,
 } from '@/entities/routine';
-import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, reopenSession } from '@/entities/workout';
-import { getExerciseHistory } from '@/entities/workout-set';
+import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, listPastSessions, reopenSession } from '@/entities/workout';
+import { createCardio, getCardio } from '@/entities/cardio';
+import { getExerciseHistory, updateSet } from '@/entities/workout-set';
+import { addPastWorkout } from '@/features/add-past-workout';
 import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
+import { deleteWorkout } from '@/features/delete-workout';
 import { adjustRestTimer, endRest, restPhase } from '@/features/control-rest-timer';
 import { finishAbandonedWorkout, finishWorkout } from '@/features/finish-workout';
 import { confirmOrder, reorderExercises } from '@/features/reorder-exercises';
@@ -44,6 +47,7 @@ beforeAll(async () => {
 beforeEach(() => {
   for (const t of [
     schema.localWorkoutState,
+    schema.workoutCardio,
     schema.workoutSet,
     schema.workoutSessionExercise,
     schema.workoutSession,
@@ -203,6 +207,44 @@ test('지난 운동은 최근 것부터 모으고, 되돌린 세트와 지금 �
   const history = getExerciseHistory(exerciseId('벤치프레스'), now);
   expect(history.map((h) => h.sets.map((s) => s.weightKg))).toEqual([[62.5, 62.5], [60, 60]]);
   expect(history[0]!.warmups).toEqual([{ weightKg: 30, reps: 10 }]);
+});
+
+test('빠뜨린 운동은 그날보다 앞선 기록으로 채우고 시간과 RPE 는 비운다', () => {
+  const routine = makeRoutine('벤치프레스');
+  for (const [day, weightKg] of [[0, 60], [4, 80]] as const) {
+    startWorkout(routine, T0 + day * 24 * 60 * MIN);
+    lift(T0 + day * 24 * 60 * MIN, { weightKg });
+    lift(T0 + day * 24 * 60 * MIN + MIN, { weightKg, reps: 9 });
+  }
+  const undo = addPastWorkout(routine, '2030-01-03');
+  const [added] = listPastSessions('2030-01-03', '2030-01-03');
+  expect(added).toMatchObject({ startedAt: null, endedAt: null });
+  expect(getActiveWorkout()).toBeNull();
+  expect(getWorkout(added!.id)!.exercises[0]!.sets).toMatchObject([
+    { weightKg: 60, reps: 10, rpe: null, completedAt: null },
+    { weightKg: 60, reps: 9, rpe: null, completedAt: null },
+  ]);
+  undo();
+  expect(listPastSessions('2030-01-03', '2030-01-03')).toEqual([]);
+  expect(getExerciseHistory(exerciseId('벤치프레스'), '')).toHaveLength(2);
+});
+
+test('운동을 지우면 세트도 지우고 유산소는 따로 남기며, 모두 되돌릴 수 있다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  lift(T0 + MIN);
+  const [set] = getWorkout(id)!.exercises[0]!.sets;
+  updateSet(set!.id, { weightKg: 65 });
+  const cardio = createCardio({
+    kind: 'TREADMILL', date: '2030-01-01', sessionId: id,
+    durationSeconds: 1800, distanceMeters: 5000, speedLevel: null, incline: null, resistance: null,
+  });
+  const undo = deleteWorkout(id);
+  expect(getExerciseHistory(exerciseId('벤치프레스'), '')).toEqual([]);
+  expect(getCardio(cardio)!.sessionId).toBeNull();
+  undo();
+  expect(getExerciseHistory(exerciseId('벤치프레스'), '')[0]!.sets.map((s) => s.weightKg)).toEqual([65, 60]);
+  expect(getCardio(cardio)!.sessionId).toBe(id);
 });
 
 test('고칠 때마다 revision 이 1씩 늘고, 지우면 표시만 남는다', () => {

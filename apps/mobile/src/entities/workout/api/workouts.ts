@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, desc, eq, isNull } from 'drizzle-orm';
+import { and, asc, between, desc, eq, isNull, type SQL } from 'drizzle-orm';
 
 import { getBodyWeightAverage } from '@/entities/body-weight/@x/workout';
 import { listSets, setVolume } from '@/entities/workout-set/@x/workout';
@@ -18,18 +18,26 @@ export function getSession(id: string): WorkoutSession | undefined {
   return db.select().from(workoutSession).where(eq(workoutSession.id, id)).get();
 }
 
-/** 그날 끝낸 운동. 여러 번 했으면 마지막 것 */
-export function getDaySessionId(date: string): string | null {
-  const row = db
-    .select({ id: workoutSession.id })
+/** 진행 중인 것을 뺀 운동. 최근 것부터 */
+function pastSessions(where?: SQL) {
+  return db
+    .select({ session: workoutSession })
     .from(workoutSession)
     .leftJoin(localWorkoutState, eq(localWorkoutState.sessionId, workoutSession.id))
-    .where(and(eq(workoutSession.date, date), eq(workoutSession.deleted, false), isNull(localWorkoutState.sessionId)))
-    .orderBy(desc(workoutSession.startedAt), desc(workoutSession.id))
-    .limit(1)
-    .get();
-  return row?.id ?? null;
+    .where(and(eq(workoutSession.deleted, false), isNull(localWorkoutState.sessionId), where))
+    .orderBy(desc(workoutSession.date), desc(workoutSession.startedAt), desc(workoutSession.id));
 }
+
+export const listPastSessions = (from: string, to: string): WorkoutSession[] =>
+  pastSessions(between(workoutSession.date, from, to))
+    .all()
+    .map((r) => r.session);
+
+/** 그날 끝낸 운동. 여러 번 했으면 마지막 것 */
+export const getDaySessionId = (date: string): string | null =>
+  pastSessions(eq(workoutSession.date, date)).limit(1).get()?.session.id ?? null;
+
+export const getLastWorkoutDate = (): string | null => pastSessions().limit(1).get()?.session.date ?? null;
 
 export function listSessionExercises(sessionId: string): SessionExercise[] {
   return db
@@ -70,14 +78,17 @@ export function getActiveWorkout(): ActiveWorkout | null {
   };
 }
 
+/** 운동을 만든다. startedAt 이 없으면 나중에 추가한 운동이라 진행 상태를 두지 않는다. */
 export function createSession(
-  input: { routineId: string; startedAt: number; date: string },
+  input: { routineId: string; startedAt: number | null; date: string },
   exercises: readonly PlannedExercise[],
 ): string {
   return transact(() => {
     const sessionId = insertRow(workoutSession, input);
     exercises.forEach((e, position) => insertRow(workoutSessionExercise, { ...e, sessionId, position }));
-    db.insert(localWorkoutState).values({ sessionId, lastInputAt: input.startedAt }).run();
+    if (input.startedAt !== null) {
+      db.insert(localWorkoutState).values({ sessionId, lastInputAt: input.startedAt }).run();
+    }
     return sessionId;
   });
 }
@@ -98,6 +109,21 @@ export function updateSessionExercise(
   values: Partial<Pick<SessionExercise, 'position' | 'status' | 'deleted'>>,
 ): void {
   updateRow(workoutSessionExercise, id, values);
+}
+
+/** 운동과 딸린 종목, 세트를 함께 지우고, 되돌리는 함수를 돌려준다. */
+export function deleteSession(id: string): () => void {
+  const exercises = listSessionExercises(id);
+  const setDeleted = (deleted: boolean) =>
+    transact(() => {
+      updateRow(workoutSession, id, { deleted });
+      for (const e of exercises) {
+        updateRow(workoutSessionExercise, e.id, { deleted });
+        for (const s of [...e.warmups, ...e.sets]) updateRow(schema.workoutSet, s.id, { deleted });
+      }
+    });
+  setDeleted(true);
+  return () => setDeleted(false);
 }
 
 /** 진행 상태를 고친다. 사용자가 입력한 것이므로 마지막 입력 시각도 함께 바꾼다. */
@@ -143,7 +169,7 @@ export function getSummary(id: string): WorkoutSummary | null {
   };
 }
 
-const WORKOUT_TABLES = ['workout_session', 'workout_session_exercise', 'workout_set', 'workout_exercise', 'body_weight'];
+export const WORKOUT_TABLES = ['workout_session', 'workout_session_exercise', 'workout_set', 'workout_exercise', 'body_weight'];
 
 export const activeWorkoutQuery = queryOptions({
   queryKey: ['active-workout'],

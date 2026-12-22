@@ -1,12 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, desc, eq, lte } from 'drizzle-orm';
+import { and, asc, between, desc, eq, lte } from 'drizzle-orm';
 
 import { db, insertRow, schema, updateRow } from '@/shared/db';
 
 import { normalizeCardio, type Cardio, type CardioKind, type CardioValues } from '../model/cardio';
 
 const table = schema.workoutCardio;
-const TABLES = ['workout_cardio'];
+export const CARDIO_TABLES = ['workout_cardio'];
 
 export type CardioInput = CardioValues & Pick<Cardio, 'kind' | 'date' | 'sessionId'>;
 
@@ -44,6 +44,27 @@ export function setCardioDeleted(id: string, deleted: boolean): void {
   updateRow(table, id, { deleted });
 }
 
+export const listCardio = (from: string, to: string): Cardio[] =>
+  db
+    .select()
+    .from(table)
+    .where(and(eq(table.deleted, false), between(table.date, from, to)))
+    .orderBy(asc(table.date), asc(table.id))
+    .all();
+
+/** 묶인 운동을 지우면 따로 기록한 것으로 바꾼다. 되돌리는 함수를 돌려준다. */
+export function unlinkCardio(sessionId: string): () => void {
+  const linked = db
+    .select({ id: table.id })
+    .from(table)
+    .where(and(eq(table.sessionId, sessionId), eq(table.deleted, false)))
+    .all();
+  for (const { id } of linked) updateRow(table, id, { sessionId: null });
+  return () => {
+    for (const { id } of linked) updateRow(table, id, { sessionId });
+  };
+}
+
 export const sessionCardioQuery = (sessionId: string) =>
   queryOptions({
     queryKey: ['cardio', 'session', sessionId],
@@ -54,5 +75,5 @@ export const sessionCardioQuery = (sessionId: string) =>
         .where(and(eq(table.sessionId, sessionId), eq(table.deleted, false)))
         .orderBy(asc(table.id))
         .all(),
-    meta: { tables: TABLES },
+    meta: { tables: CARDIO_TABLES },
   });

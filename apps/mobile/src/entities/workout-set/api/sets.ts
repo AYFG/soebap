@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, desc, eq, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, ne } from 'drizzle-orm';
 
 import { getBodyWeightAverage } from '@/entities/body-weight/@x/workout-set';
 import { db, insertRow, schema, updateRow } from '@/shared/db';
@@ -21,7 +21,7 @@ export function listSets(sessionExerciseId: string): WorkoutSet[] {
 }
 
 /** 세트 번호는 워밍업과 본 세트를 통틀어 완료한 순서다. */
-export function addSet(set: NewSet, completedAt: number): string {
+export function addSet(set: NewSet, completedAt: number | null): string {
   const setNumber = (listSets(set.sessionExerciseId).at(-1)?.setNumber ?? 0) + 1;
   return insertRow(workoutSet, { ...set, setNumber, completedAt });
 }
@@ -34,8 +34,16 @@ export function removeSet(id: string): void {
   updateRow(workoutSet, id, { deleted: true });
 }
 
-/** 한 종목의 지난 운동. 최근 것부터이고, 본 세트가 없는 날은 뺀다. */
-export function getExerciseHistory(exerciseId: string, exceptSessionId: string): PastWorkout[] {
+/** 지난 세트를 고친다. 고친 값은 볼륨, 1RM, 무게 제안이 다시 계산될 때 바로 쓰인다. */
+export function updateSet(
+  id: string,
+  values: Partial<Pick<WorkoutSet, 'weightKg' | 'reps' | 'rpe' | 'deleted'>>,
+): void {
+  updateRow(workoutSet, id, values);
+}
+
+/** 한 종목의 지난 운동. 최근 것부터이고, 본 세트가 없는 날은 뺀다. before 를 주면 그 날짜보다 앞선 것만 본다. */
+export function getExerciseHistory(exerciseId: string, exceptSessionId: string, before?: string): PastWorkout[] {
   const rows = db
     .select({ set: workoutSet, sessionId: workoutSession.id, date: workoutSession.date })
     .from(workoutSet)
@@ -48,6 +56,7 @@ export function getExerciseHistory(exerciseId: string, exceptSessionId: string):
         eq(workoutSessionExercise.deleted, false),
         eq(workoutSession.deleted, false),
         ne(workoutSession.id, exceptSessionId),
+        before ? lt(workoutSession.date, before) : undefined,
       ),
     )
     .orderBy(

@@ -35,7 +35,12 @@ export function HomePage() {
   return (
     <Screen>
       <Header
-        left={active ? undefined : <Button label="유산소" onPress={() => router.push('/cardio')} />}
+        left={
+          <View className="flex-row">
+            <Button label="지난 기록" onPress={() => router.push('/history')} />
+            {active ? null : <Button label="유산소" onPress={() => router.push('/cardio')} />}
+          </View>
+        }
         right={<Button label="설정" onPress={() => router.push('/settings')} />} />
       {selectedId ? (
         <NextRoutineCard
