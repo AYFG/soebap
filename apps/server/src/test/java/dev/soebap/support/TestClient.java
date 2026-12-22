@@ -47,6 +47,10 @@ public class TestClient {
 		return send(request(path, token).header("Content-Type", "application/json").POST(BodyPublishers.ofString(json)));
 	}
 
+	public HttpResponse<String> postPhoto(String path, String token, byte[] jpeg) {
+		return send(request(path, token).header("Content-Type", "image/jpeg").POST(BodyPublishers.ofByteArray(jpeg)));
+	}
+
 	/** 화면을 열어 CSRF 토큰을 얻은 뒤 양식을 보낸다. */
 	public HttpResponse<String> submitForm(String page, String action, String fields) {
 		String csrf = find(CSRF, get(page, null).body());

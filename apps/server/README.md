@@ -33,6 +33,10 @@ docker compose up -d
 
 조회 전용 DB 계정(`SOEBAP_DB_READ_*`)은 DB를 처음 만들 때 [스크립트](db/create-read-only-user.sh)가 만듭니다. 그 전에 만든 개발용 DB가 있으면 `docker compose down -v`로 지우고 다시 만듭니다. 이때 그 DB의 기록도 지워집니다. 남겨야 하면 관리자 계정으로 스크립트 안의 SQL 두 줄을 실행합니다.
 
+## 음식 사진 분석
+
+`SOEBAP_CLAUDE_API_KEY`에 Claude API 키를 넣으면 켜집니다. 비워 두면 분석 요청에만 503으로 답하고 나머지는 그대로 동작합니다. 한 장마다 요금이 나오므로 개발할 때는 비워 둡니다. 테스트는 가짜 HTTP 서버를 쓰므로 키가 필요 없습니다.
+
 ## Claude 연결 시험
 
 이 컴퓨터의 Claude Code에서 연결할 수 있습니다. claude.ai는 인터넷에서 접속하므로 서버를 공개한 뒤에 쓸 수 있습니다.

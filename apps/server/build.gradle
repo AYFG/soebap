@@ -35,6 +35,8 @@ dependencies {
 	implementation 'org.springframework.security:spring-security-oauth2-authorization-server'
 	implementation 'org.springframework.security:spring-security-oauth2-resource-server'
 	implementation 'org.springframework.security:spring-security-oauth2-jose'
+	// 음식 사진 분석
+	implementation 'com.anthropic:anthropic-java:3.26.0'
 	// 패스키 로그인
 	implementation 'org.springframework.security:spring-security-webauthn'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0'

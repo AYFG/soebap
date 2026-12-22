@@ -74,3 +74,11 @@ soebap:
   login:
     username: ${SOEBAP_LOGIN_USERNAME:}
     password: ${SOEBAP_LOGIN_PASSWORD:}
+  # 음식 사진 분석. 키가 없으면 분석만 쓸 수 없고 나머지는 그대로 동작한다.
+  photo-analysis:
+    api-key: ${SOEBAP_CLAUDE_API_KEY:}
+    base-url: https://api.anthropic.com
+    model: ${SOEBAP_CLAUDE_MODEL:claude-opus-5-6}
+    daily-limit: ${SOEBAP_PHOTO_DAILY_LIMIT:10}
+    max-concurrent: 2
+    timeout: 30s
