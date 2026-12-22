@@ -87,7 +87,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | `workout` | 종목, 루틴, 운동, 세트, 유산소 |
 | `nutrition` | 식단, 저장한 음식, 사진 분석 |
 | `body` | 체중, 목표 |
-| `sync` | 변경분 수신, 전체 복원 |
+| `sync` | 변경분 수신, 전체 복원, 마지막 동기화 시각 |
 | `report` | 주간 요약 조회 모델 (5단계) |
 | `mcp` | Claude용 조회 도구 |
 | `device` | 휴대폰 등록과 기기 토큰 |
@@ -111,7 +111,7 @@ workout/
 2. 의존은 위에서 아래로만 향하고 순환을 만들지 않습니다. Spring Modulith 테스트로 검사합니다.
 3. `SyncHandler` 인터페이스는 `common`에 두고 업무 모듈이 구현합니다. `sync`는 구현체를 모아 호출하므로 기록 종류가 늘어도 바뀌지 않고, 업무 모듈도 `sync`를 참조하지 않습니다.
 4. 저장은 JPA, 통계는 `JdbcClient`로 합니다.
-5. 통계 조회는 `SELECT` 권한만 있는 DB 계정을 씁니다.
+5. 통계 조회는 `SELECT` 권한만 있는 DB 계정을 씁니다. `@ReadOnlyDatabase`를 붙인 `JdbcClient`가 이 계정으로 접속합니다.
 6. 바뀌거나 실패하기 쉬운 외부 연동에만 인터페이스를 둡니다(예: `MealPhotoAnalyzer`).
 7. 테이블 이름에는 모듈 이름을 접두어로 붙입니다.
 
