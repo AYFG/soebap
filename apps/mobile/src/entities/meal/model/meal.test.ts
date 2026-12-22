@@ -29,5 +29,6 @@ test('양을 바꾸면 칼로리와 단백질도 비율대로 바뀐다', () => 
   const food = { amount: '1인분', kcal: 301, proteinG: 12.5 };
   expect(changeAmount(food, '1.5인분')).toEqual({ amount: '1.5인분', kcal: 452, proteinG: 18.8 });
   expect(changeAmount({ ...food, kcal: null }, '0.5인분')).toEqual({ amount: '0.5인분', kcal: null, proteinG: 6.3 });
-  expect(changeAmount({ ...food, amount: '한 줌' }, '2인분')).toEqual({ amount: '2인분', kcal: 301, proteinG: 12.5 });
+  expect(changeAmount({ ...food, amount: '한 줌' }, '2인분')).toEqual({ amount: '2인분', kcal: 602, proteinG: 25 });
+  expect(changeAmount({ ...food, amount: '2인분' }, '약 150g')).toEqual({ amount: '약 150g', kcal: 151, proteinG: 6.3 });
 });

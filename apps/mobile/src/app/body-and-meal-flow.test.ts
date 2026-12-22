@@ -128,11 +128,11 @@ test('자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 �
 });
 
 test('사진은 확인해야 기록이 되고, 되돌리면 다시 확인할 사진이 된다', () => {
-  const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null };
+  const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, analysisError: null };
   insertPhotos([photo]);
   expect(meal('DINNER').status).toBe('NONE');
-  const undo = confirmPhoto(photo, [rice], (f) => recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
-  expect([listPendingPhotos().length, meal('DINNER').status]).toEqual([0, 'EATEN']);
+  const undo = confirmPhoto(photo, [{ ...rice, source: 'AI' }], (f) => recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  expect([listPendingPhotos().length, meal('DINNER').status, meal('DINNER').items[0]?.source]).toEqual([0, 'EATEN', 'AI']);
   undo();
   expect([listPendingPhotos().length, meal('DINNER').status]).toEqual([1, 'NONE']);
 });

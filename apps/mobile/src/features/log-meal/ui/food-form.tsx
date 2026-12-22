@@ -55,7 +55,7 @@ export function FoodForm({ initial, submitLabel, onSubmit }: Props) {
           <Txt className="mb-2 text-sm text-muted">양</Txt>
           <View className="flex-row flex-wrap gap-2">
             {amounts.map((a) => (
-              <Button key={a} label={amountLabel(a)} variant="line" selected={a === amount} className="flex-1" onPress={() => pickAmount(a)} />
+              <Button key={a} label={amountLabel(a)} variant="line" selected={a === amount} className={amounts.length > 4 ? '' : 'flex-1'} onPress={() => pickAmount(a)} />
             ))}
           </View>
         </View>

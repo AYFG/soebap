@@ -4,6 +4,7 @@ export {
   insertPhotos,
   listPendingPhotos,
   listPhotoIds,
+  nextPhotoToAnalyze,
   pendingPhotosQuery,
   updatePhoto,
   type MealPhoto,

@@ -5,6 +5,7 @@ export function describeError(error: unknown): string {
   if (!(error instanceof ApiError)) return '기록을 저장하지 못했습니다. 앱을 새 버전으로 바꾼 뒤 다시 하세요.';
   switch (error.code) {
     case 'NETWORK':
+    case 'TIMEOUT':
       return '서버에 닿지 않습니다. 인터넷 연결과 서버 주소를 확인하세요.';
     case 'PAIRING_CODE_INVALID':
       return '등록 코드가 틀렸거나 시간이 지났습니다. 서버의 연결 화면에서 새 코드를 만드세요.';

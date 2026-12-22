@@ -2,14 +2,17 @@ import type { components, operations } from './schema';
 
 type Schemas = components['schemas'];
 export type SyncRecord = Schemas['SyncRecord'];
+export type AnalyzedFood = Schemas['AnalyzedFood'];
 export type Rejected = Schemas['Rejected'];
 
 /** 등록한 서버. url 은 끝에 / 가 없다. */
 export type Server = { url: string; token: string };
 
 const TIMEOUT_MS = 30_000;
+/** 서버가 최대 30초를 기다리므로 더 길게 둔다. */
+const ANALYSIS_TIMEOUT_MS = 40_000;
 
-/** 서버와 주고받지 못함. 서버에 닿지 않았거나 답이 늦으면 code 는 NETWORK, status 는 0 */
+/** 서버와 주고받지 못함. 서버에 닿지 않으면 code 는 NETWORK, 답이 늦으면 TIMEOUT 이고 status 는 0 */
 export class ApiError extends Error {
   constructor(
     readonly code: string,
@@ -20,9 +23,18 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(url: string, init: { method: 'GET' | 'POST'; token?: string; body?: unknown }): Promise<T> {
+type RequestOptions = {
+  method: 'GET' | 'POST';
+  token?: string;
+  /** JSON 으로 보낼 값 */
+  body?: unknown;
+  jpeg?: Uint8Array<ArrayBuffer>;
+  timeoutMs?: number;
+};
+
+async function request<T>(url: string, init: RequestOptions): Promise<T> {
   const abort = new AbortController();
-  const timer = setTimeout(() => abort.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => abort.abort(), init.timeoutMs ?? TIMEOUT_MS);
   let response: Response;
   let text: string;
   try {
@@ -30,15 +42,15 @@ async function request<T>(url: string, init: { method: 'GET' | 'POST'; token?: s
       method: init.method,
       headers: {
         Accept: 'application/json, application/problem+json',
-        ...(init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...(init.jpeg ? { 'Content-Type': 'image/jpeg' } : init.body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
       },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      body: init.jpeg ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
       signal: abort.signal,
     });
     text = await response.text();
   } catch {
-    throw new ApiError('NETWORK', 0, null);
+    throw new ApiError(abort.signal.aborted ? 'TIMEOUT' : 'NETWORK', 0, null);
   } finally {
     clearTimeout(timer);
   }
@@ -63,6 +75,9 @@ export const pairDevice = (url: string, body: Schemas['PairRequest']): Promise<S
 
 export const uploadChanges = ({ url, token }: Server, changes: SyncRecord[]): Promise<Schemas['SyncResult']> =>
   request(`${url}/api/v1/sync/changes`, { method: 'POST', token, body: { changes } satisfies Schemas['UploadRequest'] });
+
+export const analyzeMealPhoto = ({ url, token }: Server, jpeg: Uint8Array<ArrayBuffer>): Promise<Schemas['MealAnalysis']> =>
+  request(`${url}/api/v1/meal-analyses`, { method: 'POST', token, jpeg, timeoutMs: ANALYSIS_TIMEOUT_MS });
 
 export function readSnapshot(
   { url, token }: Server,

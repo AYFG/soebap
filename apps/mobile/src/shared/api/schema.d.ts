@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/meal-analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 음식 사진 한 장을 분석한다. 결과는 저장하지 않는다 */
+        post: operations["analyzeMealPhoto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/pair": {
         parameters: {
             query?: never;
@@ -80,6 +97,18 @@ export interface components {
         SyncResult: {
             applied: components["schemas"]["Applied"][];
             rejected: components["schemas"]["Rejected"][];
+        };
+        AnalyzedFood: {
+            name: string;
+            amount: string;
+            /** Format: int32 */
+            kcal: number;
+            proteinG: number;
+            /** @enum {string} */
+            confidence: "HIGH" | "MEDIUM" | "LOW";
+        };
+        MealAnalysis: {
+            foods: components["schemas"]["AnalyzedFood"][];
         };
         PairRequest: {
             code: string;
@@ -425,6 +454,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SyncResult"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    analyzeMealPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealAnalysis"];
                 };
             };
             /** @description 오류. code로 구분한다 */

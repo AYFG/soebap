@@ -1,1 +1,1 @@
-export { ApiError, pairDevice, readSnapshot, uploadChanges, type Rejected, type Server, type SyncRecord } from './client';
+export { analyzeMealPhoto, ApiError, pairDevice, readSnapshot, uploadChanges, type AnalyzedFood, type Rejected, type Server, type SyncRecord } from './client';

@@ -7,6 +7,7 @@ import {
   updateMeal,
   updateMealItem,
   type Food,
+  type MealItem,
   type MealSlot,
 } from '@/entities/meal';
 import { transact } from '@/shared/db';
@@ -14,7 +15,7 @@ import { transact } from '@/shared/db';
 type Target = { date: string; slot: MealSlot; /** 먹은 시각. 모르면 null */ eatenAt: number | null };
 
 /** 끼니에 음식을 더하고, 되돌리는 함수를 돌려준다. '안 먹음'이었으면 먹은 것으로 바꾼다. */
-export function recordFoods({ date, slot, eatenAt }: Target, foods: readonly Food[]): () => void {
+export function recordFoods({ date, slot, eatenAt }: Target, foods: readonly (Food & { source?: MealItem['source'] })[]): () => void {
   return transact(() => {
     const before = findMeal(date, slot);
     const mealId = before?.id ?? createMeal({ date, slot, status: 'EATEN', eatenAt });

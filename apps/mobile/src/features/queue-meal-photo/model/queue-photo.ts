@@ -12,7 +12,7 @@ export function queuePhotos(photos: readonly NewPhoto[]): () => void {
   const rows = photos.map(({ uri, ...rest }) => {
     const id = uuidv7();
     savePhoto(id, uri);
-    return { id, ...rest, confirmedAt: null };
+    return { id, ...rest, confirmedAt: null, foods: null, analysisError: null };
   });
   insertPhotos(rows);
   return () => rows.forEach((r) => deletePhoto(r.id));

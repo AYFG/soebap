@@ -34,7 +34,7 @@ export function MealCameraPage({ slot }: { slot?: MealSlot }) {
   return (
     <Screen>
       <Header title={`${MEAL_SLOT_LABELS[target]} 사진`} onBack={() => router.back()} />
-      <CameraGate reason="음식 사진을 찍는 데 씁니다. 사진은 이 휴대폰에만 보관합니다.">
+      <CameraGate reason="음식 사진을 찍는 데 씁니다. 사진은 이 휴대폰에만 보관하고, 서버에 연결했으면 음식을 찾을 때만 보냅니다.">
         <CameraView ref={camera} style={{ flex: 1 }} facing="back" onCameraReady={() => setReady(true)} />
         <View className="items-center py-4">
           {failed ? <Txt className="mb-2 text-muted">찍지 못했습니다. 다시 눌러 주세요.</Txt> : null}

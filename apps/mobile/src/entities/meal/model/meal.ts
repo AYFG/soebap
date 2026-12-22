@@ -44,16 +44,15 @@ export const missingSlots = (meals: readonly DayMeal[], pendingPhotoSlots: reado
 export const FOOD_AMOUNTS = ['0.5인분', '1인분', '1.5인분', '2인분'] as const;
 export const amountLabel = (amount: string): string => (amount === '0.5인분' ? '반' : amount);
 
-const servings = (amount: string): number | null => {
+/** '1공기', '약 150g'처럼 적은 양은 그 양을 1인분으로 본다. */
+const servings = (amount: string): number => {
   const m = /^(\d+(?:\.\d+)?)인분$/.exec(amount);
-  return m ? Number(m[1]) : null;
+  return (m && Number(m[1])) || 1;
 };
 
-/** 양을 바꾸면 칼로리와 단백질도 같은 비율로 바꾼다. 비율을 알 수 없는 양이면 그대로 둔다. */
+/** 양을 바꾸면 칼로리와 단백질도 같은 비율로 바꾼다. */
 export function changeAmount<T extends Pick<Food, 'amount' | 'kcal' | 'proteinG'>>(food: T, amount: string): T {
-  const [from, to] = [servings(food.amount), servings(amount)];
-  if (!from || !to) return { ...food, amount };
-  const ratio = to / from;
+  const ratio = servings(amount) / servings(food.amount);
   return {
     ...food,
     amount,

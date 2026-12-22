@@ -46,8 +46,8 @@ export function updateMeal(id: string, values: Partial<Pick<Meal, 'status' | 'ea
   updateRow(nutritionMeal, id, values);
 }
 
-export const createMealItem = (mealId: string, food: Food): string =>
-  insertRow(nutritionMealItem, { ...food, mealId, source: 'MANUAL' });
+export const createMealItem = (mealId: string, food: Food & Partial<Pick<MealItem, 'source'>>): string =>
+  insertRow(nutritionMealItem, { source: 'MANUAL', ...food, mealId });
 
 export function getMealItem(id: string): MealItem | null {
   return db.select().from(nutritionMealItem).where(eq(nutritionMealItem.id, id)).get() ?? null;
