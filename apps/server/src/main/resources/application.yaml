@@ -1,0 +1,59 @@
+spring:
+  application:
+    name: soebap
+  config:
+    # 내 컴퓨터에서만 쓰는 값. 저장소에 올리지 않는다.
+    import: "optional:file:.env[.properties]"
+  datasource:
+    url: ${SOEBAP_DB_URL:jdbc:mariadb://127.0.0.1:3306/soebap}
+    username: ${SOEBAP_DB_USERNAME:soebap}
+    password: ${SOEBAP_DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 5
+      # 잘못된 집계를 막고, 시각을 항상 UTC로 다룬다.
+      connection-init-sql: "SET SESSION sql_mode = CONCAT(@@sql_mode, ',ONLY_FULL_GROUP_BY'), time_zone = '+00:00'"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  jackson:
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+
+server:
+  # 밖에서 바로 접속할 수 없게 하고, 앞단의 Tailscale만 연결한다.
+  address: ${SOEBAP_ADDRESS:127.0.0.1}
+  port: ${SOEBAP_PORT:8080}
+  forward-headers-strategy: native
+  shutdown: graceful
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        secure: true
+        http-only: true
+        same-site: lax
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  api-docs:
+    # 규격은 docs/openapi.json으로 나눠 준다. 운영 서버에서는 열지 않는다.
+    enabled: false
+    version: openapi_3_1
+  paths-to-match: /api/**
+  default-produces-media-type: application/json
+
+soebap:
+  # QR 코드에 넣을 주소. 휴대폰이 접속하는 주소여야 한다.
+  public-url: ${SOEBAP_PUBLIC_URL:http://127.0.0.1:8080}
+  login:
+    username: ${SOEBAP_LOGIN_USERNAME:}
+    password: ${SOEBAP_LOGIN_PASSWORD:}

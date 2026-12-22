@@ -1,0 +1,16 @@
+# 내 컴퓨터에서 개발할 때 쓰는 DB. 값은 .env에서 읽는다.
+name: soebap-dev
+services:
+  db:
+    image: mariadb:12.3.4
+    environment:
+      MARIADB_DATABASE: soebap
+      MARIADB_USER: ${SOEBAP_DB_USERNAME:?.env를 먼저 만드세요}
+      MARIADB_PASSWORD: ${SOEBAP_DB_PASSWORD:?.env를 먼저 만드세요}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    ports:
+      - "127.0.0.1:${SOEBAP_DB_PORT:-3306}:3306"
+    volumes:
+      - db:/var/lib/mysql
+volumes:
+  db:

@@ -1,0 +1,193 @@
+package dev.soebap;
+
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import dev.soebap.support.DatabaseConfiguration;
+import dev.soebap.support.TestClient;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** 서버 전체를 띄우고 휴대폰과 브라우저가 하는 일을 진짜 HTTP로 따라 한다. */
+@SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
+@Import(DatabaseConfiguration.class)
+class FullFlowTests {
+
+	private static final String CHANGES = "/api/v1/sync/changes";
+
+	private static final String SNAPSHOT = "/api/v1/sync/snapshot";
+
+	private static final String EXERCISE = """
+			{"name":"벤치프레스","bodyPart":"CHEST","equipment":"BARBELL","barWeightKg":20,"restSeconds":120,"incrementKg":2.5}""";
+
+	@LocalServerPort
+	int port;
+
+	@Autowired
+	JsonMapper json;
+
+	private TestClient browser;
+
+	private TestClient phone;
+
+	@BeforeEach
+	void setUp() {
+		browser = new TestClient(port);
+		phone = new TestClient(port);
+	}
+
+	@Test
+	void 등록하고_올리고_복원한다() {
+		String token = pairPhone();
+		JsonNode result = upload(token, change("workout_exercise", 1, 1, EXERCISE),
+				change("workout_routine", 2, 3, """
+						{"name":"가슴·어깨","position":0}"""),
+				change("workout_routine_exercise", 3, 1, """
+						{"routineId":"%s","exerciseId":"%s","position":0,"targetSets":3,"minReps":8,"maxReps":12}"""
+					.formatted(id(2), id(1))),
+				change("workout_session", 4, 1, """
+						{"routineId":"%s","date":"2030-01-28","startedAt":"2030-01-28T12:10:00.000Z","autoEnded":false}"""
+					.formatted(id(2))),
+				change("workout_session_exercise", 5, 1, """
+						{"sessionId":"%s","exerciseId":"%s","position":0,"targetSets":3,"minReps":8,"maxReps":12,"status":"ACTIVE"}"""
+					.formatted(id(4), id(1))),
+				change("workout_set", 6, 2, """
+						{"sessionExerciseId":"%s","setNumber":1,"weightKg":62.5,"reps":8,"isWarmup":false,"rpe":9}"""
+					.formatted(id(5))),
+				change("workout_cardio", 7, 1, """
+						{"kind":"ROWING","date":"2030-01-28","durationSeconds":600,"distanceMeters":2000,"resistance":5.5,"sessionId":"%s"}"""
+					.formatted(id(4))));
+		assertThat(result.get("rejected")).isEmpty();
+		assertThat(result.get("applied")).hasSize(7);
+
+		// 휴대폰을 바꾸면 새 토큰으로 전부 이어받는다.
+		String newToken = pairPhone();
+		assertThat(phone.get(SNAPSHOT, token).statusCode()).isEqualTo(401);
+		List<JsonNode> restored = restore(newToken, 3);
+		assertThat(restored).extracting(item -> item.get("id").stringValue())
+			.containsExactly(id(1), id(2), id(3), id(4), id(5), id(6), id(7));
+		JsonNode set = restored.get(5);
+		assertThat(set.get("type").stringValue()).isEqualTo("workout_set");
+		assertThat(set.get("revision").longValue()).isEqualTo(2);
+		assertThat(set.get("data").get("weightKg").doubleValue()).isEqualTo(62.5);
+		assertThat(set.get("data").get("completedAt").isNull()).isTrue();
+		assertThat(restored.get(3).get("data").get("startedAt").stringValue()).startsWith("2030-01-28T12:10:00");
+
+		// 받은 것을 그대로 다시 올릴 수 있다.
+		JsonNode again = upload(newToken, restored.stream().map(JsonNode::toString).toArray(String[]::new));
+		assertThat(again.get("applied")).hasSize(7);
+	}
+
+	@Test
+	void 잘못된_기록과_딸린_기록만_거절한다() {
+		String token = pairPhone();
+		JsonNode result = upload(token, change("workout_routine", 20, 1, """
+				{"name":"","position":0}"""), change("workout_session", 21, 1, """
+				{"routineId":"%s","date":"2030-01-28","autoEnded":false}""".formatted(id(20))),
+				change("workout_routine", 22, 1, """
+						{"name":"정상","position":0}"""),
+				change("workout_routine", 23, 1, """
+						{"name":"모르는 필드","position":0,"color":"red"}"""),
+				change("workout_routine", 24, 1, """
+						{"name":"글자로 온 숫자","position":"0"}"""),
+				change("workout_routine_exercise", 25, 1, """
+						{"routineId":"%s","exerciseId":"%s","position":0,"targetSets":3,"minReps":12,"maxReps":8}"""
+					.formatted(id(22), id(22))),
+				change("unknown", 26, 1, "{}"), change("workout_routine", 27, 0, """
+						{"name":"0번","position":0}"""));
+		assertThat(result.get("applied")).extracting(item -> item.get("id").stringValue()).containsExactly(id(22));
+		assertThat(result.get("rejected")).extracting(item -> item.get("code").stringValue())
+			.containsExactly("INVALID_DATA", "PARENT_NOT_FOUND", "INVALID_DATA", "INVALID_DATA", "INVALID_DATA",
+					"UNKNOWN_TYPE", "INVALID_DATA");
+		assertThat(result.get("rejected").get(2).get("message").stringValue()).startsWith("color:");
+	}
+
+	@Test
+	void 권한이_없는_요청을_막는다() {
+		String token = pairPhone();
+		String empty = "{\"changes\":[]}";
+		// 토큰이 없거나 틀림
+		assertProblem(phone.postJson(CHANGES, null, empty), 401, "UNAUTHORIZED");
+		assertProblem(phone.postJson(CHANGES, "wrong-token", empty), 401, "UNAUTHORIZED");
+		assertProblem(phone.get(SNAPSHOT, null), 401, "UNAUTHORIZED");
+		// 브라우저 로그인으로는 동기화를 부를 수 없음
+		assertProblem(browser.get(SNAPSHOT, null), 401, "UNAUTHORIZED");
+		// 기기 토큰으로는 등록 화면을 열 수 없어 로그인 화면으로 감
+		assertThat(phone.get("/connect", token).uri().getPath()).isEqualTo("/login");
+		// 정하지 않은 주소
+		assertThat(phone.get("/api/v1/unknown", token).statusCode()).isEqualTo(403);
+		assertThat(phone.get("/actuator/env", token).uri().getPath()).isEqualTo("/login");
+		assertThat(phone.get("/actuator/health", null).statusCode()).isEqualTo(200);
+	}
+
+	@Test
+	void 요청_전체가_잘못되면_400이나_413이다() {
+		String token = pairPhone();
+		assertProblem(phone.postJson(CHANGES, token, "{"), 400, "INVALID_REQUEST");
+		assertProblem(phone.postJson(CHANGES, token, "{}"), 400, "INVALID_REQUEST");
+		String tooMany = IntStream.range(0, 501).mapToObj(n -> "{}").collect(Collectors.joining(","));
+		assertProblem(phone.postJson(CHANGES, token, "{\"changes\":[" + tooMany + "]}"), 400, "INVALID_REQUEST");
+		assertProblem(phone.postJson(CHANGES, token, " ".repeat(1024 * 1024) + "{}"), 413, "REQUEST_TOO_LARGE");
+		assertProblem(phone.get(SNAPSHOT + "?limit=0", token), 400, "INVALID_REQUEST");
+		assertProblem(phone.get(SNAPSHOT + "?limit=501", token), 400, "INVALID_REQUEST");
+		assertProblem(phone.get(SNAPSHOT + "?cursor=!!", token), 400, "INVALID_REQUEST");
+		assertProblem(phone.postJson("/api/v1/devices/pair", null, "{\"code\":\"\"}"), 400, "INVALID_REQUEST");
+	}
+
+	private String pairPhone() {
+		assertThat(browser.login("tester", "test-only-long-password").uri().getPath()).isEqualTo("/connect");
+		HttpResponse<String> response = phone.postJson("/api/v1/devices/pair", null, """
+				{"code":"%s","deviceName":"가상의 휴대폰"}""".formatted(browser.issuePairingCode()));
+		assertThat(response.statusCode()).isEqualTo(200);
+		return json.readTree(response.body()).get("deviceToken").stringValue();
+	}
+
+	private JsonNode upload(String token, String... changes) {
+		HttpResponse<String> response = phone.postJson(CHANGES, token,
+				"{\"changes\":[" + String.join(",", changes) + "]}");
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+		return json.readTree(response.body());
+	}
+
+	private List<JsonNode> restore(String token, int limit) {
+		List<JsonNode> items = new ArrayList<>();
+		String cursor = "";
+		do {
+			JsonNode page = json.readTree(phone.get(SNAPSHOT + "?limit=" + limit + cursor, token).body());
+			assertThat(page.get("items")).hasSizeLessThanOrEqualTo(limit);
+			page.get("items").forEach(items::add);
+			cursor = page.get("nextCursor").isNull() ? null : "&cursor=" + page.get("nextCursor").stringValue();
+		}
+		while (cursor != null);
+		return items;
+	}
+
+	private void assertProblem(HttpResponse<String> response, int status, String code) {
+		assertThat(response.statusCode()).as(response.body()).isEqualTo(status);
+		assertThat(json.readTree(response.body()).get("code").stringValue()).isEqualTo(code);
+	}
+
+	private static String change(String type, int id, long revision, String data) {
+		return """
+				{"type":"%s","id":"%s","revision":%d,"deleted":false,"data":%s}""".formatted(type, id(id), revision,
+				data);
+	}
+
+	private static String id(int number) {
+		return "01890000-0000-7000-8000-%012d".formatted(number);
+	}
+
+}

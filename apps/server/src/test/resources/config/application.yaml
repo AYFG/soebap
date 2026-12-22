@@ -1,0 +1,16 @@
+# src/main의 application.yaml 위에 덮어쓰는 테스트용 값. 모두 가상의 값이다.
+server:
+  servlet:
+    session:
+      cookie:
+        secure: false # 테스트는 http로 접속한다
+
+springdoc:
+  api-docs:
+    enabled: true
+
+soebap:
+  public-url: https://soebap.example
+  login:
+    username: tester
+    password: test-only-long-password
