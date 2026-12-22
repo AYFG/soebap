@@ -7,20 +7,43 @@
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#121212",
-    "platforms": ["android"],
+    "platforms": [
+      "android"
+    ],
     "android": {
       "package": "dev.soebap.app",
-      "permissions": ["android.permission.POST_NOTIFICATIONS", "android.permission.VIBRATE", "android.permission.USE_EXACT_ALARM"],
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.VIBRATE",
+        "android.permission.USE_EXACT_ALARM"
+      ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon-foreground.png",
+        "monochromeImage": "./assets/icon-foreground.png",
+        "backgroundColor": "#121212"
+      }
     },
     "plugins": [
-      ["expo-router", { "root": "app" }],
+      [
+        "expo-router",
+        {
+          "root": "app"
+        }
+      ],
       "expo-sqlite",
       "expo-system-ui",
-      ["expo-splash-screen", { "backgroundColor": "#121212" }],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#121212",
+          "image": "./assets/icon-foreground.png",
+          "imageWidth": 200
+        }
+      ],
       [
         "expo-font",
         {
@@ -30,8 +53,12 @@
             "./assets/fonts/Pretendard-ExtraBold.otf"
           ]
         }
-      ]
+      ],
+      "./plugins/with-notification-icon"
     ],
-    "experiments": { "typedRoutes": true }
+    "experiments": {
+      "typedRoutes": true
+    },
+    "icon": "./assets/icon.png"
   }
 }

@@ -27,14 +27,14 @@ export function ValuePicker({ field, value, step, signed, onColor, onPick, onClo
   if (text === null) {
     return (
       <View>
-        <View className="flex-row flex-wrap">
+        <View className="-mx-1 flex-row flex-wrap">
           {nearbyValues(value, step, min).map((v) => (
             <View key={v} className="w-1/4 p-1">
               <Button label={format(v)} variant="line" onColor={onColor} className="min-h-[56px]" onPress={() => onPick(v)} />
             </View>
           ))}
         </View>
-        <View className="flex-row justify-between">
+        <View className="-mx-3 flex-row justify-between">
           <Button label="직접 입력" onColor={onColor} onPress={() => setText('')} />
           <Button label="닫기" onColor={onColor} onPress={onClose} />
         </View>

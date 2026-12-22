@@ -10,7 +10,9 @@ export function useAutoFinish(): void {
   useEffect(() => {
     const check = () => {
       const result = finishAbandonedWorkout();
-      if (result?.kept) router.navigate({ pathname: '/summary/[id]', params: { id: result.sessionId } });
+      if (!result) return;
+      if (result.kept) router.navigate({ pathname: '/summary/[id]', params: { id: result.sessionId } });
+      else router.dismissTo('/');
     };
     check();
     const timer = setInterval(check, 60_000);

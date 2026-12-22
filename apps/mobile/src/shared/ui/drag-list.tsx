@@ -53,7 +53,7 @@ function Row({ children }: { children: ReactElement }) {
         accessibilityLabel="끌어서 순서 바꾸기"
         delayLongPress={120}
         onLongPress={drag}
-        className="min-h-[64px] w-14 items-center justify-center"
+        className="min-h-[64px] w-14 items-center justify-center self-start"
       >
         <Txt className="text-xl text-muted">≡</Txt>
       </Pressable>

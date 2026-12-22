@@ -20,6 +20,9 @@ type Props = {
 };
 
 const MAX_FONT = 190;
+/** 글자 상자에서 숫자가 차지하는 세로 범위. 글꼴의 위아래 여백을 뺀 비율이다. */
+const DIGIT_BOTTOM = 0.13;
+const DIGIT_HEIGHT = 0.72;
 
 export function RestView({ active, item, remainingSeconds, remainingRatio }: Props) {
   const { data: history } = useQuery(exerciseHistoryQuery(item.exerciseId, active.session.id));
@@ -50,7 +53,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           </BigText>
           <View
             pointerEvents="none"
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: lineHeight * remainingRatio, overflow: 'hidden' }}
+            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: lineHeight * (DIGIT_BOTTOM + DIGIT_HEIGHT * remainingRatio), overflow: 'hidden' }}
           >
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
               <BigText max={MAX_FONT}>{clock}</BigText>
@@ -73,7 +76,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           <Button label="−15초" variant="line" className="min-h-[56px] flex-1" onPress={() => adjustRestTimer(-15)} />
           <Button label="+15초" variant="line" className="min-h-[56px] flex-1" onPress={() => adjustRestTimer(15)} />
         </View>
-        <View className="flex-row justify-between">
+        <View className="-mx-3 flex-row justify-between">
           <Button label="방금 세트 되돌리기" onPress={undo} />
           <Button label="휴식 끝내기" onPress={() => endRest()} />
         </View>

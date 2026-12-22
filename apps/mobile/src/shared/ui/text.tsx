@@ -5,7 +5,7 @@ export function Txt({ className = '', style, ...props }: TextProps & { className
   return (
     <Text
       {...props}
-      className={`font-regular text-base text-ink ${className}`}
+      className={`txt ${className}`}
       style={[{ includeFontPadding: false, fontVariant: ['tabular-nums'] }, style]}
     />
   );

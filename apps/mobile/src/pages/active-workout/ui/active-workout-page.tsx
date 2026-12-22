@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 
@@ -10,12 +10,11 @@ import {
   type ActiveWorkout,
   type SessionExercise,
 } from '@/entities/workout';
-import { restPhase } from '@/features/control-rest-timer';
+import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
 import { confirmOrder } from '@/features/reorder-exercises';
 import { swapExercise } from '@/features/swap-exercise';
-import { useNow } from '@/shared/lib';
-import { Button, Screen, showUndo, Txt } from '@/shared/ui';
+import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExerciseCard, RestView } from '@/widgets/exercise-card';
 import { ExerciseOrder } from '@/widgets/exercise-order';
 import { ExercisePicker } from '@/widgets/exercise-picker';
@@ -24,10 +23,16 @@ import { WorkoutTimerBar } from '@/widgets/workout-timer-bar';
 type Overlay = { kind: 'ORDER' } | { kind: 'SWAP'; item: SessionExercise } | null;
 
 export function ActiveWorkoutPage() {
+  const router = useRouter();
   const { data: active } = useQuery(activeWorkoutQuery);
-  if (active === undefined) return <Screen>{null}</Screen>;
-  // 자동 종료나 홈에서 온 경우. 끝낸 직후의 이동은 finish 가 맡는다.
-  if (active === null) return <Redirect href="/" />;
+  if (!active) {
+    // 운동을 끝내면 요약이나 홈으로 옮겨 가는 동안 잠깐 보인다. 여기서 이동하면 그 이동과 부딪힌다.
+    return (
+      <Screen>
+        <Header onBack={() => router.dismissTo('/')} />
+      </Screen>
+    );
+  }
   return <ActiveWorkoutView active={active} />;
 }
 
@@ -36,8 +41,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const [overlay, setOverlay] = useState<Overlay>(null);
   const { session, state } = active;
   const startedAt = session.startedAt ?? state.lastInputAt;
-  const now = useNow(200, state.restEndsAt !== null);
-  const rest = restPhase(state, now);
+  const rest = useRestPhase(state);
   const current = currentExercise(active.exercises);
   const closeOverlay = useCallback(() => setOverlay((o) => (o?.kind === 'SWAP' && state.ordered ? { kind: 'ORDER' } : null)), [state.ordered]);
 
@@ -98,7 +102,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         <WorkoutTimerBar title="순서" startedAt={startedAt} />
         {order}
         <View className="px-6 pt-2">
-          <Button label="첫 세트로" variant="solid" disabled={!current} onPress={() => confirmOrder(session.id)} />
+          <Button label="시작" variant="solid" disabled={!current} onPress={() => confirmOrder(session.id)} />
         </View>
       </Screen>
     );

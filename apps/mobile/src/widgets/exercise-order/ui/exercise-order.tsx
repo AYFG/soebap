@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useMemo, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
@@ -14,7 +14,8 @@ type Props = {
 
 /** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. */
 export function ExerciseOrder({ active, onSwap, footer }: Props) {
-  const remaining = active.exercises.filter(isRemaining);
+  // 휴식 타이머가 화면을 다시 그려도 끌고 있는 목록은 그대로 둔다.
+  const remaining = useMemo(() => active.exercises.filter(isRemaining), [active.exercises]);
   const skipped = active.exercises.filter((e) => e.status === 'SKIPPED');
   const reorder = (items: SessionExercise[]) =>
     reorderExercises(
@@ -51,7 +52,7 @@ export function ExerciseOrder({ active, onSwap, footer }: Props) {
             className="min-h-[64px] justify-center pl-6 active:opacity-60"
           >
             <Txt className={index === 0 ? 'text-2xl font-black' : 'text-lg'}>{item.exercise.name}</Txt>
-            <Txt className="text-sm text-muted">
+            <Txt className="mt-1 text-sm text-muted">
               {item.sets.length > 0 ? `${item.sets.length} / ` : ''}
               {item.targetSets}세트 · {item.minReps}–{item.maxReps}회
             </Txt>

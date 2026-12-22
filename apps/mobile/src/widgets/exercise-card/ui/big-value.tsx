@@ -23,7 +23,7 @@ export function BigValue({ text, unit, note, label, active, onColor, onPress }: 
         className={`active:opacity-60 ${active ? 'border-b-2 border-ink' : 'border-b-2 border-transparent'}`}
         onPress={onPress}
       >
-        <BigText max={Math.min(150, height * 0.17)} reservedWidth={136}>
+        <BigText max={Math.min(180, height * 0.19)} reservedWidth={128}>
           {text}
         </BigText>
       </Pressable>

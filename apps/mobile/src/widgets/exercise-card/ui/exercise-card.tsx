@@ -158,7 +158,7 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
                   />
                 ))}
               </View>
-              <View className="flex-row justify-between">
+              <View className="-mx-3 flex-row justify-between">
                 <Button label="RPE 없이 완료" onColor={onColor} onPress={() => complete(null)} />
                 {isFirstWorkingSet ? (
                   <Button label="워밍업 추가" onColor={onColor} onPress={() => setWarmups(item.warmups.length + 1)} />

@@ -21,7 +21,7 @@ export function Button({ label, variant = 'plain', selected, onColor, className 
       accessibilityRole="button"
       accessibilityState={{ disabled: !!disabled, selected: !!selected }}
       disabled={disabled}
-      className={`min-h-touch min-w-touch items-center justify-center px-3 active:opacity-60 ${variant === 'solid' ? 'min-h-[56px]' : ''} ${box} ${disabled ? 'opacity-40' : ''} ${className}`}
+      className={`btn active:opacity-60 ${variant === 'solid' ? 'btn-solid' : ''} ${box} ${disabled ? 'opacity-40' : ''} ${className}`}
       {...props}
     >
       <Txt className={`text-center ${variant === 'solid' ? 'text-lg' : ''} ${text}`}>{label}</Txt>

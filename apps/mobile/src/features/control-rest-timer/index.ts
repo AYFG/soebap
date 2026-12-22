@@ -1,1 +1,1 @@
-export { adjustRestTimer, endRest, REST_DONE_MS, restPhase, type RestPhase } from './model/rest-timer';
+export { adjustRestTimer, endRest, restPhase, useRestPhase, type RestPhase } from './model/rest-timer';

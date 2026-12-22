@@ -10,11 +10,8 @@ export function Screen({ children, className = 'bg-background' }: { children: Re
   const insets = useSafeAreaInsets();
   return (
     <View className={`flex-1 ${className}`}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }}
-      >
-        {children}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: insets.bottom + 8 }}>{children}</View>
       </KeyboardAvoidingView>
     </View>
   );

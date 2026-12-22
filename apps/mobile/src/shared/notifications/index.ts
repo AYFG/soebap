@@ -6,10 +6,11 @@ import notifee, {
   TriggerType,
 } from 'react-native-notify-kit';
 
-const CHANNEL = { countdown: 'rest-countdown', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
+const CHANNEL = { countdown: 'rest-remaining', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
 const ID = { countdown: 'rest-countdown', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
 
 const OPEN_APP = { id: 'default' } as const;
+const SMALL_ICON = 'ic_notification';
 
 export async function setupNotifications(): Promise<void> {
   // 눌러서 앱을 여는 것 말고는 할 일이 없지만, 등록하지 않으면 경고가 나온다.
@@ -18,7 +19,9 @@ export async function setupNotifications(): Promise<void> {
     {
       id: CHANNEL.countdown,
       name: '휴식 남은 시간',
-      importance: AndroidImportance.LOW,
+      // LOW 는 무음 알림으로 묶여 잠금화면에 나오지 않는 기기가 있다. 소리와 진동만 뺀다.
+      importance: AndroidImportance.DEFAULT,
+      vibration: false,
       visibility: AndroidVisibility.PUBLIC,
     },
     {
@@ -45,8 +48,8 @@ export async function requestNotificationPermission(): Promise<void> {
 }
 
 /** 앱이 꺼져 있거나 절전 중이어도 제때 울리도록 시스템 알람으로 예약한다. */
-const alarmAt = (timestamp: number) =>
-  ({ type: TriggerType.TIMESTAMP, timestamp, alarmManager: { type: AlarmType.SET_ALARM_CLOCK } }) as const;
+const alarmAt = (timestamp: number, type: AlarmType) =>
+  ({ type: TriggerType.TIMESTAMP, timestamp, alarmManager: { type } }) as const;
 
 /** 잠금화면에서 남은 시간이 줄어드는 알림. 시스템이 시간을 그리므로 앱이 꺼져도 움직인다. */
 export async function showRestCountdown(endsAt: number, next: string): Promise<void> {
@@ -56,9 +59,11 @@ export async function showRestCountdown(endsAt: number, next: string): Promise<v
     body: next,
     android: {
       channelId: CHANNEL.countdown,
+      smallIcon: SMALL_ICON,
       category: AndroidCategory.PROGRESS,
       visibility: AndroidVisibility.PUBLIC,
       ongoing: true,
+      autoCancel: false,
       onlyAlertOnce: true,
       showTimestamp: true,
       showChronometer: true,
@@ -78,6 +83,7 @@ export async function scheduleRestEnd(endsAt: number, next: string): Promise<voi
       body: next,
       android: {
         channelId: CHANNEL.restEnd,
+        smallIcon: SMALL_ICON,
         category: AndroidCategory.ALARM,
         visibility: AndroidVisibility.PUBLIC,
         autoCancel: true,
@@ -85,7 +91,8 @@ export async function scheduleRestEnd(endsAt: number, next: string): Promise<voi
         pressAction: OPEN_APP,
       },
     },
-    alarmAt(endsAt),
+    // 절전 중에 9분에 한 번만 울리는 제한을 받지 않는 종류
+    alarmAt(endsAt, AlarmType.SET_ALARM_CLOCK),
   );
 }
 
@@ -97,12 +104,13 @@ export async function scheduleIdleReminder(at: number): Promise<void> {
       body: '30분 동안 입력이 없습니다. 이어서 하거나 운동을 끝내세요.',
       android: {
         channelId: CHANNEL.idle,
+        smallIcon: SMALL_ICON,
         visibility: AndroidVisibility.PUBLIC,
         autoCancel: true,
         pressAction: OPEN_APP,
       },
     },
-    alarmAt(at),
+    alarmAt(at, AlarmType.SET_EXACT_AND_ALLOW_WHILE_IDLE),
   );
 }
 

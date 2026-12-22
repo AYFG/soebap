@@ -1,6 +1,7 @@
 import { adjustRest } from '@/entities/exercise';
 import { getActiveWorkout, REST_CLEARED, touchState, type WorkoutState } from '@/entities/workout';
 import { transact } from '@/shared/db';
+import { useNow } from '@/shared/lib';
 
 /** 휴식이 끝난 뒤 화면 색이 바뀌어 있는 시간 */
 export const REST_DONE_MS = 10_000;
@@ -15,15 +16,23 @@ type RestState = Pick<WorkoutState, 'restStartedAt' | 'restEndsAt' | 'lastInputA
 /** 저장된 시각만으로 지금 상태를 구한다. 앱이 꺼졌다 켜져도 정확하다. */
 export function restPhase({ restStartedAt, restEndsAt, lastInputAt }: RestState, now: number): RestPhase {
   if (restStartedAt === null || restEndsAt === null) return { kind: 'NONE' };
-  const remaining = restEndsAt - now;
+  // 화면의 시각이 한 박자 늦어도 정한 휴식보다 길게 보이지 않게 한다.
+  const remaining = restEndsAt - Math.max(now, restStartedAt);
   if (remaining > 0) {
     return {
       kind: 'RESTING',
       remainingSeconds: Math.ceil(remaining / 1000),
-      remainingRatio: Math.min(1, remaining / (restEndsAt - restStartedAt)),
+      remainingRatio: remaining / (restEndsAt - restStartedAt),
     };
   }
   return -remaining < REST_DONE_MS && lastInputAt < restEndsAt ? { kind: 'DONE' } : { kind: 'NONE' };
+}
+
+const TICK_MS = 200;
+
+export function useRestPhase(state: RestState): RestPhase {
+  const now = useNow(TICK_MS, state.restEndsAt === null ? 0 : state.restEndsAt + REST_DONE_MS);
+  return restPhase(state, now);
 }
 
 /** 이번 휴식을 늘리거나 줄이고, 그 종목의 휴식 시간으로 기억한다. */

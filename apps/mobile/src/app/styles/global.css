@@ -1,3 +1,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* 공용 부품의 기본값. utilities 보다 앞에 있어 화면에서 준 클래스가 항상 이긴다. */
+@layer components {
+  .txt {
+    @apply font-regular text-base text-ink;
+  }
+  .btn {
+    @apply min-h-touch min-w-touch items-center justify-center px-3;
+  }
+  .btn-solid {
+    min-height: 56px;
+  }
+}
