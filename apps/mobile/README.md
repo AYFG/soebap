@@ -1,6 +1,6 @@
 # 쇠밥 앱
 
-루틴, 세트 기록, 휴식 타이머, 유산소, 지난 기록까지 됩니다. 서버 없이 동작하고 기록은 휴대폰의 SQLite에만 있습니다.
+운동, 유산소, 식단, 체중과 목표를 기록하고 성장을 봅니다. 서버 없이 동작하고 원본은 휴대폰의 SQLite에 있습니다. 설정에서 [내 서버](../server/README.md)에 연결하면 사본을 올리고, 휴대폰을 바꿀 때 가져옵니다. 음식 사진은 찍어 두고 직접 적을 수 있으며, 자동 분석은 아직 없습니다.
 
 ## 준비
 
@@ -18,10 +18,15 @@ npm install
 | `npm run typecheck` | 타입 검사 |
 | `npm run lint` | ESLint |
 | `npm run fsd` | Steiger로 레이어 규칙 검사 |
-| `npm test` | 계산과 운동 흐름 테스트. 계산은 저장소의 [공통 테스트 데이터](../../fixtures/README.md)로 검사 |
+| `npm test` | 계산, 기록 흐름, 서버 동기화 테스트. 계산은 저장소의 [공통 테스트 데이터](../../fixtures/README.md)로 검사 |
 | `npm run db:generate` | `src/shared/db/schema.ts`를 고친 뒤 마이그레이션 만들기 |
+| `npm run api:generate` | [openapi.json](../../docs/openapi.json)이 바뀐 뒤 서버 API의 타입 만들기 |
 | `npm run prebuild` | `android/` 만들기. 저장소에는 올리지 않음 |
 | `npm run android` | 개발용 빌드와 실행 |
+
+## 서버 연결
+
+서버의 연결 화면이 만든 QR(`soebap://pair?url=…&code=…`)을 설정 → 서버 연결에서 찍습니다. 배포용 빌드는 `https` 주소만 받습니다. `http`는 개발용 빌드에서만 되고, 에뮬레이터에서 이 PC의 서버는 `http://10.0.2.2:<포트>`입니다.
 
 ## APK
 
