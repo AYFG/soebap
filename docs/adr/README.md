@@ -13,3 +13,4 @@
 | [0007](0007-read-only-mcp.md) | Claude는 조회만 허용한다 | 확정 |
 | [0008](0008-rpe-completes-set.md) | RPE를 누르면 세트를 완료한다 | 확정 |
 | [0009](0009-compare-same-weight.md) | 무게 제안은 같은 무게끼리만 비교한다 | 확정 |
+| [0010](0010-analyze-photos-later.md) | 사진은 먼저 저장하고 나중에 확인한다 | 확정 |
