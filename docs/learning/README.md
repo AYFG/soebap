@@ -25,3 +25,4 @@
 - [2단계 서버: 식단과 체중 동기화](stage-2-server.md)
 - [3단계 서버: Claude 조회와 패스키](stage-3-server.md)
 - [4단계 서버: 음식 사진 분석](stage-4-server.md)
+- [5단계 서버: 주간 요약 조회 모델](stage-5-server.md)
