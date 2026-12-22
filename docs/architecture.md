@@ -140,9 +140,25 @@ Kafka, Redis, 마이크로서비스, 모듈별 DB 분리. 현재 이것들이 �
 | MariaDB | 12.3.4 | 최신 장기 지원(2029년 6월까지) |
 | springdoc-openapi | 3.3.0 | Spring Boot 4.2용 |
 | Gradle | 9.9.4 | 최신 안정 버전 |
+| Spring AI | 2.1.1 | Spring Boot 4.2용. MCP 서버를 상태 없는 방식(`STATELESS`)으로 씀 |
+| mcp-security | 0.1.15 | Spring AI 2.1용. 아직 1.0 전이라 올릴 때 아래 항목을 다시 확인 |
+| webauthn4j-test | 0.32.1 | Spring Security의 패스키 기능과 같은 버전. 테스트에만 씀 |
 
 Hibernate, Flyway, Testcontainers, MariaDB 드라이버는 Spring Boot가 정한 버전을 씁니다.
 
-## 미정
+### Spring AI와 mcp-security
 
-- Spring AI와 `mcp-security`의 조합 검증 (3단계 시작 전에 확인)
+함께 쓸 수 있습니다. 등록(DCR) → 승인 → PKCE → 토큰 → 갱신 → `/mcp` 호출을 실제 HTTP로 돌려 확인했습니다. 다만 그대로 쓰면 아래가 [보안 문서](security.md#claude-연결)와 맞지 않아 `auth` 모듈에서 채웁니다.
+
+| 그대로 쓰면 | 채운 것 |
+|---|---|
+| 비밀값이 없는 클라이언트에게 갱신 토큰을 주지 않아 한 시간마다 다시 승인해야 함 | 갱신 토큰을 발급하고, 쓸 때마다 교체 |
+| 범위(scope) 없이 요청하면 승인 화면을 건너뜀 | 범위가 없으면 거절 |
+| 어떤 돌아갈 주소로든 등록할 수 있음 | Claude 주소와 loopback만 허용 |
+| 등록하는 쪽이 권한 종류를 정함 | 이름과 돌아갈 주소만 받고 나머지는 서버가 정함 |
+| 토큰의 대상(audience)을 요청에 적힌 대로 넣음 | 항상 이 서버의 MCP 주소 |
+| 주소 검증기가 로그인 전에 검사하는 필터에는 걸리지 않음 | 같은 검증기를 두 곳에 지정 |
+
+- MariaDB에서는 OAuth 테이블의 `blob` 열을 `text`로 만들어야 저장됩니다.
+- OAuth와 패스키 테이블(`oauth2_*`, `user_entities`, `user_credentials`)은 라이브러리가 이름을 정하므로 접두어 규칙의 예외입니다.
+- 접근 토큰에 서명하는 키는 시작할 때마다 새로 만들고 저장하지 않습니다. 서버를 다시 시작하면 Claude가 갱신 토큰으로 새 토큰을 받습니다.
