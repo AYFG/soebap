@@ -1,0 +1,52 @@
+# 서버를 테스트하고 jar를 만든다. 배포는 하지 않는다. (docs/operations.md의 배포 1번)
+name: 서버
+
+on:
+  push:
+    branches: [main, "server/**"]
+    paths:
+      - "apps/server/**"
+      - "fixtures/**"
+      - "docs/openapi.json"
+      - ".github/workflows/server.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/server
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: 테스트
+        run: ./gradlew test
+      - name: jar 만들기
+        run: ./gradlew bootJar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: soebap-server
+          path: apps/server/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
+      - name: 실패한 테스트 결과 남기기
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-report
+          path: apps/server/build/reports/tests/test
+          retention-days: 7
