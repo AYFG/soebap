@@ -8,6 +8,7 @@ import dev.soebap.common.sync.RejectionCode;
 import dev.soebap.common.sync.SyncHandler;
 import dev.soebap.common.sync.SyncRecord;
 import dev.soebap.common.sync.SyncRejectedException;
+import dev.soebap.sync.api.SyncStatus;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -25,9 +26,12 @@ public class ChangeUploadService {
 
 	private final SyncDataReader dataReader;
 
-	ChangeUploadService(SyncHandlers handlers, SyncDataReader dataReader) {
+	private final SyncStatus status;
+
+	ChangeUploadService(SyncHandlers handlers, SyncDataReader dataReader, SyncStatus status) {
 		this.handlers = handlers;
 		this.dataReader = dataReader;
+		this.status = status;
 	}
 
 	public SyncResult upload(UUID userId, List<SyncChange> changes) {
@@ -43,6 +47,7 @@ public class ChangeUploadService {
 						ex.getMessage()));
 			}
 		}
+		status.markSynced(userId);
 		return new SyncResult(applied, rejected);
 	}
 

@@ -8,9 +8,12 @@ services:
       MARIADB_USER: ${SOEBAP_DB_USERNAME:?.env를 먼저 만드세요}
       MARIADB_PASSWORD: ${SOEBAP_DB_PASSWORD:?.env를 먼저 만드세요}
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      SOEBAP_DB_READ_USERNAME: ${SOEBAP_DB_READ_USERNAME:?.env를 먼저 만드세요}
+      SOEBAP_DB_READ_PASSWORD: ${SOEBAP_DB_READ_PASSWORD:?.env를 먼저 만드세요}
     ports:
       - "127.0.0.1:${SOEBAP_DB_PORT:-3306}:3306"
     volumes:
       - db:/var/lib/mysql
+      - ./db:/docker-entrypoint-initdb.d:ro
 volumes:
   db:

@@ -10,6 +10,9 @@ springdoc:
     enabled: true
 
 soebap:
+  read-only-db:
+    username: soebap_read
+    password: test-only-read-password
   public-url: https://soebap.example
   login:
     username: tester

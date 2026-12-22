@@ -1,0 +1,30 @@
+package dev.soebap.mcp.application;
+
+import java.time.LocalDate;
+import java.util.List;
+
+import dev.soebap.body.api.BodyReports.Goal;
+import dev.soebap.nutrition.api.NutritionReports.Intake;
+
+/** 섭취량 평균과 목표. 평균은 기록이 완전한 날({@code completeDays})만으로 낸 값이다. */
+record IntakeAnswer(Integer avgKcal, Integer targetKcal, Integer avgProteinG, Integer targetProteinG,
+		int completeDays, int totalDays, Double aiEstimatedShare) {
+
+	/** @param goal 목표를 정하지 않았으면 {@code null} */
+	static IntakeAnswer of(Intake intake, Goal goal, DateRange range) {
+		return new IntakeAnswer(Rounding.roundToInt(intake.avgKcal()), (goal != null) ? goal.kcal() : null,
+				Rounding.roundToInt(intake.avgProteinG()), (goal != null) ? goal.proteinG() : null,
+				intake.completeDates().size(), range.days(), Rounding.round(intake.aiEstimatedShare(), 2));
+	}
+
+	static void warn(Intake intake, DateRange range, List<String> warnings) {
+		List<LocalDate> complete = intake.completeDates();
+		if (complete.size() < range.days()) {
+			warnings.add("%d일 중 %d일은 식단 기록이 완전하지 않습니다".formatted(range.days(), range.days() - complete.size()));
+		}
+		if (intake.foodsWithoutKcal() > 0) {
+			warnings.add("칼로리를 적지 않은 음식이 %d개 있어 평균이 실제보다 낮습니다".formatted(intake.foodsWithoutKcal()));
+		}
+	}
+
+}

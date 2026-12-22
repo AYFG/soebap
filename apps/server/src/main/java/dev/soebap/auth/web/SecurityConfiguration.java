@@ -2,7 +2,6 @@ package dev.soebap.auth.web;
 
 import java.net.URI;
 import java.time.Clock;
-import java.util.List;
 import java.util.UUID;
 
 import dev.soebap.auth.application.LoginAuthenticationProvider;

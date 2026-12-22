@@ -63,6 +63,12 @@ springdoc:
   default-produces-media-type: application/json
 
 soebap:
+  # 오늘이 며칠인지 정하는 기준. 휴대폰의 시간대와 같게 둔다.
+  time-zone: ${SOEBAP_TIME_ZONE:Asia/Seoul}
+  # 조회만 할 수 있는 DB 계정. 주소는 spring.datasource와 같다.
+  read-only-db:
+    username: ${SOEBAP_DB_READ_USERNAME:soebap_read}
+    password: ${SOEBAP_DB_READ_PASSWORD:}
   # 밖에서 보는 이 서버의 주소. QR 코드, OAuth 발급자, 패스키에 쓰므로 실제 접속하는 주소와 같아야 한다.
   public-url: ${SOEBAP_PUBLIC_URL:http://localhost:8080}
   login:

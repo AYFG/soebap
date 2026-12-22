@@ -1,3 +1,6 @@
 /gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
+
+# 컨테이너 안에서 실행하므로 윈도우에서 받아도 줄 끝을 LF로 둔다.
+*.sh text eol=lf

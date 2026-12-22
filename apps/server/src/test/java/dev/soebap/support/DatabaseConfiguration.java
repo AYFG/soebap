@@ -3,6 +3,7 @@ package dev.soebap.support;
 import java.util.Map;
 
 import org.testcontainers.mariadb.MariaDBContainer;
+import org.testcontainers.utility.MountableFile;
 
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -14,7 +15,11 @@ public class DatabaseConfiguration {
 
 	/** 한 프로세스의 테스트가 함께 쓴다. 컨텍스트마다 새로 띄우면 느리다. 데이터는 메모리에만 둔다. */
 	private static final MariaDBContainer DATABASE = new MariaDBContainer("mariadb:12.3.4")
-		.withTmpFs(Map.of("/var/lib/mysql", "rw"));
+		.withTmpFs(Map.of("/var/lib/mysql", "rw"))
+		.withEnv("SOEBAP_DB_READ_USERNAME", "soebap_read")
+		.withEnv("SOEBAP_DB_READ_PASSWORD", "test-only-read-password")
+		.withCopyFileToContainer(MountableFile.forHostPath("db/create-read-only-user.sh", 0755),
+				"/docker-entrypoint-initdb.d/create-read-only-user.sh");
 
 	@Bean(destroyMethod = "")
 	@ServiceConnection
