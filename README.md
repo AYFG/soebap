@@ -1,1 +1,36 @@
-# soebap
+# workout-log
+
+운동과 식단을 휴대폰에 기록하고, Claude가 그 기록을 조회해 분석할 수 있게 하는 개인용 프로젝트입니다.
+
+> **현재 상태: 설계 단계.** 아직 실행할 수 있는 코드는 없습니다.
+
+## 구성
+
+```text
+안드로이드 앱 (원본)  ──변경분──▶  라즈베리파이 서버 (사본)  ◀──조회──  Claude
+Expo + SQLite                    Spring Boot + MariaDB            MCP + OAuth
+```
+
+- 앱은 서버 없이도 기록, 타이머, 그래프를 모두 사용할 수 있습니다.
+- 서버는 Claude 조회, 음식 사진 분석, 백업을 맡습니다.
+- Claude는 기록을 조회만 할 수 있습니다.
+
+## 기술
+
+| 영역 | 선택 |
+|---|---|
+| 앱 | Expo, TypeScript, FSD, NativeWind, TanStack Query, Zustand, Drizzle, SQLite |
+| 서버 | Java, Spring Boot, Spring Modulith, JPA, JdbcClient, Flyway, MariaDB |
+| 연동 | MCP, OAuth 2.0, Claude API |
+| 운영 | Raspberry Pi, Tailscale Funnel |
+
+## 문서
+
+- [제품: 기능과 규칙](docs/product.md)
+- [아키텍처: 앱과 서버 구조](docs/architecture.md)
+- [동기화: 테이블과 흐름](docs/sync.md)
+- [보안: 로그인과 토큰](docs/security.md)
+- [Claude 연동: 조회 도구와 사진 분석](docs/claude-integration.md)
+- [운영: 배포와 백업](docs/operations.md)
+- [결정 기록(ADR)](docs/adr/README.md)
+- [학습 기록](docs/learning/README.md)

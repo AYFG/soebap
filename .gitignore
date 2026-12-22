@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+node_modules/
+build/
+dist/
+.gradle/
+.expo/
+.idea/
+.vscode/
+*.apk
+*.aab
+*.keystore
+*.jks
+*.db
+*.sql.gz
