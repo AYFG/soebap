@@ -29,7 +29,7 @@ body       body_weight
 | `nutrition_meal` | 끼니, 상태(먹음·안 먹음), 먹은 시각, 메모, 날짜 |
 | `nutrition_meal_item` | 음식, 양, 칼로리, 단백질, 출처(직접·AI·AI 수정) |
 | `nutrition_saved_food` | 음식과 기본값 |
-| `body_weight` | 측정 시각, 체중, 날짜 |
+| `body_weight` | 측정 시각, 체중, 날짜(하루에 하나) |
 | `body_goal` | 목표 체중, 칼로리·단백질 목표, 계산에 쓴 신체 정보, 적용 시작일 |
 
 ### 공통 컬럼
