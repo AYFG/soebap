@@ -34,7 +34,7 @@ apps/mobile/
 | pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `routines` `settings` |
 | widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` |
 | features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
-| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo`(4단계) `confirm-meal-photo` `reuse-meal` `log-body-weight` |
+| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo` `confirm-meal-photo` `reuse-meal` `log-body-weight` |
 | features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` |
 | entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` |
 
@@ -65,7 +65,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | NativeWind / Tailwind CSS | 4.2 / 3.4 (NativeWind 4가 3만 지원) |
 | Steiger / FSD 플러그인 | 0.11 / 0.9 |
 | 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
-| 카메라와 QR / 앨범 | expo-camera 58.0 / expo-image-picker 58.0 |
+| 카메라와 QR / 앨범 / 사진 줄이기 | expo-camera 58.0 / expo-image-picker 58.0 / expo-image-manipulator 58.0 |
 | 기기 토큰 / 통신 상태 | expo-secure-store 58.0 / expo-network 58.0 |
 | 그래프 | react-native-svg 15.16 |
 | API 타입 생성 | openapi-typescript 7.13 |
@@ -92,7 +92,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | `nutrition` | 식단, 저장한 음식, 사진 분석 |
 | `body` | 체중, 목표 |
 | `sync` | 변경분 수신, 전체 복원, 마지막 동기화 시각 |
-| `report` | 주간 요약 조회 모델 (5단계) |
+| `report` | 주간 요약 계산, 끝난 주를 미리 계산해 두는 조회 모델 |
 | `mcp` | Claude용 조회 도구 |
 | `device` | 휴대폰 등록과 기기 토큰 |
 | `auth` | 로그인, Claude OAuth, 보안 설정 |
@@ -118,6 +118,8 @@ workout/
 5. 통계 조회는 `SELECT` 권한만 있는 DB 계정을 씁니다. `@ReadOnlyDatabase`를 붙인 `JdbcClient`가 이 계정으로 접속합니다.
 6. 바뀌거나 실패하기 쉬운 외부 연동에만 인터페이스를 둡니다(예: `MealPhotoAnalyzer`).
 7. 테이블 이름에는 모듈 이름을 접두어로 붙입니다.
+8. 요청과 따로 처리할 일은 이벤트로 넘깁니다. 이벤트는 저장과 같은 트랜잭션에 DB(`EVENT_PUBLICATION`)에 적고, 받는 쪽은 두 번 받아도 결과가 같아야 합니다.
+9. JDBC로 시각을 직접 읽고 쓸 때는 `UtcTime`으로 바꿉니다. `Timestamp`를 그대로 넘기면 서버 컴퓨터의 시간대로 저장됩니다.
 
 ### 테스트
 
@@ -165,5 +167,5 @@ Hibernate, Flyway, Testcontainers, MariaDB 드라이버는 Spring Boot가 정한
 | 주소 검증기가 로그인 전에 검사하는 필터에는 걸리지 않음 | 같은 검증기를 두 곳에 지정 |
 
 - MariaDB에서는 OAuth 테이블의 `blob` 열을 `text`로 만들어야 저장됩니다.
-- OAuth와 패스키 테이블(`oauth2_*`, `user_entities`, `user_credentials`)은 라이브러리가 이름을 정하므로 접두어 규칙의 예외입니다.
+- OAuth와 패스키 테이블(`oauth2_*`, `user_entities`, `user_credentials`)과 이벤트 테이블(`EVENT_PUBLICATION`)은 라이브러리가 이름을 정하므로 접두어 규칙의 예외입니다.
 - 접근 토큰에 서명하는 키는 시작할 때마다 새로 만들고 저장하지 않습니다. 서버를 다시 시작하면 Claude가 갱신 토큰으로 새 토큰을 받습니다.
