@@ -32,11 +32,11 @@ apps/mobile/
 | 레이어 | 슬라이스 |
 |---|---|
 | pages | `home` `active-workout` `workout-history` `meals` `progress` `routines` `settings` |
-| widgets | `next-routine-card` `exercise-card` `workout-timer-bar` `meal-day-list` `progress-chart` `goal-summary` |
-| features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `control-rest-timer` `finish-workout` `apply-progression` |
+| widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `meal-day-list` `progress-chart` `goal-summary` |
+| features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` |
 | features: 기록 | `log-cardio` `log-meal` `skip-meal` `analyze-meal-photo` `reuse-meal` `log-body-weight` |
 | features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `restore-data` |
-| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `body-weight` `goal` |
+| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `body-weight` `goal` `setting` |
 
 - 레이어 규칙은 Steiger로 검사합니다.
 - 세트 완료와 휴식 타이머처럼 서로 이어지는 기능은 `exercise-card` 위젯에서 연결합니다.
@@ -51,6 +51,25 @@ apps/mobile/
 | Zustand | 입력 중인 값과 화면 상태 |
 
 SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always'`로 두고, 테이블 변경 알림을 받아 관련 쿼리를 갱신합니다.
+
+### 버전
+
+2026-12-23에 npm 레지스트리에서 확인한 안정 버전입니다. 네이티브 모듈은 Expo SDK가 정한 버전을 따릅니다.
+
+| 도구 | 버전 |
+|---|---|
+| Expo SDK / React Native / React | 58 / 0.88 / 19.3 |
+| TypeScript | 6.0 (Expo SDK 58 기준) |
+| Drizzle ORM / Drizzle Kit | 0.45 / 0.31 |
+| TanStack Query / Zustand | 5.108 / 5.1 |
+| NativeWind / Tailwind CSS | 4.2 / 3.4 (NativeWind 4가 3만 지원) |
+| Steiger / FSD 플러그인 | 0.11 / 0.9 |
+| 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
+| 끌어서 순서 바꾸기 | react-native-reorderable-list 0.18 |
+| 테스트 | Vitest 5.1. DB는 Node.js 내장 SQLite로 대신함 |
+| ESLint | 9.39 (Expo 설정 기준) |
+
+`expo-notifications`는 잠금화면에서 줄어드는 남은 시간을 지원하지 않아 쓰지 않습니다.
 
 ## 서버
 
