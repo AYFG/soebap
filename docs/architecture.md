@@ -34,7 +34,7 @@ apps/mobile/
 | pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `routines` `settings` |
 | widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` |
 | features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
-| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo`(4단계) `confirm-meal-photo` `reuse-meal` `log-body-weight` |
+| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo` `confirm-meal-photo` `reuse-meal` `log-body-weight` |
 | features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` |
 | entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` |
 
@@ -65,7 +65,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | NativeWind / Tailwind CSS | 4.2 / 3.4 (NativeWind 4가 3만 지원) |
 | Steiger / FSD 플러그인 | 0.11 / 0.9 |
 | 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
-| 카메라와 QR / 앨범 | expo-camera 58.0 / expo-image-picker 58.0 |
+| 카메라와 QR / 앨범 / 사진 줄이기 | expo-camera 58.0 / expo-image-picker 58.0 / expo-image-manipulator 58.0 |
 | 기기 토큰 / 통신 상태 | expo-secure-store 58.0 / expo-network 58.0 |
 | 그래프 | react-native-svg 15.16 |
 | API 타입 생성 | openapi-typescript 7.13 |
