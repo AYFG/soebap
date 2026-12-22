@@ -11,3 +11,5 @@
 | [0005](0005-fine-grained-fsd.md) | 앱은 FSD를 처음부터 세분화해 적용한다 | 확정 |
 | [0006](0006-meal-and-items.md) | 끼니와 음식을 나누고 안 먹음을 기록한다 | 확정 |
 | [0007](0007-read-only-mcp.md) | Claude는 조회만 허용한다 | 확정 |
+| [0008](0008-rpe-completes-set.md) | RPE를 누르면 세트를 완료한다 | 확정 |
+| [0009](0009-compare-same-weight.md) | 무게 제안은 같은 무게끼리만 비교한다 | 확정 |

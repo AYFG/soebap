@@ -27,6 +27,7 @@ Expo + SQLite                    Spring Boot + MariaDB            MCP + OAuth
 ## 문서
 
 - [제품: 기능과 규칙](docs/product.md)
+- [디자인: 원칙과 모습](docs/design.md)
 - [아키텍처: 앱과 서버 구조](docs/architecture.md)
 - [동기화: 테이블과 흐름](docs/sync.md)
 - [보안: 로그인과 토큰](docs/security.md)
