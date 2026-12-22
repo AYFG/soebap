@@ -30,3 +30,16 @@ export function routineLetter(index: number): string {
   const rest = Math.floor(index / 26);
   return (rest > 0 ? routineLetter(rest - 1) : '') + String.fromCharCode(65 + (index % 26));
 }
+
+/** '2030-01-01' 에서 며칠 옮긴 날짜 */
+export function addDays(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+/** '2030-01-01' → '1월 1일 화' */
+export function formatDate(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${WEEKDAYS[d.getUTCDay()]}`;
+}

@@ -12,6 +12,7 @@ type SyncTable =
   | typeof schema.workoutSession
   | typeof schema.workoutSessionExercise
   | typeof schema.workoutSet
+  | typeof schema.workoutCardio
   | typeof schema.bodyWeight;
 
 type SyncKey = 'id' | 'revision' | 'deleted' | 'uploadedRevision';

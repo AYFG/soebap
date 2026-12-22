@@ -9,7 +9,6 @@ export {
   type Lift,
 } from './model/calc';
 export {
-  nearbyValues,
   prefillReps,
   prefillWarmup,
   prefillWeight,

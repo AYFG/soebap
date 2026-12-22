@@ -34,7 +34,9 @@ export function HomePage() {
 
   return (
     <Screen>
-      <Header right={<Button label="설정" onPress={() => router.push('/settings')} />} />
+      <Header
+        left={active ? undefined : <Button label="유산소" onPress={() => router.push('/cardio')} />}
+        right={<Button label="설정" onPress={() => router.push('/settings')} />} />
       {selectedId ? (
         <NextRoutineCard
           routines={active ? routines.filter((r) => r.id === selectedId) : routines}

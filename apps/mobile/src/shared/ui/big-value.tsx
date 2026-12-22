@@ -1,6 +1,6 @@
 import { Pressable, useWindowDimensions, View } from 'react-native';
 
-import { BigText, Txt } from '@/shared/ui';
+import { BigText, Txt } from './text';
 
 type Props = {
   text: string;
@@ -8,11 +8,11 @@ type Props = {
   note?: string;
   label: string;
   active: boolean;
-  onColor: boolean;
+  onColor?: boolean;
   onPress: () => void;
 };
 
-/** 화면을 채우는 무게나 횟수. 누르는 영역은 글자 크기를 넘지 않는다. */
+/** 화면을 채우는 입력값. 누르는 영역은 글자 크기를 넘지 않는다. */
 export function BigValue({ text, unit, note, label, active, onColor, onPress }: Props) {
   const { height } = useWindowDimensions();
   return (

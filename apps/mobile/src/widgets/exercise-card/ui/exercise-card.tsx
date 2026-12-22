@@ -6,12 +6,11 @@ import { touchState, type ActiveWorkout, type SessionExercise } from '@/entities
 import { exerciseHistoryQuery, type PastWorkout } from '@/entities/workout-set';
 import { suggestWeight } from '@/features/apply-progression';
 import { completeSet } from '@/features/complete-set';
-import { useSetDraft, ValuePicker } from '@/features/edit-set';
+import { useSetDraft } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
-import { Button, Txt } from '@/shared/ui';
+import { BigValue, Button, Txt, ValuePicker } from '@/shared/ui';
 
 import { planSet } from '../model/plan-set';
-import { BigValue } from './big-value';
 
 type Props = {
   active: ActiveWorkout;
@@ -21,6 +20,9 @@ type Props = {
   onColor: boolean;
   onFinished: (sessionId: string) => void;
 };
+
+const WEIGHT_FORMAT = { max: 999, decimals: 2 } as const;
+const REPS_FORMAT = { step: 1, min: 1, max: 200, decimals: 0, show: String } as const;
 
 const RPES = [7, 8, 9, 10] as const;
 
@@ -105,10 +107,13 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
       {picking ? (
         <ValuePicker
           key={picking}
-          field={picking}
+          label={picking === 'weight' ? '무게' : '횟수'}
           value={picking === 'weight' ? plan.weightKg : plan.reps}
-          step={picking === 'weight' ? exercise.incrementKg : 1}
-          signed={signed}
+          format={
+            picking === 'weight'
+              ? { ...WEIGHT_FORMAT, step: exercise.incrementKg, min: signed ? -WEIGHT_FORMAT.max : 0, show: (v) => formatWeight(v, signed) }
+              : REPS_FORMAT
+          }
           onColor={onColor}
           onPick={(v) => {
             if (picking === 'weight') return pickWeight(v);

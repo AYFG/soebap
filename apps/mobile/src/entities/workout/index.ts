@@ -4,6 +4,7 @@ export {
   closeSession,
   createSession,
   getActiveWorkout,
+  getDaySessionId,
   getSession,
   getSummary,
   getWorkout,

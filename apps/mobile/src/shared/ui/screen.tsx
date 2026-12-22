@@ -17,10 +17,12 @@ export function Screen({ children, className = 'bg-background' }: { children: Re
   );
 }
 
-export function Header({ title, onBack, right }: { title?: string; onBack?: () => void; right?: ReactNode }) {
+type HeaderProps = { title?: string; onBack?: () => void; left?: ReactNode; right?: ReactNode };
+
+export function Header({ title, onBack, left, right }: HeaderProps) {
   return (
     <View className="min-h-[56px] flex-row items-center justify-between px-3">
-      {onBack ? <Button label="뒤로" onPress={onBack} /> : <View className="min-w-touch" />}
+      {onBack ? <Button label="뒤로" onPress={onBack} /> : (left ?? <View className="min-w-touch" />)}
       {title ? <Txt className="font-semibold">{title}</Txt> : null}
       {right ?? <View className="min-w-touch" />}
     </View>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { SetValue } from '@/entities/workout-set';
+import { listSets, type SetValue, type WorkoutSet } from '@/entities/workout-set';
 
 type Field = 'weight' | 'reps';
 
@@ -28,3 +28,9 @@ export const useSetDraft = create<DraftStore>((set) => ({
 /** 세트마다 다른 이름. 같은 종목의 워밍업과 본 세트도 구분한다. */
 export const setKey = (sessionExerciseId: string, isWarmup: boolean, index: number) =>
   `${sessionExerciseId}:${isWarmup ? 'warmup' : 'work'}:${index}`;
+
+/** 되돌린 세트의 무게와 횟수를 입력에 다시 채운다. */
+export function restoreDraft(set: WorkoutSet): void {
+  const index = listSets(set.sessionExerciseId).filter((s) => s.isWarmup === set.isWarmup).length;
+  useSetDraft.getState().set(setKey(set.sessionExerciseId, set.isWarmup, index), { weightKg: set.weightKg, reps: set.reps });
+}

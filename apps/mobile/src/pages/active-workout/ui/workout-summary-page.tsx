@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { View } from 'react-native';
 
+import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entities/cardio';
 import {
   activeWorkoutQuery,
   getWorkout,
@@ -11,6 +12,7 @@ import {
   workoutSummaryQuery,
 } from '@/entities/workout';
 import { undoFinalSet } from '@/features/complete-set';
+import { restoreDraft } from '@/features/edit-set';
 import { formatClock, formatVolume } from '@/shared/lib';
 import { BigText, Button, Screen, Txt } from '@/shared/ui';
 
@@ -18,6 +20,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
   const router = useRouter();
   const { data: summary } = useQuery(workoutSummaryQuery(id));
   const { data: active } = useQuery(activeWorkoutQuery);
+  const { data: cardio = [] } = useQuery(sessionCardioQuery(id));
   if (!summary) return <Screen>{null}</Screen>;
 
   // 마지막 세트를 완료해 저절로 끝났으면 그 세트를 되돌리고, 아니면 그대로 이어서 한다.
@@ -27,8 +30,14 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
   const endedBySet = !exercises.some(isRemaining) && lastOwner?.status === 'ACTIVE';
 
   const resume = () => {
-    const ok = endedBySet ? undoFinalSet(id) !== null : reopenSession(id, Date.now());
-    if (ok) router.replace('/workout');
+    if (endedBySet) {
+      const set = undoFinalSet(id);
+      if (!set) return;
+      restoreDraft(set);
+    } else if (!reopenSession(id, Date.now())) {
+      return;
+    }
+    router.replace('/workout');
   };
 
   return (
@@ -49,13 +58,22 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
         {summary.volumeIncomplete ? (
           <Txt className="mt-4 text-muted">체중 기록이 없어 맨몸 종목은 볼륨에서 뺐습니다.</Txt>
         ) : null}
+        {cardio.map((c) => (
+          <View key={c.id} className="mt-4">
+            <Txt className="text-muted">{CARDIO_KIND_LABELS[c.kind]}</Txt>
+            <Txt className="text-lg font-semibold">{describeCardio(c)}</Txt>
+          </View>
+        ))}
         {summary.session.autoEnded ? (
           <Txt className="mt-4 text-muted">입력이 없어 마지막 세트를 완료한 시각으로 자동 종료했습니다.</Txt>
         ) : null}
       </View>
       <View className="gap-2 px-6">
         <Button label="확인" variant="solid" onPress={() => router.dismissTo('/')} />
-        {active === null ? <Button label={endedBySet ? '마지막 세트 되돌리기' : '이어서 하기'} onPress={resume} /> : null}
+        <View className="-mx-3 flex-row justify-between">
+          <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { sessionId: id } })} />
+          {active === null ? <Button label={endedBySet ? '마지막 세트 되돌리기' : '이어서 하기'} onPress={resume} /> : null}
+        </View>
       </View>
     </Screen>
   );

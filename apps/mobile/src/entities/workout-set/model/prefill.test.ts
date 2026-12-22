@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { nearbyValues, prefillReps, prefillWarmup, prefillWeight, type PastWorkout } from './prefill';
+import { prefillReps, prefillWarmup, prefillWeight, type PastWorkout } from './prefill';
 
 const barbell = { equipment: 'BARBELL', barWeightKg: 20, incrementKg: 2.5 } as const;
 const past = (sets: [number, number][], warmups: [number, number][] = []): PastWorkout => {
@@ -29,10 +29,4 @@ test('워밍업은 지난번과 같게, 없으면 본 세트의 절반으로 채
   expect(prefillWarmup(barbell, [past([[60, 10]], [[40, 8]])], 0, 60)).toEqual({ weightKg: 40, reps: 8 });
   expect(prefillWarmup(barbell, [], 0, 65)).toEqual({ weightKg: 32.5, reps: 10 });
   expect(prefillWarmup(barbell, [], 0, 30)).toEqual({ weightKg: 20, reps: 10 });
-});
-
-test('가까운 값은 늘 8개다', () => {
-  expect(nearbyValues(60, 2.5, 0)).toEqual([50, 52.5, 55, 57.5, 62.5, 65, 67.5, 70]);
-  expect(nearbyValues(2, 1, 1)).toEqual([1, 3, 4, 5, 6, 7, 8, 9]);
-  expect(nearbyValues(0, 2.5, -Infinity)).toEqual([-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10]);
 });

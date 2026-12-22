@@ -5,7 +5,7 @@ import type { ActiveWorkout, SessionExercise } from '@/entities/workout';
 import { exerciseHistoryQuery } from '@/entities/workout-set';
 import { undoSet } from '@/features/complete-set';
 import { adjustRestTimer, endRest } from '@/features/control-rest-timer';
-import { setKey, useSetDraft } from '@/features/edit-set';
+import { restoreDraft } from '@/features/edit-set';
 import { formatClock } from '@/shared/lib';
 import { BigText, Button, Txt, useBigFontSize } from '@/shared/ui';
 
@@ -33,13 +33,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
 
   const undo = () => {
     const set = undoSet();
-    if (!set) return;
-    const owner = active.exercises.find((e) => e.id === set.sessionExerciseId);
-    const before = (set.isWarmup ? owner?.warmups : owner?.sets)?.filter((s) => s.id !== set.id) ?? [];
-    useSetDraft.getState().set(setKey(set.sessionExerciseId, set.isWarmup, before.length), {
-      weightKg: set.weightKg,
-      reps: set.reps,
-    });
+    if (set) restoreDraft(set);
   };
 
   return (

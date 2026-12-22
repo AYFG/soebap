@@ -12,6 +12,7 @@ const syncColumns = {
 
 export const BODY_PARTS = ['CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'BICEPS', 'TRICEPS', 'ABS'] as const;
 export const EQUIPMENTS = ['BARBELL', 'DUMBBELL', 'BODYWEIGHT', 'OTHER'] as const;
+export const CARDIO_KINDS = ['TREADMILL', 'OUTDOOR_RUN', 'CYCLE', 'ROWING', 'STAIR_CLIMBER'] as const;
 export const SESSION_EXERCISE_STATUSES = ['ACTIVE', 'SKIPPED', 'SWAPPED'] as const;
 
 export const workoutExercise = sqliteTable('workout_exercise', {
@@ -100,6 +101,23 @@ export const workoutSet = sqliteTable(
     completedAt: integer('completed_at'),
   },
   (t) => [index('workout_set_session_exercise_idx').on(t.sessionExerciseId)],
+);
+
+export const workoutCardio = sqliteTable(
+  'workout_cardio',
+  {
+    ...syncColumns,
+    kind: text('kind', { enum: CARDIO_KINDS }).notNull(),
+    date: text('date').notNull(),
+    durationSeconds: integer('duration_seconds').notNull(),
+    distanceMeters: integer('distance_meters'),
+    speedLevel: real('speed_level'),
+    incline: real('incline'),
+    resistance: real('resistance'),
+    /** 묶인 운동. 따로 기록했으면 비운다. */
+    sessionId: text('session_id').references(() => workoutSession.id),
+  },
+  (t) => [index('workout_cardio_date_idx').on(t.date)],
 );
 
 export const bodyWeight = sqliteTable(

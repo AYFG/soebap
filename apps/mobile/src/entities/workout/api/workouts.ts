@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull } from 'drizzle-orm';
 
 import { getBodyWeightAverage } from '@/entities/body-weight/@x/workout';
 import { listSets, setVolume } from '@/entities/workout-set/@x/workout';
@@ -16,6 +16,19 @@ export type PlannedExercise = Pick<
 
 export function getSession(id: string): WorkoutSession | undefined {
   return db.select().from(workoutSession).where(eq(workoutSession.id, id)).get();
+}
+
+/** 그날 끝낸 운동. 여러 번 했으면 마지막 것 */
+export function getDaySessionId(date: string): string | null {
+  const row = db
+    .select({ id: workoutSession.id })
+    .from(workoutSession)
+    .leftJoin(localWorkoutState, eq(localWorkoutState.sessionId, workoutSession.id))
+    .where(and(eq(workoutSession.date, date), eq(workoutSession.deleted, false), isNull(localWorkoutState.sessionId)))
+    .orderBy(desc(workoutSession.startedAt), desc(workoutSession.id))
+    .limit(1)
+    .get();
+  return row?.id ?? null;
 }
 
 export function listSessionExercises(sessionId: string): SessionExercise[] {

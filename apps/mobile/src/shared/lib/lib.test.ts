@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { formatClock, formatVolume, formatWeight, move, routineLetter, uuidv7 } from './index';
+import { formatClock, formatVolume, formatWeight, move, nearbyValues, routineLetter, uuidv7 } from './index';
 
 test('UUIDv7 형식이고 만든 순서대로 정렬된다', () => {
   const now = Date.UTC(2030, 0, 1);
@@ -19,4 +19,10 @@ test('시각과 무게를 문서의 모양으로 쓴다', () => {
   expect([formatVolume(999.6), formatVolume(1234567)]).toEqual(['1,000', '1,234,567']);
   expect([0, 2, 26].map(routineLetter)).toEqual(['A', 'C', 'AA']);
   expect(move(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+});
+
+test('가까운 값은 늘 8개다', () => {
+  expect(nearbyValues(60, 2.5, 0)).toEqual([50, 52.5, 55, 57.5, 62.5, 65, 67.5, 70]);
+  expect(nearbyValues(2, 1, 1)).toEqual([1, 3, 4, 5, 6, 7, 8, 9]);
+  expect(nearbyValues(0, 2.5, -Infinity)).toEqual([-10, -7.5, -5, -2.5, 2.5, 5, 7.5, 10]);
 });
