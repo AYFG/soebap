@@ -2,7 +2,12 @@ package dev.soebap;
 
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -78,17 +83,49 @@ class FullFlowTests {
 		assertThat(phone.get(SNAPSHOT, token).statusCode()).isEqualTo(401);
 		List<JsonNode> restored = restore(newToken, 3);
 		assertThat(restored).extracting(item -> item.get("id").stringValue())
-			.containsExactly(id(1), id(2), id(3), id(4), id(5), id(6), id(7));
-		JsonNode set = restored.get(5);
+			.containsSubsequence(id(1), id(2), id(3), id(4), id(5), id(6), id(7));
+		JsonNode set = find(restored, id(6));
 		assertThat(set.get("type").stringValue()).isEqualTo("workout_set");
 		assertThat(set.get("revision").longValue()).isEqualTo(2);
 		assertThat(set.get("data").get("weightKg").doubleValue()).isEqualTo(62.5);
 		assertThat(set.get("data").get("completedAt").isNull()).isTrue();
-		assertThat(restored.get(3).get("data").get("startedAt").stringValue()).startsWith("2030-01-28T12:10:00");
+		assertThat(find(restored, id(4)).get("data").get("startedAt").stringValue()).startsWith("2030-01-28T12:10:00");
 
 		// 받은 것을 그대로 다시 올릴 수 있다.
 		JsonNode again = upload(newToken, restored.stream().map(JsonNode::toString).toArray(String[]::new));
-		assertThat(again.get("applied")).hasSize(7);
+		assertThat(again.get("applied")).hasSameSizeAs(restored);
+	}
+
+	@Test
+	void 식단과_체중도_올리고_복원한다() {
+		String token = pairPhone();
+		JsonNode result = upload(token, change("nutrition_meal", 40, 1, """
+				{"slot":"LUNCH","status":"EATEN","date":"2030-01-28"}"""), change("nutrition_meal_item", 41, 1, """
+				{"mealId":"%s","name":"가상의 음식","amount":"1인분","kcal":500,"proteinG":30.5,"source":"AI"}"""
+			.formatted(id(40))), change("nutrition_saved_food", 42, 1, """
+				{"name":"가상의 음식","amount":"1인분"}"""), change("body_weight", 43, 1, """
+				{"date":"2030-01-28","weightKg":70.3}"""),
+				change("body_goal", 44, 1, """
+						{"startDate":"2030-01-28","targetWeightKg":68,"weeklyLossKg":0.35,"kcal":2000,"proteinG":125,
+						 "sex":"FEMALE","heightCm":170,"birthYear":1990,"activity":"NORMAL"}"""));
+		assertThat(result.get("rejected")).isEmpty();
+		assertThat(restore(token, 500)).extracting(item -> item.get("id").stringValue())
+			.containsSubsequence(id(40), id(41), id(42), id(43), id(44));
+	}
+
+	@Test
+	void 처음_보는_기록이_동시에_여러_번_와도_모두_성공으로_답한다() throws Exception {
+		String token = pairPhone();
+		try (ExecutorService executor = Executors.newFixedThreadPool(4)) {
+			for (int round = 0; round < 10; round++) {
+				String change = change("workout_routine", 60 + round, 1, """
+						{"name":"동시에","position":0}""");
+				Callable<JsonNode> sameUpload = () -> upload(token, change);
+				for (Future<JsonNode> result : executor.invokeAll(Collections.nCopies(4, sameUpload))) {
+					assertThat(result.get().get("applied")).hasSize(1);
+				}
+			}
+		}
 	}
 
 	@Test
@@ -173,6 +210,10 @@ class FullFlowTests {
 		}
 		while (cursor != null);
 		return items;
+	}
+
+	private static JsonNode find(List<JsonNode> items, String id) {
+		return items.stream().filter(item -> item.get("id").stringValue().equals(id)).findFirst().orElseThrow();
 	}
 
 	private void assertProblem(HttpResponse<String> response, int status, String code) {

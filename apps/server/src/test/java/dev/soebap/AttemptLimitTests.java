@@ -8,14 +8,12 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.test.annotation.DirtiesContext;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** 시도 횟수는 서버 메모리에 남으므로 다른 테스트와 서버를 나눠 쓰지 않는다. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT, properties = "spring.application.name=attempt-limit")
 @Import(DatabaseConfiguration.class)
-@DirtiesContext
 class AttemptLimitTests {
 
 	@LocalServerPort
