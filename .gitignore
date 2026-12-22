@@ -14,3 +14,15 @@ dist/
 *.jks
 *.db
 *.sql.gz
+*.pem
+*.key
+*.p12
+*.pfx
+*.p8
+*.age
+*.sql.*
+*.dump
+google-services.json
+credentials*.json
+application-local.*
+application-secret.*

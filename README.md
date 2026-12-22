@@ -22,7 +22,7 @@ Expo + SQLite                    Spring Boot + MariaDB            MCP + OAuth
 | 앱 | Expo, TypeScript, FSD, NativeWind, TanStack Query, Zustand, Drizzle, SQLite |
 | 서버 | Java, Spring Boot, Spring Modulith, JPA, JdbcClient, Flyway, MariaDB |
 | 연동 | MCP, OAuth 2.0, Claude API |
-| 운영 | Raspberry Pi, Tailscale Funnel |
+| 운영 | Raspberry Pi, Tailscale |
 
 ## 문서
 
