@@ -663,6 +663,285 @@
         },
         "required" : [ "data", "deleted", "id", "revision", "type" ]
       },
+      "NutritionMealData" : {
+        "type" : "object",
+        "properties" : {
+          "slot" : {
+            "type" : "string",
+            "enum" : [ "BREAKFAST", "LUNCH", "DINNER", "SNACK" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "EATEN", "SKIPPED" ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "eatenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "date", "slot", "status" ]
+      },
+      "NutritionMealRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_meal" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionMealData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "NutritionMealItemData" : {
+        "type" : "object",
+        "properties" : {
+          "mealId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "AI", "AI_EDITED" ]
+          }
+        },
+        "required" : [ "amount", "mealId", "name", "source" ]
+      },
+      "NutritionMealItemRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_meal_item" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionMealItemData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "NutritionSavedFoodData" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          }
+        },
+        "required" : [ "amount", "name" ]
+      },
+      "NutritionSavedFoodRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_saved_food" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionSavedFoodData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "BodyWeightData" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "weightKg" : {
+            "type" : "number",
+            "minimum" : 1
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "date", "weightKg" ]
+      },
+      "BodyWeightRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "body_weight" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BodyWeightData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "BodyGoalData" : {
+        "type" : "object",
+        "properties" : {
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "targetWeightKg" : {
+            "type" : "number",
+            "minimum" : 1
+          },
+          "weeklyLossKg" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "sex" : {
+            "type" : "string",
+            "enum" : [ "MALE", "FEMALE" ]
+          },
+          "heightCm" : {
+            "type" : "number",
+            "maximum" : 299.9,
+            "minimum" : 1
+          },
+          "birthYear" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2100,
+            "minimum" : 1900
+          },
+          "activity" : {
+            "type" : "string",
+            "enum" : [ "LOW", "NORMAL", "HIGH" ]
+          }
+        },
+        "required" : [ "activity", "birthYear", "heightCm", "kcal", "proteinG", "sex", "startDate", "targetWeightKg", "weeklyLossKg" ]
+      },
+      "BodyGoalRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "body_goal" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BodyGoalData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
       "SyncRecord" : {
         "description" : "type에 따라 data의 모양이 다르다",
         "discriminator" : {
@@ -674,7 +953,12 @@
             "workout_session" : "#/components/schemas/WorkoutSessionRecord",
             "workout_session_exercise" : "#/components/schemas/WorkoutSessionExerciseRecord",
             "workout_set" : "#/components/schemas/WorkoutSetRecord",
-            "workout_cardio" : "#/components/schemas/WorkoutCardioRecord"
+            "workout_cardio" : "#/components/schemas/WorkoutCardioRecord",
+            "nutrition_meal" : "#/components/schemas/NutritionMealRecord",
+            "nutrition_meal_item" : "#/components/schemas/NutritionMealItemRecord",
+            "nutrition_saved_food" : "#/components/schemas/NutritionSavedFoodRecord",
+            "body_weight" : "#/components/schemas/BodyWeightRecord",
+            "body_goal" : "#/components/schemas/BodyGoalRecord"
           }
         },
         "oneOf" : [ {
@@ -691,18 +975,28 @@
           "$ref" : "#/components/schemas/WorkoutSetRecord"
         }, {
           "$ref" : "#/components/schemas/WorkoutCardioRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionMealRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionMealItemRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionSavedFoodRecord"
+        }, {
+          "$ref" : "#/components/schemas/BodyWeightRecord"
+        }, {
+          "$ref" : "#/components/schemas/BodyGoalRecord"
         } ]
       },
       "Problem" : {
         "type" : "object",
         "properties" : {
+          "code" : {
+            "type" : "string"
+          },
           "status" : {
             "type" : "integer"
           },
           "detail" : {
-            "type" : "string"
-          },
-          "code" : {
             "type" : "string"
           }
         },

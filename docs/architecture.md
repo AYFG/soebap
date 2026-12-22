@@ -31,9 +31,9 @@ apps/mobile/
 
 | 레이어 | 슬라이스 |
 |---|---|
-| pages | `home` `active-workout` `workout-history` `meals` `progress` `routines` `settings` |
+| pages | `home` `active-workout` `workout-history` `cardio` `meals` `progress` `routines` `settings` |
 | widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `meal-day-list` `progress-chart` `goal-summary` |
-| features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` |
+| features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
 | features: 기록 | `log-cardio` `log-meal` `skip-meal` `analyze-meal-photo` `reuse-meal` `log-body-weight` |
 | features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `restore-data` |
 | entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `body-weight` `goal` `setting` |

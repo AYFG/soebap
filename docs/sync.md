@@ -1,6 +1,6 @@
 # 동기화
 
-휴대폰에서 서버로 가는 **한 방향** 동기화입니다. 여기 적힌 테이블은 설계안이며, 구현 뒤에는 Flyway 파일이 기준입니다.
+휴대폰에서 서버로 가는 **한 방향** 동기화입니다. 테이블의 정확한 모양은 서버의 Flyway 파일(`apps/server/src/main/resources/db/migration`)이 기준입니다.
 
 ## 테이블
 
@@ -264,8 +264,6 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | `distanceMeters` | 정수 0–1000000, 선택 | |
 | `speedLevel`, `incline`, `resistance` | 숫자 0–999.9, 선택 | 소수 첫째 자리까지. 기구에 나온 값 그대로 |
 | `sessionId` | UUID, 선택 | 묶인 운동 |
-
-아래는 2단계에서 받습니다. 그 전에 보내면 `UNKNOWN_TYPE`으로 거절합니다.
 
 **`nutrition_meal`** 끼니
 
