@@ -1,0 +1,35 @@
+{
+  "description": "하루 칼로리와 단백질 제안. docs/product.md의 '하루 칼로리'와 '단백질'. 칼로리는 50kcal, 단백질은 5g 단위로 반올림하고, 칼로리는 성별 하한 아래로 내려가지 않는다.",
+  "kcal": [
+    {
+      "name": "남성, 보통, 한 주에 0.5kg",
+      "input": { "sex": "MALE", "heightCm": 175, "birthYear": 1995, "activity": "NORMAL", "weightKg": 80, "targetWeightKg": 72, "weeklyLossKg": 0.5, "year": 2030 },
+      "expected": 1950
+    },
+    {
+      "name": "여성, 많음, 한 주에 0.25kg",
+      "input": { "sex": "FEMALE", "heightCm": 162.5, "birthYear": 2000, "activity": "HIGH", "weightKg": 60, "targetWeightKg": 55, "weeklyLossKg": 0.25, "year": 2030 },
+      "expected": 1800
+    },
+    {
+      "name": "목표가 지금보다 낮지 않으면 줄이지 않는다",
+      "input": { "sex": "MALE", "heightCm": 175, "birthYear": 1995, "activity": "NORMAL", "weightKg": 80, "targetWeightKg": 80, "weeklyLossKg": 0.5, "year": 2030 },
+      "expected": 2500
+    },
+    {
+      "name": "남성은 1500kcal 아래로 내려가지 않는다",
+      "input": { "sex": "MALE", "heightCm": 165, "birthYear": 1970, "activity": "LOW", "weightKg": 65, "targetWeightKg": 55, "weeklyLossKg": 1, "year": 2030 },
+      "expected": 1500
+    },
+    {
+      "name": "여성은 1200kcal 아래로 내려가지 않는다",
+      "input": { "sex": "FEMALE", "heightCm": 155, "birthYear": 1980, "activity": "LOW", "weightKg": 50, "targetWeightKg": 45, "weeklyLossKg": 0.5, "year": 2030 },
+      "expected": 1200
+    }
+  ],
+  "proteinG": [
+    { "name": "72.4kg", "input": { "weightKg": 72.4 }, "expected": 130 },
+    { "name": "80kg", "input": { "weightKg": 80 }, "expected": 145 },
+    { "name": "61kg", "input": { "weightKg": 61 }, "expected": 110 }
+  ]
+}
