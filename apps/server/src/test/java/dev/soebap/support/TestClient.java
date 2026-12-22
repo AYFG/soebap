@@ -20,8 +20,12 @@ public class TestClient {
 
 	private static final Pattern CODE = Pattern.compile("<dd>([0-9A-Z]{10})</dd>");
 
+	private final CookieManager cookies = new CookieManager();
+
+	private final HttpClient stopAtRedirect = HttpClient.newBuilder().cookieHandler(cookies).build();
+
 	private final HttpClient http = HttpClient.newBuilder()
-		.cookieHandler(new CookieManager())
+		.cookieHandler(cookies)
 		.followRedirects(HttpClient.Redirect.NORMAL)
 		.build();
 
@@ -32,7 +36,11 @@ public class TestClient {
 	}
 
 	public HttpResponse<String> get(String path, String token) {
-		return send(request(path, token).GET());
+		return send(request(path, token).header("Accept", "text/html,*/*;q=0.8").GET());
+	}
+
+	public HttpResponse<String> getWithoutRedirect(String path) {
+		return send(stopAtRedirect, request(path, null).GET());
 	}
 
 	public HttpResponse<String> postJson(String path, String token, String json) {
@@ -56,14 +64,43 @@ public class TestClient {
 		return find(CODE, submitForm("/connect", "/connect/pairing-code", "").body());
 	}
 
+	/** 리다이렉트를 따라가지 않고 양식을 보낸다. 다른 사이트로 돌아가는 주소를 확인할 때 쓴다. */
+	public HttpResponse<String> postForm(String path, String fields) {
+		return send(stopAtRedirect, request(path, null).header("Content-Type", "application/x-www-form-urlencoded")
+			.POST(BodyPublishers.ofString(fields)));
+	}
+
+	/** 로그인한 화면의 자바스크립트처럼 CSRF 토큰을 헤더에 넣어 JSON을 보낸다. */
+	public HttpResponse<String> postJsonFrom(String page, String path, String json) {
+		String csrf = find(CSRF, get(page, null).body());
+		return send(request(path, null).header("Content-Type", "application/json")
+			.header("X-CSRF-TOKEN", csrf)
+			.POST(BodyPublishers.ofString(json)));
+	}
+
+	/** 화면을 열어 CSRF 토큰을 얻는다. */
+	public static String csrf(HttpResponse<String> page) {
+		return URLEncoder.encode(find(CSRF, page.body()), StandardCharsets.UTF_8);
+	}
+
+	public HttpResponse<String> postMcp(String token, String json) {
+		return send(request("/mcp", token).header("Content-Type", "application/json")
+			.header("Accept", "application/json, text/event-stream")
+			.POST(BodyPublishers.ofString(json)));
+	}
+
 	private HttpRequest.Builder request(String path, String token) {
 		HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path));
 		return (token != null) ? request.header("Authorization", "Bearer " + token) : request;
 	}
 
 	private HttpResponse<String> send(HttpRequest.Builder request) {
+		return send(http, request);
+	}
+
+	private static HttpResponse<String> send(HttpClient client, HttpRequest.Builder request) {
 		try {
-			return http.send(request.build(), BodyHandlers.ofString());
+			return client.send(request.build(), BodyHandlers.ofString());
 		}
 		catch (IOException ex) {
 			throw new IllegalStateException(ex);

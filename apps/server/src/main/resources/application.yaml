@@ -18,6 +18,17 @@ spring:
       ddl-auto: validate
     properties:
       hibernate.jdbc.time_zone: UTC
+  ai:
+    mcp:
+      server:
+        name: soebap
+        version: 1.0.0
+        # 대화 상태를 서버에 두지 않는다. 다시 시작해도 Claude의 연결이 끊기지 않는다.
+        protocol: STATELESS
+        capabilities:
+          resource: false
+          prompt: false
+          completion: false
   jackson:
     datatype:
       datetime:
@@ -52,8 +63,8 @@ springdoc:
   default-produces-media-type: application/json
 
 soebap:
-  # QR 코드에 넣을 주소. 휴대폰이 접속하는 주소여야 한다.
-  public-url: ${SOEBAP_PUBLIC_URL:http://127.0.0.1:8080}
+  # 밖에서 보는 이 서버의 주소. QR 코드, OAuth 발급자, 패스키에 쓰므로 실제 접속하는 주소와 같아야 한다.
+  public-url: ${SOEBAP_PUBLIC_URL:http://localhost:8080}
   login:
     username: ${SOEBAP_LOGIN_USERNAME:}
     password: ${SOEBAP_LOGIN_PASSWORD:}

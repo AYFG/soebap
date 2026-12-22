@@ -3,7 +3,6 @@ package dev.soebap.auth.application;
 import java.time.Clock;
 import java.time.Duration;
 
-import dev.soebap.auth.infra.AccountRepository;
 import dev.soebap.common.api.AttemptLimiter;
 import dev.soebap.common.api.TooManyAttemptsException;
 
@@ -12,7 +11,7 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -28,10 +27,8 @@ public class LoginAuthenticationProvider implements AuthenticationProvider {
 
 	private final AttemptLimiter limiter;
 
-	LoginAuthenticationProvider(AccountRepository accounts, PasswordEncoder passwordEncoder, Clock clock) {
-		this.delegate = new DaoAuthenticationProvider(username -> accounts.findByUsername(username)
-			.map(account -> new LoginUser(account.id(), account.username(), account.passwordHash()))
-			.orElseThrow(() -> new UsernameNotFoundException("계정이 없습니다")));
+	LoginAuthenticationProvider(UserDetailsService users, PasswordEncoder passwordEncoder, Clock clock) {
+		this.delegate = new DaoAuthenticationProvider(users);
 		this.delegate.setPasswordEncoder(passwordEncoder);
 		this.limiter = new AttemptLimiter(5, Duration.ofMinutes(10), clock);
 	}

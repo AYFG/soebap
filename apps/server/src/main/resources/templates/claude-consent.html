@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Claude 연결 승인 · 쇠밥</title>
+  <style>
+    body { margin: 0 auto; max-width: 24rem; padding: 2rem 1rem; background: #121212; color: #ebebeb; font-family: sans-serif; line-height: 1.5; }
+    h1 { font-size: 1.5rem; }
+    p, dt { color: #b8b8b8; }
+    dd { margin: 0 0 1rem; font-size: 1.25rem; overflow-wrap: anywhere; }
+    img { display: block; width: 100%; margin-bottom: 1rem; }
+    a { color: #ebebeb; }
+    button { min-height: 48px; width: 100%; border: 0; background: #ebebeb; color: #121212; font-size: 1rem; }
+    .plain { margin-top: 1rem; background: none; color: #b8b8b8; }
+  </style>
+</head>
+<body>
+  <h1>Claude 연결 승인</h1>
+  <p>아래 프로그램이 내 운동, 식단, 체중 기록을 읽으려고 합니다. 고치거나 지울 수는 없습니다.</p>
+  <dl>
+    <dt>프로그램이 밝힌 이름</dt>
+    <dd th:text="${name}"></dd>
+    <dt>승인하면 돌아갈 곳</dt>
+    <dd th:text="${host}"></dd>
+  </dl>
+  <p th:if="${loopback}">이 컴퓨터에서 실행 중인 프로그램으로 돌아갑니다. 방금 직접 Claude Code에서 연결을 시작한 것이 아니면 거절하세요.</p>
+  <p th:unless="${loopback}">방금 직접 Claude에서 연결을 시작한 것이 아니면 거절하세요.</p>
+  <form th:action="@{/oauth2/authorize}" method="post">
+    <input type="hidden" name="client_id" th:value="${clientId}">
+    <input type="hidden" name="state" th:value="${state}">
+    <button type="submit" name="scope" th:value="${scope}">승인</button>
+    <button type="submit" class="plain">거절</button>
+  </form>
+</body>
+</html>

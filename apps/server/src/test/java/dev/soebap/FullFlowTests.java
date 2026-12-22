@@ -162,11 +162,12 @@ class FullFlowTests {
 		assertProblem(phone.get(SNAPSHOT, null), 401, "UNAUTHORIZED");
 		// 브라우저 로그인으로는 동기화를 부를 수 없음
 		assertProblem(browser.get(SNAPSHOT, null), 401, "UNAUTHORIZED");
-		// 기기 토큰으로는 등록 화면을 열 수 없어 로그인 화면으로 감
-		assertThat(phone.get("/connect", token).uri().getPath()).isEqualTo("/login");
+		// 기기 토큰으로는 등록 화면을 열 수 없음
+		assertThat(phone.get("/connect", token).statusCode()).isEqualTo(401);
+		assertThat(phone.get("/connect", null).uri().getPath()).isEqualTo("/login");
 		// 정하지 않은 주소
 		assertThat(phone.get("/api/v1/unknown", token).statusCode()).isEqualTo(403);
-		assertThat(phone.get("/actuator/env", token).uri().getPath()).isEqualTo("/login");
+		assertThat(phone.get("/actuator/env", token).statusCode()).isEqualTo(401);
 		assertThat(phone.get("/actuator/health", null).statusCode()).isEqualTo(200);
 	}
 

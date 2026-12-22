@@ -27,6 +27,16 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.modulith:spring-modulith-starter-core'
+	// Claude 연결: MCP 서버와 OAuth
+	implementation platform('org.springframework.ai:spring-ai-bom:2.1.1')
+	implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
+	implementation 'org.springaicommunity:mcp-server-security:0.1.15'
+	implementation 'org.springaicommunity:mcp-authorization-server:0.1.15'
+	implementation 'org.springframework.security:spring-security-oauth2-authorization-server'
+	implementation 'org.springframework.security:spring-security-oauth2-resource-server'
+	implementation 'org.springframework.security:spring-security-oauth2-jose'
+	// 패스키 로그인
+	implementation 'org.springframework.security:spring-security-webauthn'
 	implementation 'org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0'
 	implementation 'com.google.zxing:core:3.6.0'
 	implementation 'org.flywaydb:flyway-mysql'
@@ -38,6 +48,7 @@ dependencies {
 	testImplementation 'org.springframework.modulith:spring-modulith-starter-test'
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'org.testcontainers:testcontainers-mariadb'
+	testImplementation 'com.webauthn4j:webauthn4j-test:0.32.1.RELEASE'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 

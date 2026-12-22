@@ -31,7 +31,12 @@ class RequestSizeFilter extends OncePerRequestFilter {
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !request.getRequestURI().startsWith("/api/");
+		String path = request.getRequestURI();
+		return !(path.startsWith("/api/") || path.startsWith("/oauth2/") || isMcp(path));
+	}
+
+	private static boolean isMcp(String path) {
+		return path.equals("/mcp");
 	}
 
 	@Override
@@ -40,7 +45,8 @@ class RequestSizeFilter extends OncePerRequestFilter {
 		if (request.getContentLengthLong() > MAX_BYTES) {
 			reject(response, HttpStatus.CONTENT_TOO_LARGE, "REQUEST_TOO_LARGE", "요청이 너무 큽니다.");
 		}
-		else if (request.getHeader("Transfer-Encoding") != null) {
+		else if (request.getHeader("Transfer-Encoding") != null && !isMcp(request.getRequestURI())) {
+			// MCP는 토큰을 확인한 뒤에만 본문을 읽으므로 길이를 미리 알리지 않아도 받는다.
 			reject(response, HttpStatus.LENGTH_REQUIRED, "LENGTH_REQUIRED", "Content-Length가 필요합니다.");
 		}
 		else {

@@ -3,12 +3,12 @@ package dev.soebap.device.web;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import java.util.UUID;
 
-import dev.soebap.common.api.CurrentUser;
 import dev.soebap.device.application.DevicePairingService;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,10 +32,10 @@ class ConnectController {
 		return "connect";
 	}
 
-	/** 코드 원문은 저장하지 않으므로 만든 응답에서 바로 보여준다. */
+	/** 코드 원문은 저장하지 않으므로 만든 응답에서 바로 보여준다. 로그인한 사용자의 이름은 계정 id다. */
 	@PostMapping("/connect/pairing-code")
-	String issue(@AuthenticationPrincipal CurrentUser user, Model model) {
-		String code = pairing.issueCode(user.userId());
+	String issue(Principal principal, Model model) {
+		String code = pairing.issueCode(UUID.fromString(principal.getName()));
 		String link = "soebap://pair?url=" + URLEncoder.encode(publicUrl, StandardCharsets.UTF_8) + "&code=" + code;
 		model.addAttribute("code", code);
 		model.addAttribute("serverUrl", publicUrl);

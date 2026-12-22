@@ -10,6 +10,7 @@
     p, dt { color: #b8b8b8; }
     dd { margin: 0 0 1rem; font-size: 1.25rem; overflow-wrap: anywhere; }
     img { display: block; width: 100%; margin-bottom: 1rem; }
+    a { color: #ebebeb; }
     button { min-height: 48px; width: 100%; border: 0; background: #ebebeb; color: #121212; font-size: 1rem; }
     .plain { margin-top: 1rem; background: none; color: #b8b8b8; }
   </style>
@@ -30,6 +31,7 @@
   <form th:action="@{/connect/pairing-code}" method="post">
     <button type="submit" th:text="${code} ? '코드 다시 만들기' : 'QR 코드 만들기'"></button>
   </form>
+  <p><a href="/connect/claude">Claude 연결</a> · <a href="/webauthn/register">패스키</a></p>
   <form th:action="@{/logout}" method="post">
     <button type="submit" class="plain">로그아웃</button>
   </form>
