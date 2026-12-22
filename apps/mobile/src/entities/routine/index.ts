@@ -1,11 +1,11 @@
 export {
   addRoutineExercises,
   createRoutine,
+  deleteRoutine,
   getNextRoutineId,
   listRoutines,
   reorderRoutineExercises,
   routinesQuery,
-  setRoutineDeleted,
   setRoutineExerciseDeleted,
   updateRoutineExercise,
   type Routine,

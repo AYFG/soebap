@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, View } from 'react-native';
 
-import { addRoutineExercises, reorderRoutineExercises, routinesQuery, setRoutineDeleted } from '@/entities/routine';
+import { addRoutineExercises, deleteRoutine, reorderRoutineExercises, routinesQuery } from '@/entities/routine';
 import { RoutineExerciseEditor } from '@/features/edit-routine';
 import { routineLetter } from '@/shared/lib';
 import { BigText, Button, DragList, Header, Screen, showUndo, Txt } from '@/shared/ui';
@@ -44,9 +44,9 @@ export function RoutineEditPage({ id }: { id: string }) {
   }
 
   const remove = () => {
-    setRoutineDeleted(id, true);
+    const undo = deleteRoutine(id);
     router.back();
-    showUndo(`루틴 ${routineLetter(index)} 지움`, () => setRoutineDeleted(id, false));
+    showUndo(`루틴 ${routineLetter(index)} 지움`, undo);
   };
 
   return (
@@ -63,7 +63,7 @@ export function RoutineEditPage({ id }: { id: string }) {
         header={
           <View className="border-b border-line px-6 pb-4">
             <BigText max={150}>{routineLetter(index)}</BigText>
-            <Txt className="text-2xl font-semibold">{routine.name || '종목 없음'}</Txt>
+            <Txt className="text-2xl font-semibold">{routine.name}</Txt>
           </View>
         }
         renderItem={(item) => <RoutineExerciseEditor item={item} />}

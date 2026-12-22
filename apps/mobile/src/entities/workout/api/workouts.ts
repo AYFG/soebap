@@ -75,7 +75,7 @@ export function addSessionExercise(sessionId: string, exercise: PlannedExercise,
 
 export function updateSession(
   id: string,
-  values: Partial<Pick<WorkoutSession, 'endedAt' | 'autoFinished' | 'deleted'>>,
+  values: Partial<Pick<WorkoutSession, 'endedAt' | 'autoEnded' | 'deleted'>>,
 ): void {
   updateRow(workoutSession, id, values);
 }
@@ -146,21 +146,26 @@ export const workoutSummaryQuery = (id: string) =>
   });
 
 /** 운동을 끝낸다. 한 세트도 하지 않았으면 기록으로 남기지 않는다. 남겼으면 true. */
-export function closeSession(workout: ActiveWorkout, endedAt: number, autoFinished = false): boolean {
+export function closeSession(workout: ActiveWorkout, endedAt: number, autoEnded = false): boolean {
   const { id } = workout.session;
   const kept = workout.exercises.some((e) => e.sets.length + e.warmups.length > 0);
   transact(() => {
-    updateRow(workoutSession, id, kept ? { endedAt, autoFinished } : { deleted: true });
+    updateRow(workoutSession, id, kept ? { endedAt, autoEnded } : { deleted: true });
+    if (!kept) for (const e of workout.exercises) updateRow(workoutSessionExercise, e.id, { deleted: true });
     db.delete(localWorkoutState).where(eq(localWorkoutState.sessionId, id)).run();
   });
   return kept;
 }
 
-/** 끝낸 운동을 다시 이어서 한다. 다른 운동을 하고 있으면 아무것도 하지 않고 false. */
-export function reopenSession(id: string, now: number): boolean {
+/**
+ * 끝낸 운동을 다시 이어서 한다. 다른 운동을 하고 있으면 아무것도 하지 않고 false.
+ * 남기지 않고 지운 운동이면 그때 함께 지운 종목도 되살린다.
+ */
+export function reopenSession(id: string, now: number, deletedExerciseIds: readonly string[] = []): boolean {
   if (getActiveWorkout()) return false;
   transact(() => {
-    updateRow(workoutSession, id, { endedAt: null, autoFinished: false, deleted: false });
+    updateRow(workoutSession, id, { endedAt: null, autoEnded: false, deleted: false });
+    for (const exerciseId of deletedExerciseIds) updateRow(workoutSessionExercise, exerciseId, { deleted: false });
     db.insert(localWorkoutState).values({ sessionId: id, ordered: true, lastInputAt: now }).run();
   });
   return true;

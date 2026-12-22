@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, desc, eq, isNotNull, max } from 'drizzle-orm';
+import { and, asc, desc, eq, max } from 'drizzle-orm';
 
 import { getExercise, type Exercise } from '@/entities/exercise/@x/routine';
 import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
@@ -46,7 +46,7 @@ export function getNextRoutineId(): string | null {
     .select({ position: workoutRoutine.position })
     .from(workoutSession)
     .innerJoin(workoutRoutine, eq(workoutRoutine.id, workoutSession.routineId))
-    .where(and(eq(workoutSession.deleted, false), isNotNull(workoutSession.routineId)))
+    .where(eq(workoutSession.deleted, false))
     .orderBy(desc(workoutSession.date), desc(workoutSession.startedAt), desc(workoutSession.id))
     .limit(1)
     .get();
@@ -56,29 +56,47 @@ export function getNextRoutineId(): string | null {
 
 function rename(routineId: string): void {
   const name = routineName(listRoutineExercises(routineId).map((e) => e.exercise.bodyPart));
-  updateRow(workoutRoutine, routineId, { name });
+  // 종목을 모두 빼면 마지막 이름을 둔다. 서버는 빈 이름을 받지 않는다.
+  if (name !== '') updateRow(workoutRoutine, routineId, { name });
 }
 
-export function createRoutine(): string {
-  // 지운 루틴의 자리도 피해야 되돌렸을 때 순서가 겹치지 않는다.
-  const last = db
-    .select({ value: max(workoutRoutine.position) })
-    .from(workoutRoutine)
-    .get();
-  return insertRow(workoutRoutine, { name: '', position: (last?.value ?? -1) + 1 });
+export function createRoutine(exerciseIds: readonly string[]): string {
+  if (exerciseIds.length === 0) throw new Error('종목이 하나 이상 있어야 루틴을 만들 수 있습니다');
+  return transact(() => {
+    // 지운 루틴의 자리도 피해야 되돌렸을 때 순서가 겹치지 않는다.
+    const last = db
+      .select({ value: max(workoutRoutine.position) })
+      .from(workoutRoutine)
+      .get();
+    const name = routineName(sortByBodyPart(exerciseIds.map(getExercise)).map((e) => e.bodyPart));
+    const id = insertRow(workoutRoutine, { name, position: (last?.value ?? -1) + 1 });
+    insertRoutineExercises(id, exerciseIds);
+    return id;
+  });
 }
 
-export function setRoutineDeleted(id: string, deleted: boolean): void {
-  updateRow(workoutRoutine, id, { deleted });
+/** 루틴과 딸린 종목을 함께 지우고, 되돌리는 함수를 돌려준다. */
+export function deleteRoutine(id: string): () => void {
+  const itemIds = listRoutineExercises(id).map((e) => e.id);
+  const setDeleted = (deleted: boolean) =>
+    transact(() => {
+      updateRow(workoutRoutine, id, { deleted });
+      for (const itemId of itemIds) updateRow(workoutRoutineExercise, itemId, { deleted });
+    });
+  setDeleted(true);
+  return () => setDeleted(false);
+}
+
+function insertRoutineExercises(routineId: string, exerciseIds: readonly string[]): void {
+  let position = Math.max(-1, ...listRoutineExercises(routineId).map((e) => e.position));
+  for (const e of sortByBodyPart(exerciseIds.map(getExercise))) {
+    insertRow(workoutRoutineExercise, { ...NEW_ROUTINE_EXERCISE, routineId, exerciseId: e.id, position: ++position });
+  }
 }
 
 export function addRoutineExercises(routineId: string, exerciseIds: readonly string[]): void {
   transact(() => {
-    const exercises = sortByBodyPart(exerciseIds.map(getExercise));
-    let position = Math.max(-1, ...listRoutineExercises(routineId).map((e) => e.position));
-    for (const e of exercises) {
-      insertRow(workoutRoutineExercise, { ...NEW_ROUTINE_EXERCISE, routineId, exerciseId: e.id, position: ++position });
-    }
+    insertRoutineExercises(routineId, exerciseIds);
     rename(routineId);
   });
 }

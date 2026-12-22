@@ -24,7 +24,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
   const exercises = getWorkout(id)?.exercises ?? [];
   const last = lastCompletedSet(exercises);
   const lastOwner = exercises.find((e) => e.id === last?.sessionExerciseId);
-  const endedBySet = !exercises.some(isRemaining) && lastOwner?.status === 'IN_PROGRESS';
+  const endedBySet = !exercises.some(isRemaining) && lastOwner?.status === 'ACTIVE';
 
   const resume = () => {
     const ok = endedBySet ? undoFinalSet(id) !== null : reopenSession(id, Date.now());
@@ -49,7 +49,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
         {summary.volumeIncomplete ? (
           <Txt className="mt-4 text-muted">체중 기록이 없어 맨몸 종목은 볼륨에서 뺐습니다.</Txt>
         ) : null}
-        {summary.session.autoFinished ? (
+        {summary.session.autoEnded ? (
           <Txt className="mt-4 text-muted">입력이 없어 마지막 세트를 완료한 시각으로 자동 종료했습니다.</Txt>
         ) : null}
       </View>

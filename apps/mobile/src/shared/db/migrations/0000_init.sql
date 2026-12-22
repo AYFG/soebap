@@ -3,7 +3,7 @@ CREATE TABLE `body_weight` (
 	`revision` integer DEFAULT 1 NOT NULL,
 	`deleted` integer DEFAULT false NOT NULL,
 	`uploaded_revision` integer DEFAULT 0 NOT NULL,
-	`measured_at` integer NOT NULL,
+	`measured_at` integer,
 	`weight_kg` real NOT NULL,
 	`date` text NOT NULL
 );
@@ -68,10 +68,10 @@ CREATE TABLE `workout_session` (
 	`revision` integer DEFAULT 1 NOT NULL,
 	`deleted` integer DEFAULT false NOT NULL,
 	`uploaded_revision` integer DEFAULT 0 NOT NULL,
-	`routine_id` text,
+	`routine_id` text NOT NULL,
 	`started_at` integer,
 	`ended_at` integer,
-	`auto_finished` integer DEFAULT false NOT NULL,
+	`auto_ended` integer DEFAULT false NOT NULL,
 	`date` text NOT NULL,
 	FOREIGN KEY (`routine_id`) REFERENCES `workout_routine`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -88,7 +88,7 @@ CREATE TABLE `workout_session_exercise` (
 	`target_sets` integer NOT NULL,
 	`min_reps` integer NOT NULL,
 	`max_reps` integer NOT NULL,
-	`status` text DEFAULT 'IN_PROGRESS' NOT NULL,
+	`status` text DEFAULT 'ACTIVE' NOT NULL,
 	FOREIGN KEY (`session_id`) REFERENCES `workout_session`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`exercise_id`) REFERENCES `workout_exercise`(`id`) ON UPDATE no action ON DELETE no action
 );
@@ -105,7 +105,7 @@ CREATE TABLE `workout_set` (
 	`weight_kg` real NOT NULL,
 	`reps` integer NOT NULL,
 	`is_warmup` integer DEFAULT false NOT NULL,
-	`rpe` real,
+	`rpe` integer,
 	`completed_at` integer,
 	FOREIGN KEY (`session_exercise_id`) REFERENCES `workout_session_exercise`(`id`) ON UPDATE no action ON DELETE no action
 );

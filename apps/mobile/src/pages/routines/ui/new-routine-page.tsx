@@ -1,7 +1,6 @@
 import { useRouter } from 'expo-router';
 
-import { addRoutineExercises, createRoutine } from '@/entities/routine';
-import { transact } from '@/shared/db';
+import { createRoutine } from '@/entities/routine';
 import { Screen } from '@/shared/ui';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 
@@ -17,12 +16,7 @@ export function NewRoutinePage() {
         excludeIds={NONE}
         onCancel={() => router.back()}
         onDone={(exerciseIds) => {
-          const id = transact(() => {
-            const created = createRoutine();
-            addRoutineExercises(created, exerciseIds);
-            return created;
-          });
-          router.replace({ pathname: '/routines/[id]', params: { id } });
+          router.replace({ pathname: '/routines/[id]', params: { id: createRoutine(exerciseIds) } });
         }}
       />
     </Screen>

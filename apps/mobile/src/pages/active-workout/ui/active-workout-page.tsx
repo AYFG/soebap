@@ -7,7 +7,6 @@ import { getBodyWeightAverage } from '@/entities/body-weight';
 import {
   activeWorkoutQuery,
   currentExercise,
-  reopenSession,
   type ActiveWorkout,
   type SessionExercise,
 } from '@/entities/workout';
@@ -59,7 +58,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     if (result.kept) return showSummary(result.sessionId);
     router.replace('/');
     showUndo('기록한 세트가 없어 운동을 지웠습니다', () => {
-      if (reopenSession(result.sessionId, Date.now())) router.push('/workout');
+      if (result.undo()) router.push('/workout');
     });
   };
 
@@ -70,7 +69,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         <ExercisePicker
           title={`${item.exercise.name} 바꾸기`}
           single
-          excludeIds={active.exercises.filter((e) => e.status !== 'REPLACED').map((e) => e.exerciseId)}
+          excludeIds={active.exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId)}
           onCancel={closeOverlay}
           onDone={([exerciseId]) => {
             if (exerciseId) showUndo(`${item.exercise.name} 바꿈`, swapExercise(item, exerciseId));

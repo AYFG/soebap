@@ -24,7 +24,7 @@ export function RoutineListPage() {
               {routineLetter(i)}
             </Txt>
             <View className="flex-1">
-              <Txt className="text-lg font-semibold">{routine.name || '종목 없음'}</Txt>
+              <Txt className="text-lg font-semibold">{routine.name}</Txt>
               <Txt className="text-sm text-muted">{routine.exercises.length}종목</Txt>
             </View>
           </Pressable>

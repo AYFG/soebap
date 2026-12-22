@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ab1d0aa2-1987-4b88-a8a5-7f7ac49fe2c3",
+  "id": "9c359657-8bf2-46f6-87e5-fc8e14df06fd",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "body_weight": {
@@ -42,7 +42,7 @@
           "name": "measured_at",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "weight_kg": {
@@ -467,7 +467,7 @@
           "name": "routine_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "started_at": {
@@ -484,8 +484,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "auto_finished": {
-          "name": "auto_finished",
+        "auto_ended": {
+          "name": "auto_ended",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -610,7 +610,7 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false,
-          "default": "'IN_PROGRESS'"
+          "default": "'ACTIVE'"
         }
       },
       "indexes": {
@@ -733,7 +733,7 @@
         },
         "rpe": {
           "name": "rpe",
-          "type": "real",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

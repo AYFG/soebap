@@ -3,12 +3,11 @@ import { beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { listExercises, seedExercises, updateExercise } from '@/entities/exercise';
 import {
-  addRoutineExercises,
   createRoutine,
+  deleteRoutine,
   getNextRoutineId,
   listRoutines,
   reorderRoutineExercises,
-  setRoutineDeleted,
   setRoutineExerciseDeleted,
   updateRoutineExercise,
 } from '@/entities/routine';
@@ -29,8 +28,7 @@ const MIN = 60_000;
 const exerciseId = (name: string) => listExercises().find((e) => e.name === name)!.id;
 
 function makeRoutine(...names: string[]) {
-  const id = createRoutine();
-  addRoutineExercises(id, names.map(exerciseId));
+  const id = createRoutine(names.map(exerciseId));
   for (const e of listRoutines().find((r) => r.id === id)!.exercises) updateRoutineExercise(e.id, { targetSets: 2 });
   return id;
 }
@@ -72,6 +70,8 @@ test('루틴 이름은 부위로 짓고, 순서를 바꾸거나 종목을 지우
   expect(routine().name).toBe('삼두·어깨·가슴');
   setRoutineExerciseDeleted(routine().exercises[0]!, true);
   expect(routine().name).toBe('어깨·가슴');
+  for (const e of routine().exercises) setRoutineExerciseDeleted(e, true);
+  expect(routine().name).not.toBe('');
 });
 
 test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', () => {
@@ -85,8 +85,12 @@ test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', (
   run(a, 0);
   expect(getNextRoutineId()).toBe(b);
   run(b, 5);
-  setRoutineDeleted(b, true);
+  const undo = deleteRoutine(b);
   expect(getNextRoutineId()).toBe(c);
+  expect(db.select().from(schema.workoutRoutineExercise).all().filter((e) => e.routineId === b && !e.deleted)).toEqual([]);
+  undo();
+  expect(listRoutines().find((r) => r.id === b)!.exercises).toHaveLength(1);
+  deleteRoutine(b);
   run(c, 6);
   expect(getNextRoutineId()).toBe(a);
 });
@@ -166,18 +170,21 @@ test('종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸다',
   const id = startWorkout(makeRoutine('벤치프레스'), T0);
   lift(T0 + 5 * MIN);
   expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS - 1)).toBeNull();
-  expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS)).toEqual({ sessionId: id, kept: true });
-  expect(getWorkout(id)!.session).toMatchObject({ endedAt: T0 + 5 * MIN, autoFinished: true });
+  expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS)).toMatchObject({ sessionId: id, kept: true });
+  expect(getWorkout(id)!.session).toMatchObject({ endedAt: T0 + 5 * MIN, autoEnded: true });
   expect(reopenSession(id, T0 + 90 * MIN)).toBe(true);
-  expect(getActiveWorkout()!.session).toMatchObject({ endedAt: null, autoFinished: false });
+  expect(getActiveWorkout()!.session).toMatchObject({ endedAt: null, autoEnded: false });
 });
 
 test('한 세트도 하지 않은 운동은 남기지 않고 다음 차례도 바꾸지 않는다', () => {
   const a = makeRoutine('벤치프레스');
   makeRoutine('스쿼트');
   startWorkout(a, T0);
-  expect(finishWorkout(T0 + MIN)).toMatchObject({ kept: false });
+  const result = finishWorkout(T0 + MIN)!;
+  expect(result.kept).toBe(false);
   expect(getNextRoutineId()).toBe(a);
+  expect(result.undo()).toBe(true);
+  expect(current().exercise.name).toBe('벤치프레스');
 });
 
 test('지난 운동은 최근 것부터 모으고, 되돌린 세트와 지금 운동은 뺀다', () => {

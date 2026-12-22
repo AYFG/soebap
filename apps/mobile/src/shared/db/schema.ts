@@ -12,7 +12,7 @@ const syncColumns = {
 
 export const BODY_PARTS = ['CHEST', 'BACK', 'SHOULDERS', 'LEGS', 'BICEPS', 'TRICEPS', 'ABS'] as const;
 export const EQUIPMENTS = ['BARBELL', 'DUMBBELL', 'BODYWEIGHT', 'OTHER'] as const;
-export const SESSION_EXERCISE_STATUSES = ['IN_PROGRESS', 'SKIPPED', 'REPLACED'] as const;
+export const SESSION_EXERCISE_STATUSES = ['ACTIVE', 'SKIPPED', 'SWAPPED'] as const;
 
 export const workoutExercise = sqliteTable('workout_exercise', {
   ...syncColumns,
@@ -52,10 +52,12 @@ export const workoutSession = sqliteTable(
   'workout_session',
   {
     ...syncColumns,
-    routineId: text('routine_id').references(() => workoutRoutine.id),
+    routineId: text('routine_id')
+      .notNull()
+      .references(() => workoutRoutine.id),
     startedAt: integer('started_at'),
     endedAt: integer('ended_at'),
-    autoFinished: integer('auto_finished', { mode: 'boolean' }).notNull().default(false),
+    autoEnded: integer('auto_ended', { mode: 'boolean' }).notNull().default(false),
     date: text('date').notNull(),
   },
   (t) => [index('workout_session_date_idx').on(t.date)],
@@ -75,7 +77,7 @@ export const workoutSessionExercise = sqliteTable(
     targetSets: integer('target_sets').notNull(),
     minReps: integer('min_reps').notNull(),
     maxReps: integer('max_reps').notNull(),
-    status: text('status', { enum: SESSION_EXERCISE_STATUSES }).notNull().default('IN_PROGRESS'),
+    status: text('status', { enum: SESSION_EXERCISE_STATUSES }).notNull().default('ACTIVE'),
   },
   (t) => [
     index('workout_session_exercise_session_idx').on(t.sessionId),
@@ -94,7 +96,7 @@ export const workoutSet = sqliteTable(
     weightKg: real('weight_kg').notNull(),
     reps: integer('reps').notNull(),
     isWarmup: integer('is_warmup', { mode: 'boolean' }).notNull().default(false),
-    rpe: real('rpe'),
+    rpe: integer('rpe'),
     completedAt: integer('completed_at'),
   },
   (t) => [index('workout_set_session_exercise_idx').on(t.sessionExerciseId)],
@@ -104,7 +106,7 @@ export const bodyWeight = sqliteTable(
   'body_weight',
   {
     ...syncColumns,
-    measuredAt: integer('measured_at').notNull(),
+    measuredAt: integer('measured_at'),
     weightKg: real('weight_kg').notNull(),
     date: text('date').notNull(),
   },
