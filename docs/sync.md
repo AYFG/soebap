@@ -19,12 +19,12 @@ body       body_weight
 
 | 테이블 | 주요 컬럼 |
 |---|---|
-| `workout_exercise` | 이름, 부위, 기구, 휴식 시간, 증량 단위 |
+| `workout_exercise` | 이름, 부위, 기구(바벨·덤벨·맨몸·기타), 바 무게(선택), 휴식 시간, 증량 단위 |
 | `workout_routine` | 이름, 순서 |
 | `workout_routine_exercise` | 루틴, 종목, 순서, 목표 세트, 최소·최대 횟수 |
-| `workout_session` | 루틴, 시작·종료 시각, 자동 종료 여부, 날짜 |
+| `workout_session` | 루틴, 시작·종료 시각(나중에 추가하면 비움), 자동 종료 여부, 날짜 |
 | `workout_session_exercise` | 종목, 순서, 그날의 목표 세트와 횟수, 상태(진행·건너뜀·교체) |
-| `workout_set` | 세트 번호, 무게, 횟수, 워밍업 여부, RPE, 완료 시각 |
+| `workout_set` | 세트 번호, 무게(적은 값 그대로, 맨몸 종목은 음수 가능), 횟수, 워밍업 여부, RPE, 완료 시각 |
 | `workout_cardio` | 종류, 시간, 거리(선택), 속도 단계(선택), 경사, 저항, 연결된 운동(선택), 날짜 |
 | `nutrition_meal` | 끼니, 상태(먹음·안 먹음), 먹은 시각, 메모, 날짜 |
 | `nutrition_meal_item` | 음식, 양, 칼로리, 단백질, 출처(직접·AI·AI 수정) |
