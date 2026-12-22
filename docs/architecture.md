@@ -109,7 +109,21 @@ workout/
 
 Kafka, Redis, 마이크로서비스, 모듈별 DB 분리. 현재 이것들이 해결할 문제가 없습니다.
 
+## 버전
+
+2026-12-23에 공식 배포처에서 확인한 안정 버전입니다.
+
+| 대상 | 버전 | 고른 이유 |
+|---|---|---|
+| Java | 21 | 장기 지원 |
+| Spring Boot | 4.2.1 | 최신 안정 버전 |
+| Spring Modulith | 2.2.0 | Spring Boot 4.2용 |
+| MariaDB | 12.3.4 | 최신 장기 지원(2029년 6월까지) |
+| springdoc-openapi | 3.3.0 | Spring Boot 4.2용 |
+| Gradle | 9.9.4 | 최신 안정 버전 |
+
+Hibernate, Flyway, Testcontainers, MariaDB 드라이버는 Spring Boot가 정한 버전을 씁니다.
+
 ## 미정
 
-- Java, Spring Boot, MariaDB의 정확한 버전
 - Spring AI와 `mcp-security`의 조합 검증 (3단계 시작 전에 확인)
