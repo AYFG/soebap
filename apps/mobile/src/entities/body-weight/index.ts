@@ -9,4 +9,4 @@ export {
   setBodyWeight,
   type BodyWeight,
 } from './api/body-weight';
-export { average7d } from './model/average';
+export { average7d, type DailyWeight } from './model/average';

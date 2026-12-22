@@ -1,4 +1,4 @@
-export { addSet, exerciseHistoryQuery, getExerciseHistory, getSet, listSets, removeSet, updateSet, type NewSet, type WorkoutSet } from './api/sets';
+export { addSet, exerciseHistoryQuery, getExerciseHistory, getSet, listSets, listWorkSets, removeSet, updateSet, type DatedSet, type NewSet, type WorkoutSet } from './api/sets';
 export {
   bestOneRepMax,
   estimatedOneRepMax,

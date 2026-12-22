@@ -38,21 +38,29 @@ export function normalizeCardio(kind: CardioKind, v: CardioValues): CardioValues
   };
 }
 
-/** 자동 계산. 1km당 시간, 시속, 500m당 시간. 계산할 수 없으면 null */
-export function cardioPace(kind: CardioKind, { durationSeconds, distanceMeters }: CardioValues): string | null {
-  if (!distanceMeters || durationSeconds <= 0) return null;
-  const per = (meters: number) => formatClock(Math.round((durationSeconds * meters) / distanceMeters));
-  switch (kind) {
-    case 'TREADMILL':
-    case 'OUTDOOR_RUN':
-      return `${per(1000)} /km`;
-    case 'ROWING':
-      return `${per(500)} /500m`;
-    case 'CYCLE':
-      return `시속 ${((distanceMeters / durationSeconds) * 3.6).toFixed(1)}km`;
-    case 'STAIR_CLIMBER':
-      return null;
-  }
+/** 자동 계산한 값. 달리기는 1km당 초, 로잉은 500m당 초, 사이클은 시속(km). 계산할 수 없으면 null */
+export function paceValue(kind: CardioKind, { durationSeconds, distanceMeters }: Pick<CardioValues, 'durationSeconds' | 'distanceMeters'>): number | null {
+  if (kind === 'STAIR_CLIMBER' || !distanceMeters || durationSeconds <= 0) return null;
+  if (kind === 'CYCLE') return (distanceMeters / durationSeconds) * 3.6;
+  return (durationSeconds * (kind === 'ROWING' ? 500 : 1000)) / distanceMeters;
+}
+
+export const PACE_UNITS: Record<CardioKind, string> = {
+  TREADMILL: ' /km',
+  OUTDOOR_RUN: ' /km',
+  CYCLE: 'km/h',
+  ROWING: ' /500m',
+  STAIR_CLIMBER: '',
+};
+
+export function formatPace(kind: CardioKind, value: number): string {
+  if (kind === 'CYCLE') return `시속 ${value.toFixed(1)}km`;
+  return `${formatClock(Math.round(value))}${PACE_UNITS[kind]}`;
+}
+
+export function cardioPace(kind: CardioKind, values: CardioValues): string | null {
+  const value = paceValue(kind, values);
+  return value === null ? null : formatPace(kind, value);
 }
 
 export const formatKm = (meters: number) => String(Math.round(meters / 10) / 100);

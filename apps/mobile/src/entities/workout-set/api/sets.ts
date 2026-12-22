@@ -80,6 +80,34 @@ export function getExerciseHistory(exerciseId: string, exceptSessionId: string, 
   return [...bySession.values()].filter((p) => p.sets.length > 0);
 }
 
+export type DatedSet = Pick<WorkoutSet, 'weightKg' | 'reps' | 'isWarmup'> & { exerciseId: string; date: string };
+
+/** 모든 본 세트를 날짜순으로. 성장 화면에서 쓴다. */
+export function listWorkSets(exerciseId?: string): DatedSet[] {
+  return db
+    .select({
+      exerciseId: workoutSessionExercise.exerciseId,
+      date: workoutSession.date,
+      weightKg: workoutSet.weightKg,
+      reps: workoutSet.reps,
+      isWarmup: workoutSet.isWarmup,
+    })
+    .from(workoutSet)
+    .innerJoin(workoutSessionExercise, eq(workoutSessionExercise.id, workoutSet.sessionExerciseId))
+    .innerJoin(workoutSession, eq(workoutSession.id, workoutSessionExercise.sessionId))
+    .where(
+      and(
+        eq(workoutSet.deleted, false),
+        eq(workoutSet.isWarmup, false),
+        eq(workoutSessionExercise.deleted, false),
+        eq(workoutSession.deleted, false),
+        exerciseId ? eq(workoutSessionExercise.exerciseId, exerciseId) : undefined,
+      ),
+    )
+    .orderBy(asc(workoutSession.date), asc(workoutSet.id))
+    .all();
+}
+
 export const exerciseHistoryQuery = (exerciseId: string, exceptSessionId: string) =>
   queryOptions({
     queryKey: ['exercise-history', exerciseId, exceptSessionId],
