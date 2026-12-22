@@ -1,6 +1,6 @@
 # 쇠밥 앱
 
-루틴, 세트 기록, 휴식 타이머까지 됩니다. 서버 없이 동작하고 기록은 휴대폰의 SQLite에만 있습니다.
+루틴, 세트 기록, 휴식 타이머, 유산소, 지난 기록까지 됩니다. 서버 없이 동작하고 기록은 휴대폰의 SQLite에만 있습니다.
 
 ## 준비
 
@@ -34,4 +34,4 @@ cd android
 
 결과는 `android/app/build/outputs/apk/`에 생깁니다.
 
-Windows에서 경로가 260자를 넘어 빌드가 실패하면 저장소를 짧은 경로에 두고 빌드합니다.
+Windows에서 경로가 260자를 넘어 `ninja: error: mkdir(...)`로 실패하면 저장소를 짧은 경로에 둡니다. 릴리스 빌드는 폴더 이름이 더 길어서, 그래도 실패하면 `android/app/build.gradle`의 `externalNativeBuild.cmake.buildStagingDirectory`를 짧은 경로로 바꿉니다.
