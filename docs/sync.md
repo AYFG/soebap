@@ -84,7 +84,7 @@ body       body_weight
 
 ### 공통
 
-- 필드 이름은 camelCase, 요청과 응답은 JSON입니다. 요청 본문은 1MB까지이고 `Content-Length`가 있어야 합니다.
+- 필드 이름은 camelCase, 요청과 응답은 JSON입니다. 요청 본문은 1MB까지(사진도 같음)이고 `Content-Length`가 있어야 합니다.
 - 시각은 UTC ISO 8601(`2030-01-28T12:10:00.000Z`, 밀리초까지), 날짜는 `2030-01-28`, `id`는 소문자 UUID 문자열입니다.
 - 무게는 kg이고 소수 둘째 자리까지입니다. 계산하다 생긴 긴 소수는 반올림해서 보냅니다.
 - "선택" 필드는 `null`로 보내거나 뺄 수 있습니다. 나머지는 반드시 보냅니다.
@@ -98,7 +98,7 @@ body       body_weight
 | 411, 413 | `LENGTH_REQUIRED`, `REQUEST_TOO_LARGE` | 본문 길이를 모르거나 너무 큼 |
 | 429 | `TOO_MANY_ATTEMPTS` | 시도가 너무 많음. `Retry-After` 초 뒤에 다시 시도 |
 
-5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다.
+5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다. 사진 분석의 오류는 [아래](#사진-분석-post-apiv1meal-analyses)에서 따로 정합니다.
 
 ### 기기 등록: `POST /api/v1/devices/pair`
 
@@ -187,6 +187,38 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 - `items`의 모양은 업로드의 `changes`와 같습니다. 지운 기록도 `deleted: true`로 들어 있습니다.
 - 상위 데이터부터 나오므로 받은 순서대로 저장하면 됩니다.
 - `nextCursor`가 `null`이면 끝입니다. 아니면 그 값을 그대로 `cursor`에 넣어 다음 쪽을 받습니다. 값의 의미는 해석하지 않습니다.
+
+### 사진 분석: `POST /api/v1/meal-analyses`
+
+요청 본문은 JSON이 아니라 **JPEG 파일 그대로**입니다. `Content-Type: image/jpeg`로 한 번에 한 장을 보냅니다.
+
+- 긴 변을 1568px 정도로 줄여 다시 저장하면 보통 1MB보다 훨씬 작습니다. 더 크게 보내도 되지만 토큰이 늘어납니다.
+- 앱에서 다시 저장할 때 촬영 위치 같은 부가 정보(EXIF)를 뺍니다. 서버는 받은 사진을 그대로 Claude API에 보냅니다.
+- 서버는 최대 30초를 기다리므로, 앱의 시간 제한은 그보다 넉넉하게(예: 40초) 둡니다.
+
+```json
+{
+  "foods": [
+    { "name": "현미밥", "amount": "1공기", "kcal": 300, "proteinG": 6.5, "confidence": "HIGH" },
+    { "name": "두부조림", "amount": "약 150g", "kcal": 180, "proteinG": 13.0, "confidence": "MEDIUM" }
+  ]
+}
+```
+
+- `name`, `amount`, `kcal`, `proteinG`의 범위는 [`nutrition_meal_item`](#type별-data)과 같고, 여기서는 모두 값이 있습니다.
+- `confidence`는 확신 정도로 `HIGH` `MEDIUM` `LOW`입니다. 저장하는 기록에는 없는 값입니다.
+- 음식을 찾지 못하면 상태는 200이고 `foods`가 비어 있습니다.
+- 결과는 이 응답에서만 볼 수 있습니다. 응답을 못 받았으면 다시 분석해야 하고, 횟수도 다시 씁니다.
+
+| 상태 | `code` | 뜻 | 앱이 할 일 |
+|---|---|---|---|
+| 429 | `DAILY_LIMIT_REACHED` | 하루 횟수를 다 씀. `Retry-After`는 자정까지 남은 초 | 대기 목록에 둠 |
+| 429 | `ANALYSIS_BUSY` | 이미 두 장을 분석하고 있음 | `Retry-After` 초 뒤에 다시 시도 |
+| 503 | `ANALYSIS_UNAVAILABLE` | Claude API를 쓸 수 없음(혼잡, 키 없음, 연결 실패). 횟수를 쓰지 않음 | 대기 목록에 두고 나중에 다시 시도 |
+| 502 | `ANALYSIS_FAILED` | 이 사진의 결과를 얻지 못함 | 확인할 사진에 두고 다시 분석하거나 직접 입력 |
+| 504 | `ANALYSIS_TIMEOUT` | 30초 안에 끝나지 않음 | 위와 같음 |
+
+502와 504는 요금이 나왔을 수 있어 횟수에 넣습니다. 앱이 저절로 반복해서 보내지 않습니다.
 
 ### `type`별 `data`
 

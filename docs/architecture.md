@@ -146,6 +146,7 @@ Kafka, Redis, 마이크로서비스, 모듈별 DB 분리. 현재 이것들이 �
 | Gradle | 9.9.4 | 최신 안정 버전 |
 | Spring AI | 2.1.1 | Spring Boot 4.2용. MCP 서버를 상태 없는 방식(`STATELESS`)으로 씀 |
 | mcp-security | 0.1.15 | Spring AI 2.1용. 아직 1.0 전이라 올릴 때 아래 항목을 다시 확인 |
+| anthropic-java | 3.26.0 | Claude API 공식 SDK. 실행 파일이 약 60MB 커짐 |
 | webauthn4j-test | 0.32.1 | Spring Security의 패스키 기능과 같은 버전. 테스트에만 씀 |
 
 Hibernate, Flyway, Testcontainers, MariaDB 드라이버는 Spring Boot가 정한 버전을 씁니다.
