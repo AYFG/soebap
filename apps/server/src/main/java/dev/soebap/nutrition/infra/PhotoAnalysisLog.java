@@ -1,11 +1,11 @@
 package dev.soebap.nutrition.infra;
 
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.soebap.common.api.UtcTime;
 import dev.soebap.nutrition.application.MealPhotoAnalyzer.TokenUsage;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -49,7 +49,7 @@ public class PhotoAnalysisLog {
 			.param("id", id)
 			.param("user", userId)
 			.param("date", date)
-			.param("now", Timestamp.from(now))
+			.param("now", UtcTime.toColumn(now))
 			.param("model", model)
 			.update();
 		return Optional.of(id);

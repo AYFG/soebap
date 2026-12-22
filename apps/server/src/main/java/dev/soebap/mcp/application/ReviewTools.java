@@ -18,7 +18,8 @@ import dev.soebap.body.api.BodyReports.Goal;
 import dev.soebap.body.api.WeightHistory;
 import dev.soebap.nutrition.api.NutritionReports;
 import dev.soebap.nutrition.api.NutritionReports.Intake;
-import dev.soebap.workout.api.WorkoutReports;
+import dev.soebap.report.api.WeekSummary;
+import dev.soebap.report.api.WeeklyReports;
 import dev.soebap.workout.api.WorkoutReports.Summary;
 
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -59,15 +60,15 @@ class ReviewTools {
 
 	private final Reader reader;
 
-	private final WorkoutReports workouts;
+	private final WeeklyReports weeks;
 
 	private final NutritionReports nutrition;
 
 	private final BodyReports body;
 
-	ReviewTools(Reader reader, WorkoutReports workouts, NutritionReports nutrition, BodyReports body) {
+	ReviewTools(Reader reader, WeeklyReports weeks, NutritionReports nutrition, BodyReports body) {
 		this.reader = reader;
-		this.workouts = workouts;
+		this.weeks = weeks;
 		this.nutrition = nutrition;
 		this.body = body;
 	}
@@ -97,28 +98,25 @@ class ReviewTools {
 		if (current.days() < 7) {
 			warnings.add("이번 주는 아직 %d일째입니다. 지난주는 7일 전체입니다".formatted(current.days()));
 		}
-		WeightHistory weights = body.weights(userId, previous.from().minusDays(1), current.to());
-		Week week = week(userId, current, weights, warnings);
-		return new WeeklyReview(lastSyncedAt, week, week(userId, previous, weights, new ArrayList<>()), warnings);
+		Week week = week(userId, current, warnings);
+		return new WeeklyReview(lastSyncedAt, week, week(userId, previous, new ArrayList<>()), warnings);
 	}
 
-	private Week week(UUID userId, DateRange range, WeightHistory weights, List<String> warnings) {
-		Summary summary = workouts.summary(userId, range.from(), range.to(), weights::averageAt);
-		Intake intake = nutrition.intake(userId, range.from(), range.to());
-		Goal goal = body.goalAt(userId, range.to()).orElse(null);
-		IntakeAnswer.warn(intake, range, warnings);
-		if (summary.setsWithoutVolume() > 0) {
-			warnings.add("체중 기록이 없어 맨몸 세트 %d개가 볼륨에서 빠졌습니다".formatted(summary.setsWithoutVolume()));
+	private Week week(UUID userId, DateRange range, List<String> warnings) {
+		WeekSummary week = weeks.week(userId, range.from(), range.to());
+		IntakeAnswer.warn(week.completeDays(), week.foodsWithoutKcal(), range, warnings);
+		if (week.setsWithoutVolume() > 0) {
+			warnings.add("체중 기록이 없어 맨몸 세트 %d개가 볼륨에서 빠졌습니다".formatted(week.setsWithoutVolume()));
 		}
-		Double start = weights.averageAt(range.from().minusDays(1));
-		Double end = weights.averageAt(range.to());
+		Double start = week.weightBeforeKg();
+		Double end = week.weightKg();
 		if (end == null) {
 			warnings.add("최근 7일의 체중 기록이 없습니다");
 		}
-		Summary rounded = new Summary(summary.workouts(), summary.sets(), Rounding.round(summary.volumeKg(), 1),
-				summary.setsWithoutVolume(), summary.cardioCount(), summary.cardioMinutes(), summary.cardioKm());
-		return new Week(range.from(), range.to(), rounded, IntakeAnswer.of(intake, goal, range),
-				Rounding.round(end, 2), (start != null && end != null) ? Rounding.round(end - start, 2) : null);
+		Summary workout = new Summary(week.workouts(), week.sets(), Rounding.round(week.volumeKg(), 1),
+				week.setsWithoutVolume(), week.cardioCount(), week.cardioMinutes(), week.cardioKm());
+		return new Week(range.from(), range.to(), workout, IntakeAnswer.of(week, range), Rounding.round(end, 2),
+				(start != null && end != null) ? Rounding.round(end - start, 2) : null);
 	}
 
 	@McpTool(name = "get_weight_trend", title = "체중 추이",
@@ -141,7 +139,7 @@ class ReviewTools {
 		if (goal == null) {
 			warnings.add("정해 둔 목표가 없습니다");
 		}
-		IntakeAnswer.warn(intake, range, warnings);
+		IntakeAnswer.warn(intake.completeDates().size(), intake.foodsWithoutKcal(), range, warnings);
 		return new WeightTrend(lastSyncedAt, range.from(), range.to(), change(range, weights, goal, warnings),
 				weekly(range, weights), IntakeAnswer.of(intake, goal, range), missing(range, weights.recordedDates()),
 				missing(range, intake.completeDates()), warnings);

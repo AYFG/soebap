@@ -29,6 +29,25 @@ spring:
           resource: false
           prompt: false
           completion: false
+  modulith:
+    events:
+      # 처리한 이벤트는 지우고 못 한 것만 남긴다.
+      completion-mode: delete
+      # 처리하다 서버가 꺼졌으면 다시 켤 때 이어서 한다.
+      republish-outstanding-events-on-restart: true
+      # 끝났다는 표시가 오지 않으면 실패로 보고 다시 처리한다.
+      staleness:
+        published: 10m
+        processing: 10m
+        resubmitted: 10m
+      resubmission:
+        abandon-after-attempts: 5
+  task:
+    execution:
+      pool:
+        # 한 번에 하나씩 처리한다. 같은 사용자의 요약을 둘이 함께 만들지 않는다.
+        core-size: 1
+        max-size: 1
   jackson:
     datatype:
       datetime:

@@ -19,7 +19,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.JdbcOperations;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.security.jackson.SecurityJacksonModules;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -43,7 +42,6 @@ import org.springframework.security.oauth2.server.authorization.token.OAuth2Toke
 import org.springframework.security.web.webauthn.jackson.WebauthnJacksonModule;
 
 /** Claude에게 토큰을 발급하는 데 쓰는 부품. 등록과 승인 기록은 DB에 두어 다시 시작해도 연결이 남는다. */
-@EnableScheduling
 @Configuration(proxyBeanMethods = false)
 class ClaudeOAuthConfiguration {
 

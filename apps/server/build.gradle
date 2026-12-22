@@ -27,6 +27,8 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.springframework.modulith:spring-modulith-starter-core'
+	// 이벤트를 DB에 적어 두고, 처리하지 못한 것을 다시 처리한다
+	implementation 'org.springframework.modulith:spring-modulith-starter-jdbc'
 	// Claude 연결: MCP 서버와 OAuth
 	implementation platform('org.springframework.ai:spring-ai-bom:2.1.1')
 	implementation 'org.springframework.ai:spring-ai-starter-mcp-server-webmvc'
