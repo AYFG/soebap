@@ -70,7 +70,8 @@
           ]
         }
       ],
-      "./plugins/with-notification-icon"
+      "./plugins/with-notification-icon",
+      "./plugins/with-latest-link"
     ],
     "experiments": {
       "typedRoutes": true
