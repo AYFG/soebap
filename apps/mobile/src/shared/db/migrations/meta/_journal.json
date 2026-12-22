@@ -15,6 +15,13 @@
       "when": 1797954653674,
       "tag": "0001_cardio",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797955921378,
+      "tag": "0002_nutrition_goal_sync",
+      "breakpoints": true
     }
   ]
 }

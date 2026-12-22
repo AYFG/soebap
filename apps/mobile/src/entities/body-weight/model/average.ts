@@ -11,3 +11,7 @@ export function average7d(records: readonly DailyWeight[], asOf: string): number
   });
   return recent.length === 0 ? null : recent.reduce((sum, r) => sum + r.weightKg, 0) / recent.length;
 }
+
+/** 전체 복원 뒤에는 같은 날의 기록이 둘일 수 있다. 날짜순으로 받아 뒤의 것만 남긴다. */
+export const onePerDay = <T extends { date: string }>(records: readonly T[]): T[] =>
+  records.filter((r, i) => records[i + 1]?.date !== r.date);

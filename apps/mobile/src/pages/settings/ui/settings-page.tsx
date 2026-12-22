@@ -1,14 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Pressable, ScrollView } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { MAIN_SLOTS, MEAL_SLOT_LABELS } from '@/entities/meal';
 import {
+  habitualSkipsQuery,
   NOTIFICATION_SETTINGS,
   notificationSettingsQuery,
   setNotificationSetting,
   type NotificationSetting,
 } from '@/entities/setting';
-import { Header, Screen, Txt } from '@/shared/ui';
+import { setHabitualSkip } from '@/features/skip-meal';
+import { localDate } from '@/shared/lib';
+import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 const LABELS: Record<NotificationSetting, string> = {
   restEnd: '휴식 끝의 진동과 소리',
@@ -21,6 +25,7 @@ const ROW = 'min-h-[64px] flex-row items-center justify-between border-b border-
 export function SettingsPage() {
   const router = useRouter();
   const { data: settings } = useQuery(notificationSettingsQuery);
+  const { data: skips } = useQuery(habitualSkipsQuery);
   return (
     <Screen>
       <Header title="설정" onBack={() => router.back()} />
@@ -28,6 +33,28 @@ export function SettingsPage() {
         <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/routines')}>
           <Txt className="text-lg">루틴</Txt>
         </Pressable>
+        <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/goal')}>
+          <Txt className="text-lg">목표</Txt>
+        </Pressable>
+        <Txt className="px-6 pt-8 text-muted">늘 거르는 끼니</Txt>
+        <Txt className="px-6 pb-3 pt-1 text-sm text-muted">고른 끼니는 매일 &apos;안 먹음&apos;으로 시작합니다. 먹은 날은 그대로 기록하면 바뀝니다.</Txt>
+        <View className="flex-row gap-2 border-b border-line px-6 pb-4">
+          {MAIN_SLOTS.map((slot) => {
+            const on = !!skips?.slots.includes(slot);
+            return (
+              <Button
+                key={slot}
+                label={MEAL_SLOT_LABELS[slot]}
+                accessibilityRole="switch"
+                accessibilityState={{ checked: on }}
+                variant="line"
+                selected={on}
+                className="flex-1"
+                onPress={() => setHabitualSkip(slot, !on, localDate(Date.now()))}
+              />
+            );
+          })}
+        </View>
         <Txt className="px-6 pb-2 pt-8 text-muted">알림</Txt>
         {settings
           ? NOTIFICATION_SETTINGS.map((key) => (

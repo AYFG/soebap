@@ -1,0 +1,54 @@
+import { CameraView } from 'expo-camera';
+import { useRouter } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
+import { capturedPhoto, queuePhotos } from '@/features/queue-meal-photo';
+import { CameraGate, Header, Screen, showUndo, Txt } from '@/shared/ui';
+
+/** 찍으면 바로 끝난다. 분석이나 확인을 기다리지 않는다. */
+export function MealCameraPage({ slot }: { slot?: MealSlot }) {
+  const router = useRouter();
+  const camera = useRef<CameraView>(null);
+  const [ready, setReady] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [target] = useState(() => slot ?? slotAt(Date.now()));
+
+  const take = async () => {
+    if (!camera.current || busy) return;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const { uri } = await camera.current.takePictureAsync({ quality: 0.8 });
+      const undo = queuePhotos([capturedPhoto(uri, target)]);
+      router.back();
+      showUndo(`${MEAL_SLOT_LABELS[target]} 사진 저장함`, undo);
+    } catch {
+      setFailed(true);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Screen>
+      <Header title={`${MEAL_SLOT_LABELS[target]} 사진`} onBack={() => router.back()} />
+      <CameraGate reason="음식 사진을 찍는 데 씁니다. 사진은 이 휴대폰에만 보관합니다.">
+        <CameraView ref={camera} style={{ flex: 1 }} facing="back" onCameraReady={() => setReady(true)} />
+        <View className="items-center py-4">
+          {failed ? <Txt className="mb-2 text-muted">찍지 못했습니다. 다시 눌러 주세요.</Txt> : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="찍기"
+            disabled={!ready || busy}
+            onPress={() => void take()}
+            className={`h-20 w-20 items-center justify-center rounded-full border-4 border-ink active:opacity-60 ${ready && !busy ? '' : 'opacity-40'}`}
+          >
+            <View className="h-14 w-14 rounded-full bg-ink" />
+          </Pressable>
+        </View>
+      </CameraGate>
+    </Screen>
+  );
+}

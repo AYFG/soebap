@@ -1,0 +1,166 @@
+import { useQuery } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+
+import { goalQuery } from '@/entities/goal';
+import {
+  dayMealsQuery,
+  describeFood,
+  MEAL_SLOT_LABELS,
+  MEAL_SLOTS,
+  missingSlots,
+  slotAt,
+  sumFoods,
+  type DayMeal,
+  type Food,
+  type MealSlot,
+} from '@/entities/meal';
+import { pendingPhotosQuery } from '@/entities/meal-photo';
+import { recordFoods } from '@/features/log-meal';
+import { pickFromAlbum, queuePhotos } from '@/features/queue-meal-photo';
+import { SavedFoodPicker } from '@/features/reuse-meal';
+import { skipMeal, unskipMeal } from '@/features/skip-meal';
+import { formatDate, formatVolume, localDate } from '@/shared/lib';
+import { BigText, Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
+
+type Props = {
+  /** 빼면 오늘 */
+  date?: string;
+  /** 빼면 지금 시각에 맞는 끼니 */
+  slot?: MealSlot;
+};
+
+const round = (g: number) => Math.round(g * 10) / 10;
+
+export function MealsPage({ date, slot: initialSlot }: Props) {
+  const router = useRouter();
+  const [openedAt] = useState(() => Date.now());
+  const day = date ?? localDate(openedAt);
+  const isToday = day === localDate(openedAt);
+  const [slot, setSlot] = useState<MealSlot>(initialSlot ?? slotAt(openedAt));
+  const [message, setMessage] = useState<string | null>(null);
+  const { data: meals } = useQuery(dayMealsQuery(day));
+  const { data: goal } = useQuery(goalQuery(day));
+  const { data: pending = [] } = useQuery(pendingPhotosQuery);
+
+  const meal = meals?.find((m) => m.slot === slot);
+  if (!meals || !meal) return <Screen>{null}</Screen>;
+
+  const name = MEAL_SLOT_LABELS[slot];
+  const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
+  const total = sumFoods(meals.flatMap((m) => m.items));
+  const missing = missingSlots(meals, photoSlots);
+
+  const record = (food: Food) =>
+    showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, [food]));
+
+  const fromAlbum = async () => {
+    setMessage(null);
+    try {
+      const photos = await pickFromAlbum(isToday ? null : { date: day, slot });
+      if (photos.length === 0) return;
+      const undo = queuePhotos(photos);
+      router.push('/meals/photos');
+      showUndo(`사진 ${photos.length}장 올림`, undo);
+    } catch {
+      setMessage('사진을 가져오지 못했습니다.');
+    }
+  };
+
+  return (
+    <Screen>
+      <Header
+        title={isToday ? undefined : formatDate(day)}
+        onBack={() => router.back()}
+        right={pending.length > 0 ? <Button label={`확인할 사진 ${pending.length}`} onPress={() => router.push('/meals/photos')} /> : undefined}
+      />
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
+        <BigText max={120}>{name}</BigText>
+        <View className="-mx-3 mt-2 flex-row">
+          {MEAL_SLOTS.map((s) => (
+            <SlotTab
+              key={s}
+              slot={s}
+              status={photoSlots.includes(s) ? 'PHOTO' : (meals.find((m) => m.slot === s)?.status ?? 'NONE')}
+              selected={s === slot}
+              onPress={() => setSlot(s)}
+            />
+          ))}
+        </View>
+
+        <View className="mt-4 border-t border-line">
+          {meal.items.map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name} ${describeFood(item)}, 고치기`}
+              onPress={() => router.push({ pathname: '/meals/food', params: { id: item.id } })}
+              className="min-h-[64px] justify-center border-b border-line active:opacity-60"
+            >
+              <Txt className="text-lg font-semibold">{item.name}</Txt>
+              <Txt className="text-sm text-muted">{describeFood(item)}</Txt>
+            </Pressable>
+          ))}
+          {meal.items.length === 0 ? (
+            <Txt className="py-5 text-lg text-muted">{meal.status === 'SKIPPED' ? '안 먹음' : '기록 없음'}</Txt>
+          ) : null}
+        </View>
+
+        <View className="mt-3">
+          <SavedFoodPicker onPick={record} />
+        </View>
+
+        <View className="mt-6 gap-1">
+          <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
+          <Txt className="text-xl font-semibold">
+            {`${formatVolume(total.kcal)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}kcal`}
+          </Txt>
+          <Txt className="text-xl font-semibold">{`단백질 ${round(total.proteinG)}${goal ? ` / ${goal.proteinG}` : ''}g`}</Txt>
+          {total.unknownKcal > 0 ? <Txt className="text-sm text-muted">{`칼로리를 적지 않은 음식 ${total.unknownKcal}개는 뺐습니다.`}</Txt> : null}
+          <Txt className="text-sm text-muted">
+            {missing.length === 0 ? '세 끼가 모두 기록됨' : `기록 없는 끼니: ${missing.map((s) => MEAL_SLOT_LABELS[s]).join(', ')}`}
+          </Txt>
+        </View>
+      </ScrollView>
+
+      <View className="px-6 pt-2">
+        {message ? <Txt className="mb-2 text-muted">{message}</Txt> : null}
+        {isToday ? (
+          <Button label="사진 찍기" variant="solid" onPress={() => router.push({ pathname: '/meals/camera', params: { slot } })} />
+        ) : (
+          <Button label="직접 입력" variant="solid" onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })} />
+        )}
+        <View className="-mx-3 mt-1 flex-row justify-between">
+          <Button label="앨범에서 올리기" onPress={() => void fromAlbum()} />
+          {isToday ? <Button label="직접 입력" onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })} /> : null}
+          {meal.status === 'SKIPPED' ? (
+            <Button label="안 먹음 취소" onPress={() => showUndo(`${name} 안 먹음 취소함`, unskipMeal(day, slot))} />
+          ) : (
+            <Button label="안 먹음" disabled={meal.status !== 'NONE'} onPress={() => showUndo(`${name} 안 먹음`, skipMeal(day, slot))} />
+          )}
+        </View>
+      </View>
+    </Screen>
+  );
+}
+
+type SlotStatus = DayMeal['status'] | 'PHOTO';
+type SlotTabProps = { slot: MealSlot; status: SlotStatus; selected: boolean; onPress: () => void };
+
+const STATUS_LABELS: Record<SlotStatus, string> = { EATEN: '기록함', SKIPPED: '안 먹음', NONE: '–', PHOTO: '확인 전' };
+
+function SlotTab({ slot, status, selected, onPress }: SlotTabProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${MEAL_SLOT_LABELS[slot]}, ${status === 'NONE' ? '기록 없음' : STATUS_LABELS[status]}`}
+      accessibilityState={{ selected }}
+      onPress={onPress}
+      className={`min-h-[56px] flex-1 items-center justify-center active:opacity-60 ${selected ? 'bg-ink' : ''}`}
+    >
+      <Txt className={`font-semibold ${selected ? 'text-background' : ''}`}>{MEAL_SLOT_LABELS[slot]}</Txt>
+      <Txt className={`text-sm ${selected ? 'text-background' : 'text-muted'}`}>{STATUS_LABELS[status]}</Txt>
+    </Pressable>
+  );
+}

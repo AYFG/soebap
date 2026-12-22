@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 
+import { BODY_WEIGHT_TABLES, getBodyWeight } from '@/entities/body-weight';
 import { CARDIO_TABLES, listCardio } from '@/entities/cardio';
+import { listDayMeals, MEAL_TABLES } from '@/entities/meal';
 import { listRoutines } from '@/entities/routine';
 import { getWorkout, listPastSessions, WORKOUT_TABLES } from '@/entities/workout';
 import { routineLetter } from '@/shared/lib';
@@ -40,7 +42,9 @@ export const dayQuery = (date: string) =>
           .reverse()
           .map((s) => ({ ...getWorkout(s.id)!, letter: letterOf(s.routineId) })),
         cardio: listCardio(date, date),
+        bodyWeight: getBodyWeight(date),
+        meals: listDayMeals(date),
       };
     },
-    meta: { tables },
+    meta: { tables: [...tables, ...BODY_WEIGHT_TABLES, ...MEAL_TABLES] },
   });

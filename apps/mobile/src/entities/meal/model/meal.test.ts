@@ -1,0 +1,33 @@
+import { expect, test } from 'vitest';
+
+import { changeAmount, missingSlots, slotAt, sumFoods, type DayMeal } from './meal';
+
+const at = (hour: number) => new Date(2030, 0, 1, hour, 30).getTime();
+
+test('끼니는 시각에 맞춰 고른다', () => {
+  expect([3, 4, 10, 11, 14, 15, 17, 20, 21].map((h) => slotAt(at(h)))).toEqual([
+    'SNACK', 'BREAKFAST', 'BREAKFAST', 'LUNCH', 'LUNCH', 'SNACK', 'DINNER', 'DINNER', 'SNACK',
+  ]);
+});
+
+test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
+  expect(sumFoods([{ kcal: 300, proteinG: 10.5 }, { kcal: null, proteinG: null }])).toEqual({ kcal: 300, proteinG: 10.5, unknownKcal: 1 });
+});
+
+test('확인하지 않은 사진이 있는 끼니는 기록이 없는 것으로 본다', () => {
+  const meals: DayMeal[] = [
+    { slot: 'BREAKFAST', status: 'SKIPPED', items: [] },
+    { slot: 'LUNCH', status: 'EATEN', items: [] },
+    { slot: 'DINNER', status: 'NONE', items: [] },
+    { slot: 'SNACK', status: 'NONE', items: [] },
+  ];
+  expect(missingSlots(meals, [])).toEqual(['DINNER']);
+  expect(missingSlots(meals, ['LUNCH', 'SNACK', null])).toEqual(['LUNCH', 'DINNER']);
+});
+
+test('양을 바꾸면 칼로리와 단백질도 비율대로 바뀐다', () => {
+  const food = { amount: '1인분', kcal: 301, proteinG: 12.5 };
+  expect(changeAmount(food, '1.5인분')).toEqual({ amount: '1.5인분', kcal: 452, proteinG: 18.8 });
+  expect(changeAmount({ ...food, kcal: null }, '0.5인분')).toEqual({ amount: '0.5인분', kcal: null, proteinG: 6.3 });
+  expect(changeAmount({ ...food, amount: '한 줌' }, '2인분')).toEqual({ amount: '2인분', kcal: 301, proteinG: 12.5 });
+});

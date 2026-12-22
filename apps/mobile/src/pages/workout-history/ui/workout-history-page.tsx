@@ -11,6 +11,7 @@ import { formatDate, localDate, routineLetter } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 
 import { dayQuery } from '../api/history';
+import { DayBody } from './day-body';
 import { DayDetail } from './day-detail';
 import { MonthCalendar } from './month-calendar';
 
@@ -44,7 +45,7 @@ export function WorkoutHistoryPage() {
         {day ? (
           <>
             <DayDetail workouts={day.workouts} cardio={day.cardio} selectedSetId={setId} onSelectSet={setSetId} />
-            {day.workouts.length + day.cardio.length === 0 ? <Txt className="px-6">기록 없음</Txt> : null}
+            {day.workouts.length + day.cardio.length === 0 ? <Txt className="px-6">운동 기록 없음</Txt> : null}
             <View className="mt-4 flex-row px-3">
               {day.workouts.length === 0 ? <Button label="운동 추가" onPress={() => setAdding(!adding)} /> : null}
               <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { date } })} />
@@ -66,6 +67,7 @@ export function WorkoutHistoryPage() {
                 )}
               </View>
             ) : null}
+            <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
           </>
         ) : null}
       </ScrollView>

@@ -16,6 +16,7 @@ import { setupNotifications } from '@/shared/notifications';
 import { Screen, Txt, UndoBar } from '@/shared/ui';
 
 import { useAutoFinish } from './model/use-auto-finish';
+import { useDailyTasks } from './model/use-daily-tasks';
 import { useDatabase } from './model/use-database';
 import { useWorkoutNotifications } from './model/use-workout-notifications';
 
@@ -50,6 +51,7 @@ function Navigation() {
   const reducedMotion = useReducedMotion();
   useWorkoutNotifications();
   useAutoFinish();
+  useDailyTasks();
   return (
     <View style={{ flex: 1 }}>
       <Stack

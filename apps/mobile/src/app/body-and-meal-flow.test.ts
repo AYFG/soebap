@@ -1,0 +1,138 @@
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+
+import { getBodyWeight, getBodyWeightAverage, listBodyWeights } from '@/entities/body-weight';
+import { getGoal, saveGoal, type GoalValues } from '@/entities/goal';
+import { findMeal, listDayMeals, listSavedFoods, saveFood, type Food, type MealSlot } from '@/entities/meal';
+import { insertPhotos, listPendingPhotos } from '@/entities/meal-photo';
+import { getHabitualSkips } from '@/entities/setting';
+import { confirmPhoto } from '@/features/confirm-meal-photo';
+import { removeBodyWeight, saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
+import { editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
+import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-meal';
+import { db, migrateDatabase, schema } from '@/shared/db';
+
+const DAY = '2030-01-10';
+const rice: Food = { name: '김밥', amount: '1인분', kcal: 480, proteinG: 14 };
+const meal = (slot: MealSlot, date = DAY) => listDayMeals(date).find((m) => m.slot === slot)!;
+
+beforeAll(() => migrateDatabase());
+beforeEach(() => {
+  for (const t of [
+    schema.nutritionMealItem, schema.nutritionMeal, schema.nutritionSavedFood,
+    schema.bodyWeight, schema.bodyGoal, schema.localMealPhoto, schema.localSetting,
+  ]) {
+    db.delete(t).run();
+  }
+});
+
+test('체중은 하루에 하나이고, 다시 적으면 같은 기록을 고친다', () => {
+  saveBodyWeight(DAY, 72.4, 1000);
+  const { id } = getBodyWeight(DAY)!;
+  const undo = saveBodyWeight(DAY, 72.1, 2000);
+  expect(getBodyWeight(DAY)).toMatchObject({ id, weightKg: 72.1, revision: 2 });
+  undo();
+  expect(getBodyWeight(DAY)).toMatchObject({ id, weightKg: 72.4, measuredAt: 1000 });
+
+  const restore = removeBodyWeight(DAY);
+  expect(getBodyWeight(DAY)).toBeNull();
+  restore();
+  expect(getBodyWeight(DAY)).toMatchObject({ id, weightKg: 72.4 });
+  // 지운 날에 다시 적어도 새 id 를 만들지 않는다
+  removeBodyWeight(DAY);
+  saveBodyWeight(DAY, 71, null);
+  expect(listBodyWeights('2030-01-01', '2030-01-31').map((w) => w.id)).toEqual([id]);
+});
+
+test('7일 평균은 기준일까지 7일만 본다', () => {
+  saveBodyWeight('2030-01-03', 90, null);
+  saveBodyWeight('2030-01-04', 70, null);
+  saveBodyWeight(DAY, 72, null);
+  saveBodyWeight('2030-01-11', 99, null);
+  expect(getBodyWeightAverage(DAY)).toBe(71);
+});
+
+test('목표는 정한 날부터 적용하고, 지난 목표는 남긴다', () => {
+  const values: GoalValues = {
+    targetWeightKg: 70, weeklyLossKg: 0.5, kcal: 2000, proteinG: 130, sex: 'MALE', heightCm: 175, birthYear: 1995, activity: 'NORMAL',
+  };
+  saveGoal('2030-01-01', values);
+  const undo = saveGoal(DAY, { ...values, kcal: 1900 });
+  expect([getGoal('2029-12-31'), getGoal('2030-01-09')?.kcal, getGoal(DAY)?.kcal]).toEqual([null, 2000, 1900]);
+  const again = saveGoal(DAY, { ...values, kcal: 1850 });
+  expect(db.select().from(schema.bodyGoal).all()).toHaveLength(2);
+  again();
+  expect(getGoal(DAY)?.kcal).toBe(1900);
+  undo();
+  expect(getGoal(DAY)?.kcal).toBe(2000);
+});
+
+test('음식을 적고 지우고 되돌린다', () => {
+  const undo = recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 5 }, [rice]);
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 9 }, [{ ...rice, name: '우유' }]);
+  expect(meal('LUNCH')).toMatchObject({ status: 'EATEN', items: [{ name: '김밥' }, { name: '우유' }] });
+  expect(findMeal(DAY, 'LUNCH')?.eatenAt).toBe(5);
+
+  undo();
+  expect(meal('LUNCH').items.map((i) => i.name)).toEqual(['우유']);
+  const restore = removeFood(meal('LUNCH').items[0]!.id);
+  expect(meal('LUNCH').status).toBe('NONE');
+  restore();
+  expect(meal('LUNCH')).toMatchObject({ status: 'EATEN', items: [{ name: '우유', source: 'MANUAL' }] });
+
+  const revert = editFood(meal('LUNCH').items[0]!.id, { ...rice, name: '두유' });
+  expect(meal('LUNCH').items[0]!.name).toBe('두유');
+  revert();
+  expect(meal('LUNCH').items[0]!.name).toBe('우유');
+});
+
+test('안 먹음에 음식을 적으면 먹은 것이 되고, 되돌리면 안 먹음으로 돌아간다', () => {
+  const undoSkip = skipMeal(DAY, 'BREAKFAST');
+  const undo = recordFoods({ date: DAY, slot: 'BREAKFAST', eatenAt: 5 }, [rice]);
+  expect(meal('BREAKFAST').status).toBe('EATEN');
+  undoSkip();
+  expect(meal('BREAKFAST').status).toBe('EATEN');
+  undo();
+  expect(meal('BREAKFAST')).toMatchObject({ status: 'SKIPPED', items: [] });
+  undoSkip();
+  expect(meal('BREAKFAST').status).toBe('NONE');
+});
+
+test('늘 거르는 끼니는 하루에 한 번만 채우고, 앱을 열지 않은 날도 채운다', () => {
+  applyHabitualSkips('2030-01-01');
+  setHabitualSkip('BREAKFAST', true, '2030-01-08');
+  expect(meal('BREAKFAST', '2030-01-08').status).toBe('SKIPPED');
+  expect(meal('BREAKFAST', '2030-01-07').status).toBe('NONE');
+
+  recordFoods({ date: '2030-01-09', slot: 'BREAKFAST', eatenAt: null }, [rice]);
+  applyHabitualSkips(DAY);
+  expect(meal('BREAKFAST', '2030-01-09').status).toBe('EATEN');
+  expect(meal('BREAKFAST').status).toBe('SKIPPED');
+
+  recordFoods({ date: DAY, slot: 'BREAKFAST', eatenAt: 1 }, [rice]);
+  removeFood(meal('BREAKFAST').items[0]!.id);
+  applyHabitualSkips(DAY);
+  expect(meal('BREAKFAST').status).toBe('NONE');
+
+  setHabitualSkip('LUNCH', true, DAY);
+  setHabitualSkip('LUNCH', false, DAY);
+  expect(meal('LUNCH').status).toBe('NONE');
+  expect(getHabitualSkips()).toEqual({ slots: ['BREAKFAST'], appliedThrough: DAY });
+});
+
+test('자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 하나만 둔다', () => {
+  saveFood({ ...rice, name: '우유' });
+  saveFood(rice);
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: null }, [rice]);
+  saveFood({ ...rice, kcal: 500 });
+  expect(listSavedFoods().map((f) => [f.name, f.kcal])).toEqual([['김밥', 500], ['우유', 480]]);
+});
+
+test('사진은 확인해야 기록이 되고, 되돌리면 다시 확인할 사진이 된다', () => {
+  const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null };
+  insertPhotos([photo]);
+  expect(meal('DINNER').status).toBe('NONE');
+  const undo = confirmPhoto(photo, [rice], (f) => recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  expect([listPendingPhotos().length, meal('DINNER').status]).toEqual([0, 'EATEN']);
+  undo();
+  expect([listPendingPhotos().length, meal('DINNER').status]).toEqual([1, 'NONE']);
+});

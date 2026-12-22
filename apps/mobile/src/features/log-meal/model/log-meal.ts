@@ -1,0 +1,55 @@
+import {
+  createMeal,
+  createMealItem,
+  findMeal,
+  getMealItem,
+  listMealItems,
+  updateMeal,
+  updateMealItem,
+  type Food,
+  type MealSlot,
+} from '@/entities/meal';
+import { transact } from '@/shared/db';
+
+type Target = { date: string; slot: MealSlot; /** 먹은 시각. 모르면 null */ eatenAt: number | null };
+
+/** 끼니에 음식을 더하고, 되돌리는 함수를 돌려준다. '안 먹음'이었으면 먹은 것으로 바꾼다. */
+export function recordFoods({ date, slot, eatenAt }: Target, foods: readonly Food[]): () => void {
+  return transact(() => {
+    const before = findMeal(date, slot);
+    const mealId = before?.id ?? createMeal({ date, slot, status: 'EATEN', eatenAt });
+    if (before?.status === 'SKIPPED') updateMeal(mealId, { status: 'EATEN', eatenAt });
+    const itemIds = foods.map((f) => createMealItem(mealId, f));
+    return () =>
+      transact(() => {
+        for (const id of itemIds) updateMealItem(id, { deleted: true });
+        if (listMealItems(mealId).length > 0) return;
+        updateMeal(mealId, before?.status === 'SKIPPED' ? { status: 'SKIPPED', eatenAt: null } : { deleted: true });
+      });
+  });
+}
+
+/** 음식을 지운다. 마지막 음식이면 끼니도 기록이 없는 것으로 돌아간다. */
+export function removeFood(itemId: string): () => void {
+  const item = getMealItem(itemId);
+  if (!item) return () => {};
+  return transact(() => {
+    updateMealItem(itemId, { deleted: true });
+    const emptied = listMealItems(item.mealId).length === 0;
+    if (emptied) updateMeal(item.mealId, { deleted: true });
+    return () =>
+      transact(() => {
+        if (emptied) updateMeal(item.mealId, { deleted: false });
+        updateMealItem(itemId, { deleted: false });
+      });
+  });
+}
+
+export function editFood(itemId: string, food: Food): () => void {
+  const before = getMealItem(itemId);
+  if (!before) return () => {};
+  const { name, amount, kcal, proteinG, source } = before;
+  updateMealItem(itemId, { ...food, source: source === 'AI' ? 'AI_EDITED' : source });
+  return () => updateMealItem(itemId, { name, amount, kcal, proteinG, source });
+}
+

@@ -6,3 +6,6 @@ export { Stepper } from './stepper';
 export { BigText, Txt, useBigFontSize } from './text';
 export { ValuePicker, type ValueFormat } from './value-picker';
 export { showUndo, UndoBar } from './undo';
+export { ChoiceRow, ValueRow } from './value-row';
+export { TextField } from './text-field';
+export { CameraGate } from './camera-gate';

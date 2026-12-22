@@ -15,6 +15,10 @@ export function formatWeight(kg: number, signed = false): string {
   return signed && kg > 0 ? `+${abs}` : abs;
 }
 
+/** 72 → '72.0'. 체중처럼 0.1 단위로 보는 값 */
+export const formatKg1 = (kg: number): string => (Math.round(kg * 10) / 10).toFixed(1);
+
+/** 1250 → '1,250' */
 export function formatVolume(kg: number): string {
   return String(Math.round(kg)).replace(/\B(?=(\d{3})+$)/g, ',');
 }

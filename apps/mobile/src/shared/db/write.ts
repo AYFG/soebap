@@ -3,17 +3,9 @@ import { eq, sql } from 'drizzle-orm';
 import { uuidv7 } from '@/shared/lib/uuid';
 
 import { db } from './client';
-import type * as schema from './schema';
+import type { SYNC_TABLES } from './sync-tables';
 
-type SyncTable =
-  | typeof schema.workoutExercise
-  | typeof schema.workoutRoutine
-  | typeof schema.workoutRoutineExercise
-  | typeof schema.workoutSession
-  | typeof schema.workoutSessionExercise
-  | typeof schema.workoutSet
-  | typeof schema.workoutCardio
-  | typeof schema.bodyWeight;
+type SyncTable = (typeof SYNC_TABLES)[number]['table'];
 
 type SyncKey = 'id' | 'revision' | 'deleted' | 'uploadedRevision';
 

@@ -36,12 +36,10 @@ export function HomePage() {
     <Screen>
       <Header
         left={
-          <View className="flex-row">
-            <Button label="지난 기록" onPress={() => router.push('/history')} />
-            {active ? null : <Button label="유산소" onPress={() => router.push('/cardio')} />}
-          </View>
+          <Button label="지난 기록" onPress={() => router.push('/history')} />
         }
-        right={<Button label="설정" onPress={() => router.push('/settings')} />} />
+        right={<Button label="설정" onPress={() => router.push('/settings')} />}
+      />
       {selectedId ? (
         <NextRoutineCard
           routines={active ? routines.filter((r) => r.id === selectedId) : routines}
@@ -62,6 +60,11 @@ export function HomePage() {
         ) : (
           <Button label="루틴 만들기" variant="solid" onPress={() => router.push('/routines/new')} />
         )}
+        <View className="-mx-3 mt-2 flex-row justify-between">
+          <Button label="식단" onPress={() => router.push('/meals')} />
+          <Button label="체중" onPress={() => router.push('/body-weight')} />
+          {active ? null : <Button label="유산소" onPress={() => router.push('/cardio')} />}
+        </View>
       </View>
     </Screen>
   );

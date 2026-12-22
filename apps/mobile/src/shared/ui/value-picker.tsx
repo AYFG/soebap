@@ -20,6 +20,8 @@ type Props = {
   value: number;
   format: ValueFormat;
   onColor?: boolean;
+  /** 아직 값이 없어 고를 기준이 없을 때. 바로 직접 입력을 연다. */
+  typing?: boolean;
   onPick: (value: number) => void;
   onClose: () => void;
 };
@@ -34,8 +36,8 @@ const parse = (text: string, decimals: ValueFormat['decimals']): number =>
   decimals === 'clock' ? clockSeconds(text) : Number(text.replace(',', '.').replace('−', '-'));
 
 /** 가까운 값 8개에서 고르거나 직접 입력한다. */
-export function ValuePicker({ label, value, format, onColor, onPick, onClose }: Props) {
-  const [text, setText] = useState<string | null>(null);
+export function ValuePicker({ label, value, format, onColor, typing, onPick, onClose }: Props) {
+  const [text, setText] = useState<string | null>(typing ? '' : null);
   const { step, min, max, decimals, show } = format;
 
   if (text === null) {
@@ -84,11 +86,10 @@ export function ValuePicker({ label, value, format, onColor, onPick, onClose }: 
           selectionColor={colors.ink}
           style={{ flex: 1, minHeight: 56, fontSize: 28, fontFamily: fonts.semibold, color: colors.ink }}
         />
+        {/* 키보드가 올라와도 가려지지 않게 입력 칸 옆에 둔다. */}
+        <Button label="확인" variant="solid" disabled={!valid} className="min-w-[88px]" onPress={submit} />
       </View>
-      <View className="flex-row justify-between">
-        <Button label="닫기" onColor={onColor} className="-ml-3" onPress={onClose} />
-        <Button label="확인" variant="solid" disabled={!valid} className="min-w-[120px]" onPress={submit} />
-      </View>
+      <Button label="닫기" onColor={onColor} className="-ml-3 self-start" onPress={onClose} />
     </View>
   );
 }
