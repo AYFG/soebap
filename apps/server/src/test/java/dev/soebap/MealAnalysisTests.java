@@ -88,6 +88,7 @@ class MealAnalysisTests {
 	@Test
 	void 결과를_돌려주고_사용량만_남긴다(CapturedOutput output) {
 		given(analyzer.analyze(any())).willReturn(FOUND);
+		int items = mealItems();
 		HttpResponse<String> response = post(PHOTO);
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(json.readTree(response.body())).isEqualTo(json.readTree("""
@@ -100,7 +101,7 @@ class MealAnalysisTests {
 			.containsEntry("model", "claude-opus-5-6")
 			.containsEntry("input_tokens", 2400L)
 			.containsEntry("output_tokens", 180L);
-		assertThat(jdbc.sql("select count(*) from nutrition_meal_item").query(Integer.class).single()).isZero();
+		assertThat(mealItems()).isEqualTo(items);
 		assertThat(output).doesNotContain("가상의 밥");
 	}
 
@@ -205,6 +206,10 @@ class MealAnalysisTests {
 		assertThat(response.statusCode()).isEqualTo(status);
 		JsonNode body = json.readTree(response.body());
 		assertThat(body.get("code").stringValue()).isEqualTo(code);
+	}
+
+	private int mealItems() {
+		return jdbc.sql("select count(*) from nutrition_meal_item").query(Integer.class).single();
 	}
 
 }
