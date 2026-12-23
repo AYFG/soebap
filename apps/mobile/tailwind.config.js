@@ -16,6 +16,8 @@ module.exports = {
       'rest-done-text': colors.restDoneText,
     },
     fontFamily: { regular: fonts.regular, semibold: fonts.semibold, black: fonts.black },
+    // 굵기는 글꼴 파일로 정한다. font-black 이 fontWeight 900 도 넣으면 안드로이드가 다른 파일을 찾다가 시스템 글꼴로 바꾼다.
+    fontWeight: {},
     extend: { minHeight: { touch: '48px' }, minWidth: { touch: '48px' } },
   },
 };
