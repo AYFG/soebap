@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import type { BodyWeight } from '@/entities/body-weight';
-import { describeMeal, describeNutrition, MEAL_SLOT_LABELS, sumFoods, type DayMeal } from '@/entities/meal';
+import { describeMeal, describeNutrition, MEAL_SLOT_LABELS, sumFoods, unknownNotes, type DayMeal } from '@/entities/meal';
 import { savedPhotosQuery } from '@/entities/meal-photo';
 import { formatKg1 } from '@/shared/lib';
 import { Txt } from '@/shared/ui';
@@ -16,7 +16,8 @@ const ROW = 'min-h-[56px] flex-row items-center justify-between py-2 active:opac
 /** 그날의 체중과 식단. 누르면 그날의 화면이 열려 채우거나 고친다. */
 export function DayBody({ date, meals, bodyWeight }: Props) {
   const router = useRouter();
-  const total = describeNutrition(sumFoods(meals.flatMap((m) => m.items)));
+  const foods = meals.flatMap((m) => m.items);
+  const total = describeNutrition(sumFoods(foods));
   const { data: photos = [] } = useQuery(savedPhotosQuery(date));
   return (
     <View className="mt-6 border-t border-line px-6">
@@ -47,9 +48,16 @@ export function DayBody({ date, meals, bodyWeight }: Props) {
         );
       })}
       {total ? (
-        <View className="flex-row justify-between border-b border-line py-4">
-          <Txt className="text-muted">식단 합계</Txt>
-          <Txt className="ml-6 flex-1 text-right font-semibold">{total}</Txt>
+        <View className="border-b border-line py-4">
+          <View className="flex-row justify-between">
+            <Txt className="text-muted">식단 합계</Txt>
+            <Txt className="ml-6 flex-1 text-right font-semibold">{total}</Txt>
+          </View>
+          {unknownNotes(foods).map((note) => (
+            <Txt key={note} className="text-right text-sm text-muted">
+              {note}
+            </Txt>
+          ))}
         </View>
       ) : null}
     </View>

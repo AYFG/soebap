@@ -13,6 +13,7 @@ import {
   missingSlots,
   slotAt,
   sumFoods,
+  unknownNotes,
   type DayMeal,
   type Food,
   type MealSlot,
@@ -55,8 +56,8 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
 
   const name = MEAL_SLOT_LABELS[slot];
   const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
-  const total = sumFoods(meals.flatMap((m) => m.items));
-  const unknownCarbsFat = meals.flatMap((m) => m.items).filter((i) => i.carbsG === null || i.fatG === null).length;
+  const foods = meals.flatMap((m) => m.items);
+  const total = sumFoods(foods);
   const slotTotal = describeNutrition(sumFoods(meal.items));
   const missing = missingSlots(meals, photoSlots);
   /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
@@ -173,8 +174,11 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
           {total.carbsG !== null || total.fatG !== null ? (
             <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
           ) : null}
-          {total.unknown.kcal > 0 ? <Txt className="text-sm text-muted">{`칼로리를 적지 않은 음식 ${total.unknown.kcal}개는 뺐습니다.`}</Txt> : null}
-          {unknownCarbsFat > 0 ? <Txt className="text-sm text-muted">{`탄수화물이나 지방을 적지 않은 음식 ${unknownCarbsFat}개는 그 값을 뺐습니다.`}</Txt> : null}
+          {unknownNotes(foods).map((note) => (
+            <Txt key={note} className="text-sm text-muted">
+              {note}
+            </Txt>
+          ))}
           <Txt className="text-sm text-muted">
             {missing.length === 0 ? '세 끼가 모두 기록됨' : `기록 없는 끼니: ${missing.map((s) => MEAL_SLOT_LABELS[s]).join(', ')}`}
           </Txt>

@@ -32,21 +32,25 @@ export function slotAt(ms: number): MealSlot {
 }
 
 /** 적힌 값만 더한 합계. 한 음식도 적지 않은 영양소는 0 이 아니라 null */
-export type Nutrition = Nutrients & {
-  /** 값을 적지 않은 음식 수 */
-  unknown: Record<Nutrient, number>;
-};
-
-export function sumFoods(foods: readonly Nutrients[]): Nutrition {
-  const sum: Nutrition = { kcal: null, proteinG: null, carbsG: null, fatG: null, unknown: { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 } };
+export function sumFoods(foods: readonly Nutrients[]): Nutrients {
+  const sum: Nutrients = { kcal: null, proteinG: null, carbsG: null, fatG: null };
   for (const food of foods) {
     for (const key of NUTRIENTS) {
       const value = food[key];
-      if (value === null) sum.unknown[key] += 1;
-      else sum[key] = round(key, (sum[key] ?? 0) + value);
+      if (value !== null) sum[key] = round(key, (sum[key] ?? 0) + value);
     }
   }
   return sum;
+}
+
+/** 합계가 실제보다 적을 수 있음을 알리는 말 */
+export function unknownNotes(foods: readonly Nutrients[]): string[] {
+  const kcal = foods.filter((f) => f.kcal === null).length;
+  const carbsFat = foods.filter((f) => f.carbsG === null || f.fatG === null).length;
+  return [
+    ...(kcal > 0 ? [`칼로리를 적지 않은 음식 ${kcal}개는 뺐습니다.`] : []),
+    ...(carbsFat > 0 ? [`탄수화물이나 지방을 적지 않은 음식 ${carbsFat}개는 그 값을 뺐습니다.`] : []),
+  ];
 }
 
 /** 칼로리는 정수, 나머지는 소수 첫째 자리까지 */

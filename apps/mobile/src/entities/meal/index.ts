@@ -29,12 +29,12 @@ export {
   NUTRIENTS,
   slotAt,
   sumFoods,
+  unknownNotes,
   type DayMeal,
   type Food,
   type Meal,
   type MealItem,
   type MealSlot,
   type Nutrient,
-  type Nutrition,
   type SavedFood,
 } from './model/meal';
