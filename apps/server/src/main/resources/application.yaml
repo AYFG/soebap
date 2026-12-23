@@ -101,3 +101,19 @@ soebap:
     daily-limit: ${SOEBAP_PHOTO_DAILY_LIMIT:10}
     max-concurrent: 2
     timeout: 30s
+  # 앱에서 묻고 답하기. 키는 사진 분석과 같은 것을 쓰고, 없으면 이 기능만 쓸 수 없다.
+  assistant:
+    api-key: ${SOEBAP_CLAUDE_API_KEY:}
+    base-url: https://api.anthropic.com
+    model: ${SOEBAP_ASSISTANT_MODEL:claude-sonnet-5-6}
+    effort: ${SOEBAP_ASSISTANT_EFFORT:medium}
+    # 한 달에 이 기능이 쓸 수 있는 금액(달러). 사진 분석은 넣지 않는다.
+    monthly-limit-usd: ${SOEBAP_ASSISTANT_MONTHLY_LIMIT_USD:5}
+    max-concurrent: 2
+    timeout: 90s
+    # 토큰 백만 개의 가격(달러). 2026-12-23에 https://platform.claude.com/docs/en/about-claude/pricing 에서 확인했다.
+    prices:
+      claude-opus-5-6: { input: 4, cache-write: 5, cache-read: 0.2, output: 20 }
+      claude-sonnet-5-6: { input: 2, cache-write: 2.5, cache-read: 0.1, output: 10 }
+      # 입력이 10만 토큰을 넘으면 요청 전체가 다섯 배가 된다.
+      claude-haiku-5-5: { input: 0.1, cache-write: 0.125, cache-read: 0.01, output: 0.5, long-prompt-tokens: 100000, long-prompt-factor: 5 }

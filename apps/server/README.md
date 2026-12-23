@@ -37,6 +37,10 @@ docker compose up -d
 
 `SOEBAP_CLAUDE_API_KEY`에 Claude API 키를 넣으면 켜집니다. 비워 두면 분석 요청에만 503으로 답하고 나머지는 그대로 동작합니다. 한 장마다 요금이 나오므로 개발할 때는 비워 둡니다. 테스트는 가짜 HTTP 서버를 쓰므로 키가 필요 없습니다.
 
+## 묻고 답하기
+
+같은 키로 켜집니다. 키가 없으면 질문에만 503(`ASSISTANT_NOT_CONFIGURED`)으로 답합니다. 모델과 한 달에 쓸 금액은 `.env`의 `SOEBAP_ASSISTANT_*`로 바꿉니다. → [모델과 한도](../../docs/claude-integration.md#모델과-한도)
+
 ## Claude 연결 시험
 
 이 컴퓨터의 Claude Code에서 연결할 수 있습니다. claude.ai는 인터넷에서 접속하므로 서버를 공개한 뒤에 쓸 수 있습니다.
