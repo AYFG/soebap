@@ -739,9 +739,17 @@
           },
           "fatG" : {
             "type" : [ "number", "null" ]
+          },
+          "statedValues" : {
+            "type" : "array",
+            "description" : "네 값 가운데 사용자가 직접 말한 것의 이름. 나머지는 추정값이다",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "kcal", "proteinG", "carbsG", "fatG" ]
+            }
           }
         },
-        "required" : [ "grams", "gramsEstimated", "name" ]
+        "required" : [ "grams", "gramsEstimated", "name", "statedValues" ]
       },
       "SnapshotPage" : {
         "type" : "object",
