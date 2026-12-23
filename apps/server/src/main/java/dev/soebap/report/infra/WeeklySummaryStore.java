@@ -67,10 +67,11 @@ public class WeeklySummaryStore {
 		jdbc.update("delete from report_weekly_summary where user_id = :user", user);
 		jdbc.batchUpdate("""
 				insert into report_weekly_summary (user_id, week_start, workouts, sets, volume_kg, sets_without_volume,
-				  cardio_count, cardio_minutes, cardio_km, avg_kcal, avg_protein_g, ai_estimated_share,
+				  cardio_count, cardio_minutes, cardio_km, avg_kcal, avg_protein_g, avg_carbs_g, avg_fat_g, carbs_fat_days, ai_estimated_share,
 				  foods_without_kcal, complete_days, target_kcal, target_protein_g, weight_before_kg, weight_kg)
 				values (:userId, :monday, :week.workouts, :week.sets, :week.volumeKg, :week.setsWithoutVolume,
 				  :week.cardioCount, :week.cardioMinutes, :week.cardioKm, :week.avgKcal, :week.avgProteinG,
+				  :week.avgCarbsG, :week.avgFatG, :week.carbsFatDays,
 				  :week.aiEstimatedShare, :week.foodsWithoutKcal, :week.completeDays, :week.targetKcal,
 				  :week.targetProteinG, :week.weightBeforeKg, :week.weightKg)
 				""", weeks.entrySet()

@@ -40,7 +40,7 @@ public class WorkoutQueries {
 			  se.id as session_exercise_id, se.status, se.target_sets, se.min_reps, se.max_reps,
 			  e.name as exercise, e.body_part, e.equipment, t.weight_kg, t.reps, t.warmup, t.rpe
 			from workout_session s
-			join workout_routine r on r.id = s.routine_id
+			left join workout_routine r on r.id = s.routine_id
 			""";
 
 	private static final String PERIOD_AND_ORDER = """

@@ -53,7 +53,7 @@ public class WeekCalculator {
 		Goal goal = body.goalAt(userId, to).orElse(null);
 		return new WeekSummary(workout.workouts(), workout.sets(), workout.volumeKg(), workout.setsWithoutVolume(),
 				workout.cardioCount(), workout.cardioMinutes(), workout.cardioKm(), intake.avgKcal(),
-				intake.avgProteinG(), intake.aiEstimatedShare(), intake.foodsWithoutKcal(),
+				intake.avgProteinG(), intake.avgCarbsG(), intake.avgFatG(), intake.carbsFatDays(), intake.aiEstimatedShare(), intake.foodsWithoutKcal(),
 				intake.completeDates().size(), (goal != null) ? goal.kcal() : null,
 				(goal != null) ? goal.proteinG() : null, weights.averageAt(from.minusDays(1)), weights.averageAt(to));
 	}

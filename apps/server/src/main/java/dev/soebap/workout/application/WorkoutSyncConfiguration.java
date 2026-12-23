@@ -2,6 +2,7 @@ package dev.soebap.workout.application;
 
 import dev.soebap.common.sync.JpaSyncHandler;
 import dev.soebap.common.sync.JpaSyncHandler.Parent;
+import dev.soebap.common.sync.RecordEraser;
 import dev.soebap.common.sync.SyncHandler;
 import dev.soebap.workout.api.WorkoutCardioData;
 import dev.soebap.workout.api.WorkoutExerciseData;
@@ -29,6 +30,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** 운동 모듈이 동기화하는 기록 종류. {@code @Order}는 상위 데이터가 먼저 오는 순서다. */
 @Configuration(proxyBeanMethods = false)
@@ -90,6 +92,12 @@ class WorkoutSyncConfiguration {
 			WorkoutSessionRepository sessions, EntityManager em) {
 		return new JpaSyncHandler<>("workout_cardio", WorkoutCardioData.class, WorkoutCardio::new, cardios, em,
 				new Parent<>("sessionId", WorkoutCardioData::sessionId, sessions));
+	}
+
+	@Bean
+	RecordEraser workoutEraser(JdbcClient jdbc) {
+		return new RecordEraser(jdbc, "workout_cardio", "workout_set", "workout_session_exercise", "workout_session",
+				"workout_routine_exercise", "workout_routine", "workout_exercise");
 	}
 
 }

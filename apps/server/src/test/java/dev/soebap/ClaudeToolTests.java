@@ -99,6 +99,11 @@ class ClaudeToolTests {
 		assertThat(answer.at("/intake/avgKcal").intValue()).isEqualTo(500);
 		assertThat(answer.at("/intake/targetKcal").intValue()).isEqualTo(2000);
 		assertThat(answer.at("/intake/completeDays").intValue()).isEqualTo(1);
+		assertThat(answer.at("/intake/avgCarbsG").intValue()).isEqualTo(61);
+		assertThat(answer.at("/intake/avgFatG").intValue()).isEqualTo(12);
+		assertThat(answer.at("/intake/carbsFatDays").intValue()).isEqualTo(1);
+		assertThat(answer.at("/weight/targetLossPerWeekKg").doubleValue()).isEqualTo(-0.25);
+		assertThat(answer.at("/intake/targetProteinG").isNull()).isTrue();
 		assertThat(answer.at("/intake/aiEstimatedShare").doubleValue()).isEqualTo(1.0);
 		assertThat(answer.required("datesWithIncompleteMeals")).hasSize(27);
 		assertThat(answer.required("warnings").toString()).contains("28일 중 27일은 식단 기록이 완전하지 않습니다");
@@ -127,7 +132,11 @@ class ClaudeToolTests {
 		JsonNode answer = call("get_today_nutrition", "{}");
 		assertThat(answer.at("/eaten/kcal").intValue()).isEqualTo(500);
 		assertThat(answer.at("/remaining/kcal").intValue()).isEqualTo(1500);
-		assertThat(answer.at("/remaining/proteinG").doubleValue()).isEqualTo(90.0);
+		// 단백질 목표는 정하지 않았다.
+		assertThat(answer.at("/remaining/proteinG").isNull()).isTrue();
+		assertThat(answer.at("/eaten/carbsG").doubleValue()).isEqualTo(60.5);
+		assertThat(answer.at("/meals/1/foods/0/fatG").doubleValue()).isEqualTo(12.0);
+		assertThat(answer.at("/frequentFoods/0/carbsG").doubleValue()).isEqualTo(60.5);
 		assertThat(answer.at("/frequentFoods/0/name").stringValue()).isEqualTo("닭가슴살 도시락");
 	}
 
@@ -135,6 +144,8 @@ class ClaudeToolTests {
 	void 자세한_기록() {
 		JsonNode workouts = call("get_workouts", "{}");
 		assertThat(workouts.required("workouts")).hasSize(1);
+		// 루틴 없이 한 운동
+		assertThat(workouts.at("/workouts/0/routine").isNull()).isTrue();
 		assertThat(workouts.at("/workouts/0/exercises/0/sets/0/weightKg").doubleValue()).isEqualTo(62.5);
 		assertThat(call("get_workouts", "{\"from\":\"%s\"}".formatted(TODAY.minusDays(30))).required("workouts"))
 			.hasSize(2);
@@ -173,7 +184,8 @@ class ClaudeToolTests {
 		for (int i = 0; i < 2; i++) {
 			int base = 10 * (i + 1);
 			add(changes, "workout_session", base, """
-					{"routineId":"%s","date":"%s","autoEnded":false}""".formatted(id(2), TODAY.minusDays(7L * (1 - i))));
+					{"routineId":%s,"date":"%s","autoEnded":false}""".formatted((i == 0) ? "\"" + id(2) + "\"" : "null",
+					TODAY.minusDays(7L * (1 - i))));
 			add(changes, "workout_session_exercise", base + 1, """
 					{"sessionId":"%s","exerciseId":"%s","position":0,"targetSets":3,"minReps":8,"maxReps":12,"status":"ACTIVE"}"""
 				.formatted(id(base), id(1)));
@@ -185,15 +197,14 @@ class ClaudeToolTests {
 		add(changes, "nutrition_meal", 31, meal("LUNCH", "EATEN"));
 		add(changes, "nutrition_meal", 32, meal("DINNER", "SKIPPED"));
 		add(changes, "nutrition_meal_item", 33, """
-				{"mealId":"%s","name":"닭가슴살 도시락","amount":"1개","kcal":500,"proteinG":30,"source":"AI"}"""
+				{"mealId":"%s","name":"닭가슴살 도시락","amount":"1개","kcal":500,"proteinG":30,"carbsG":60.5,"fatG":12,"source":"AI"}"""
 			.formatted(id(31)));
 		add(changes, "body_weight", 40, """
 				{"date":"%s","weightKg":71}""".formatted(TODAY.minusDays(21)));
 		add(changes, "body_weight", 41, """
 				{"date":"%s","weightKg":70}""".formatted(TODAY));
 		add(changes, "body_goal", 42, """
-				{"startDate":"%s","targetWeightKg":65,"weeklyLossKg":0.25,"kcal":2000,"proteinG":120,"sex":"MALE",
-				 "heightCm":170,"birthYear":1990,"activity":"NORMAL"}""".formatted(TODAY.minusDays(30)));
+				{"startDate":"%s","targetWeightKg":65,"weeklyLossKg":-0.25,"kcal":2000}""".formatted(TODAY.minusDays(30)));
 		return "{\"changes\":[" + String.join(",", changes) + "]}";
 	}
 

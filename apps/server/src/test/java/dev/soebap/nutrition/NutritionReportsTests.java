@@ -83,6 +83,20 @@ class NutritionReportsTests {
 	}
 
 	@Test
+	void 탄수화물과_지방은_모두_적은_날만_평균에_넣는다() {
+		macros(DAY, "10", "3");
+		macros(DAY.plusDays(1), "20", null);
+		macros(DAY.plusDays(2), "30", "5");
+		Intake intake = reports.intake(user, DAY, DAY.plusDays(6));
+		assertThat(intake.completeDates()).hasSize(3);
+		assertThat(intake.carbsFatDays()).isEqualTo(2);
+		assertThat(intake.avgCarbsG()).isEqualTo(80);
+		assertThat(intake.avgFatG()).isEqualTo(5);
+		assertThat(intake.avgProteinG()).isEqualTo(11);
+		assertThat(reports.intake(user, DAY.plusDays(1), DAY.plusDays(1)).avgCarbsG()).isNull();
+	}
+
+	@Test
 	void 완전한_날이_없으면_평균도_없다() {
 		meal(DAY, MealSlot.LUNCH, MealStatus.EATEN, false);
 		Intake intake = reports.intake(user, DAY, DAY);
@@ -110,7 +124,7 @@ class NutritionReportsTests {
 				false);
 		var foods = reports.frequentFoods(user, DAY, DAY.plusDays(1), 10);
 		assertThat(foods).extracting(FrequentFood::name).containsExactly("두부", "바나나");
-		assertThat(foods.getFirst()).isEqualTo(new FrequentFood("두부", "1인분", 151, new BigDecimal("15.5"), 2));
+		assertThat(foods.getFirst()).isEqualTo(new FrequentFood("두부", "1인분", 151, new BigDecimal("15.5"), null, null, 2));
 		assertThat(reports.frequentFoods(user, DAY, DAY.plusDays(1), 1)).hasSize(1);
 	}
 
@@ -130,7 +144,18 @@ class NutritionReportsTests {
 
 	private void food(UUID meal, String name, Integer kcal, String protein, FoodSource source, boolean deleted) {
 		save(items, deleted, new NutritionMealItemData(meal, name, "1인분", kcal,
-				(protein != null) ? new BigDecimal(protein) : null, source));
+				(protein != null) ? new BigDecimal(protein) : null, null, null, source));
+	}
+
+	private void macros(LocalDate date, String carbs, String fat) {
+		meal(date, MealSlot.BREAKFAST, MealStatus.SKIPPED, false);
+		meal(date, MealSlot.DINNER, MealStatus.SKIPPED, false);
+		UUID lunch = meal(date, MealSlot.LUNCH, MealStatus.EATEN, false);
+		save(items, false, new NutritionMealItemData(lunch, "밥", "1공기", 300, new BigDecimal("6"),
+				new BigDecimal("60"), new BigDecimal("1"), FoodSource.MANUAL));
+		save(items, false, new NutritionMealItemData(lunch, "반찬", "조금", 100, new BigDecimal("5"),
+				(carbs != null) ? new BigDecimal(carbs) : null, (fat != null) ? new BigDecimal(fat) : null,
+				FoodSource.MANUAL));
 	}
 
 	private <D> UUID save(SyncHandler<D> handler, boolean deleted, D data) {

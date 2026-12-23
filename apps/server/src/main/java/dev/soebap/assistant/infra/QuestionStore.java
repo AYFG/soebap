@@ -141,6 +141,13 @@ public class QuestionStore {
 			.list();
 	}
 
+	public void deleteConversation(UUID userId, UUID conversationId) {
+		jdbc.sql("delete from assistant_question where user_id = :user and conversation_id = :conversation")
+			.param("user", userId)
+			.param("conversation", conversationId)
+			.update();
+	}
+
 	private static Question question(ResultSet row, int number) throws SQLException {
 		return new Question(row.getObject("id", UUID.class), row.getObject("conversation_id", UUID.class),
 				row.getString("question"), Status.valueOf(row.getString("status")), row.getString("answer"),

@@ -2,6 +2,7 @@ package dev.soebap.nutrition.application;
 
 import dev.soebap.common.sync.JpaSyncHandler;
 import dev.soebap.common.sync.JpaSyncHandler.Parent;
+import dev.soebap.common.sync.RecordEraser;
 import dev.soebap.common.sync.SyncHandler;
 import dev.soebap.nutrition.api.NutritionMealData;
 import dev.soebap.nutrition.api.NutritionMealItemData;
@@ -17,6 +18,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** 식단 모듈이 동기화하는 기록 종류. {@code @Order}는 상위 데이터가 먼저 오는 순서다. */
 @Configuration(proxyBeanMethods = false)
@@ -41,6 +43,12 @@ class NutritionSyncConfiguration {
 	SyncHandler<NutritionSavedFoodData> nutritionSavedFoodSync(NutritionSavedFoodRepository savedFoods,
 			EntityManager em) {
 		return new JpaSyncHandler<>("nutrition_saved_food", NutritionSavedFoodData.class, NutritionSavedFood::new, savedFoods, em);
+	}
+
+	/** 사용량과 추정해 둔 영양에는 무엇을 먹었는지가 사용자와 이어져 있지 않아 남긴다. */
+	@Bean
+	RecordEraser nutritionEraser(JdbcClient jdbc) {
+		return new RecordEraser(jdbc, "nutrition_meal_item", "nutrition_meal", "nutrition_saved_food");
 	}
 
 }

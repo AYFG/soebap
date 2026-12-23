@@ -20,17 +20,25 @@ public class NutritionSavedFood extends SyncedEntity<NutritionSavedFoodData> {
 	@Column(name = "protein_g")
 	private BigDecimal proteinG;
 
+	@Column(name = "carbs_g")
+	private BigDecimal carbsG;
+
+	@Column(name = "fat_g")
+	private BigDecimal fatG;
+
 	@Override
 	protected void overwrite(NutritionSavedFoodData data) {
 		this.name = data.name();
 		this.amount = data.amount();
 		this.kcal = data.kcal();
 		this.proteinG = data.proteinG();
+		this.carbsG = data.carbsG();
+		this.fatG = data.fatG();
 	}
 
 	@Override
 	protected NutritionSavedFoodData toData() {
-		return new NutritionSavedFoodData(name, amount, kcal, proteinG);
+		return new NutritionSavedFoodData(name, amount, kcal, proteinG, carbsG, fatG);
 	}
 
 }

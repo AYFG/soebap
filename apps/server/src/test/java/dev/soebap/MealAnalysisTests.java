@@ -92,7 +92,7 @@ class MealAnalysisTests {
 		HttpResponse<String> response = post(PHOTO);
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(json.readTree(response.body())).isEqualTo(json.readTree("""
-				{"foods":[{"name":"가상의 밥","amount":"1공기","kcal":300,"proteinG":5.5,"confidence":"HIGH"}]}"""));
+				{"foods":[{"name":"가상의 밥","amount":"1공기","kcal":300,"proteinG":5.5,"carbsG":65.0,"fatG":0.5,"confidence":"HIGH"}]}"""));
 		verify(analyzer).analyze(PHOTO);
 
 		assertThat(jdbc.sql("select status, model, input_tokens, output_tokens from nutrition_photo_analysis")
@@ -198,7 +198,8 @@ class MealAnalysisTests {
 	}
 
 	private static Result result(String name, Integer kcal) {
-		return new Result(List.of(new AnalyzedFood(name, "1공기", kcal, new BigDecimal("5.5"), Confidence.HIGH)),
+		return new Result(List.of(new AnalyzedFood(name, "1공기", kcal, new BigDecimal("5.5"),
+				new BigDecimal("65.0"), new BigDecimal("0.5"), Confidence.HIGH)),
 				new TokenUsage(2400, 0, 0, 180));
 	}
 

@@ -27,7 +27,7 @@ public class BodyGoal extends SyncedEntity<BodyGoalData> {
 	private int kcal;
 
 	@Column(name = "protein_g")
-	private int proteinG;
+	private Integer proteinG;
 
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
@@ -35,7 +35,7 @@ public class BodyGoal extends SyncedEntity<BodyGoalData> {
 
 	private BigDecimal heightCm;
 
-	private int birthYear;
+	private Integer birthYear;
 
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)

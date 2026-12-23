@@ -337,6 +337,41 @@ class AssistantTests {
 	}
 
 	@Test
+	void 대화_하나만_지우고_사용량은_남긴다() {
+		String kept = UUID.randomUUID().toString();
+		CLAUDE.thenText("답").thenText("답").thenText("답");
+		ask(newId(), "지울 질문");
+		ask(newId(), "이어서 물은 질문");
+		phone.postJson(PATH + "/questions", token,
+				"{\"id\":\"%s\",\"conversationId\":\"%s\",\"question\":\"남길 질문\"}".formatted(newId(), kept));
+		UUID other = UUID.randomUUID();
+		insertQuestion(newId(), other, "ANSWERED", Instant.now());
+
+		assertThat(phone.delete(PATH + "/conversations/" + conversation, token).statusCode()).isEqualTo(204);
+		assertThat(phone.delete(PATH + "/conversations/" + conversation, token).statusCode()).isEqualTo(204);
+		assertError(phone.get(PATH + "/conversations/" + conversation, token), 404, "CONVERSATION_NOT_FOUND");
+		JsonNode left = json(phone.get(PATH + "/conversations", token)).required("conversations");
+		assertThat(left).singleElement().satisfies(each -> assertThat(each.required("id").stringValue()).isEqualTo(kept));
+		assertThat(jdbc.sql("select count(*) from assistant_question where user_id = ?")
+			.param(other)
+			.query(Integer.class)
+			.single()).isEqualTo(1);
+		assertThat(json(phone.get(PATH + "/usage", token)).required("questions").intValue()).isEqualTo(3);
+		assertError(phone.delete(PATH + "/conversations/" + kept, null), 401, "UNAUTHORIZED");
+	}
+
+	@Test
+	void 답하는_사이에_대화를_지우면_답도_남기지_않는다() {
+		HttpHandler answer = FakeClaude.message("end_turn", FakeClaude.text("답"));
+		CLAUDE.then(exchange -> {
+			phone.delete(PATH + "/conversations/" + conversation, token);
+			answer.handle(exchange);
+		});
+		assertError(ask(newId(), "질문"), 404, "CONVERSATION_NOT_FOUND");
+		assertThat(jdbc.sql("select count(*) from assistant_question").query(Integer.class).single()).isZero();
+	}
+
+	@Test
 	void 다른_사용자의_대화는_보이지도_이어지지도_않는다() {
 		String theirs = newId();
 		insertQuestion(theirs, UUID.randomUUID(), "ANSWERED", Instant.now());

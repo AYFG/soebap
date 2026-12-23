@@ -119,7 +119,8 @@ public class AssistantService {
 		finally {
 			questions.finish(id, answer);
 		}
-		return questions.find(userId, id).orElseThrow();
+		// 답하는 사이에 대화를 지웠으면 답도 남기지 않는다.
+		return questions.find(userId, id).orElseThrow(AssistantService::notFound);
 	}
 
 	private void checkMonthlyLimit(UUID userId) {
@@ -145,9 +146,17 @@ public class AssistantService {
 	public List<Question> conversation(UUID userId, UUID conversationId) {
 		List<Question> found = questions.conversation(userId, conversationId);
 		if (found.isEmpty()) {
-			throw new ApiException(HttpStatus.NOT_FOUND, "CONVERSATION_NOT_FOUND", "없는 대화입니다.");
+			throw notFound();
 		}
 		return found;
+	}
+
+	public void deleteConversation(UUID userId, UUID conversationId) {
+		questions.deleteConversation(userId, conversationId);
+	}
+
+	private static ApiException notFound() {
+		return new ApiException(HttpStatus.NOT_FOUND, "CONVERSATION_NOT_FOUND", "없는 대화입니다.");
 	}
 
 	private static ApiException toApiException(Reason reason) {

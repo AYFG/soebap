@@ -28,6 +28,12 @@ public class NutritionMealItem extends SyncedEntity<NutritionMealItemData> {
 	@Column(name = "protein_g")
 	private BigDecimal proteinG;
 
+	@Column(name = "carbs_g")
+	private BigDecimal carbsG;
+
+	@Column(name = "fat_g")
+	private BigDecimal fatG;
+
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.VARCHAR)
 	private FoodSource source;
@@ -39,12 +45,14 @@ public class NutritionMealItem extends SyncedEntity<NutritionMealItemData> {
 		this.amount = data.amount();
 		this.kcal = data.kcal();
 		this.proteinG = data.proteinG();
+		this.carbsG = data.carbsG();
+		this.fatG = data.fatG();
 		this.source = data.source();
 	}
 
 	@Override
 	protected NutritionMealItemData toData() {
-		return new NutritionMealItemData(mealId, name, amount, kcal, proteinG, source);
+		return new NutritionMealItemData(mealId, name, amount, kcal, proteinG, carbsG, fatG, source);
 	}
 
 }

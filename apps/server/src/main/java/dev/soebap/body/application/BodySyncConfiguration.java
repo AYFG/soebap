@@ -1,6 +1,7 @@
 package dev.soebap.body.application;
 
 import dev.soebap.common.sync.JpaSyncHandler;
+import dev.soebap.common.sync.RecordEraser;
 import dev.soebap.common.sync.SyncHandler;
 import dev.soebap.body.api.BodyGoalData;
 import dev.soebap.body.api.BodyWeightData;
@@ -13,6 +14,7 @@ import jakarta.persistence.EntityManager;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 /** 몸 모듈이 동기화하는 기록 종류. {@code @Order}는 상위 데이터가 먼저 오는 순서다. */
 @Configuration(proxyBeanMethods = false)
@@ -28,6 +30,11 @@ class BodySyncConfiguration {
 	@Order(302)
 	SyncHandler<BodyGoalData> bodyGoalSync(BodyGoalRepository goals, EntityManager em) {
 		return new JpaSyncHandler<>("body_goal", BodyGoalData.class, BodyGoal::new, goals, em);
+	}
+
+	@Bean
+	RecordEraser bodyEraser(JdbcClient jdbc) {
+		return new RecordEraser(jdbc, "body_weight", "body_goal");
 	}
 
 }

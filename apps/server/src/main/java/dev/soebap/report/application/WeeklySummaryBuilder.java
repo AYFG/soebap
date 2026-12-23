@@ -10,9 +10,11 @@ import java.time.temporal.TemporalAdjusters;
 import java.util.Map;
 import java.util.UUID;
 
+import dev.soebap.common.sync.ErasureLock;
 import dev.soebap.report.api.WeekSummary;
 import dev.soebap.report.infra.WeeklySummaryStore;
 import dev.soebap.sync.api.RecordsUploaded;
+import dev.soebap.sync.api.SyncStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -44,15 +46,21 @@ class WeeklySummaryBuilder {
 
 	private final FailedEventPublications failedEvents;
 
+	private final SyncStatus syncStatus;
+
+	private final ErasureLock lock;
+
 	private final Clock clock;
 
 	private final ZoneId zone;
 
 	WeeklySummaryBuilder(WeekCalculator calculator, WeeklySummaryStore store, FailedEventPublications failedEvents,
-			Clock clock, @Value("${soebap.time-zone}") ZoneId zone) {
+			SyncStatus syncStatus, ErasureLock lock, Clock clock, @Value("${soebap.time-zone}") ZoneId zone) {
 		this.calculator = calculator;
 		this.store = store;
 		this.failedEvents = failedEvents;
+		this.syncStatus = syncStatus;
+		this.lock = lock;
 		this.clock = clock;
 		this.zone = zone;
 	}
@@ -71,6 +79,16 @@ class WeeklySummaryBuilder {
 		if (builtAt.isAfter(event.uploadedAt())) {
 			return;
 		}
+		// 그사이 기록을 모두 지웠으면 만들 것이 없다. 계산하는 중에 지워서 옛 값이 다시 남는 일도 막는다.
+		lock.using(() -> {
+			if (syncStatus.lastSyncedAt(event.userId()).isPresent()) {
+				rebuild(event);
+			}
+			return null;
+		});
+	}
+
+	private void rebuild(RecordsUploaded event) {
 		// 계산하는 사이에 올라온 기록은 빠질 수 있으므로, 끝난 때가 아니라 시작한 때를 적는다.
 		Instant now = clock.instant();
 		Instant afterUpload = event.uploadedAt().plusMillis(1);

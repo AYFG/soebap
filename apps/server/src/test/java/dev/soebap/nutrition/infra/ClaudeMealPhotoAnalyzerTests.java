@@ -78,13 +78,15 @@ class ClaudeMealPhotoAnalyzerTests {
 	void 정한_모양으로_보내고_음식을_읽는다() {
 		answer = message("end_turn", """
 				{"foods":[
-				  {"name":" 가상의 밥 ","amount":"1공기","kcal":300,"protein_g":5.55,"confidence":"HIGH"},
-				  {"name":"가상의 국","amount":"1그릇","kcal":120,"protein_g":8,"confidence":"low"}]}""");
+				  {"name":" 가상의 밥 ","amount":"1공기","kcal":300,"protein_g":5.55,"carbs_g":65,"fat_g":0.44,"confidence":"HIGH"},
+				  {"name":"가상의 국","amount":"1그릇","kcal":120,"protein_g":8,"carbs_g":4.25,"fat_g":0,"confidence":"low"}]}""");
 		Result result = analyze();
 		assertThat(result.usage()).isEqualTo(new TokenUsage(2400, 0, 0, 180));
 		assertThat(result.foods()).containsExactly(
-				new AnalyzedFood("가상의 밥", "1공기", 300, new BigDecimal("5.6"), Confidence.HIGH),
-				new AnalyzedFood("가상의 국", "1그릇", 120, new BigDecimal("8.0"), Confidence.LOW));
+				new AnalyzedFood("가상의 밥", "1공기", 300, new BigDecimal("5.6"), new BigDecimal("65.0"),
+						new BigDecimal("0.4"), Confidence.HIGH),
+				new AnalyzedFood("가상의 국", "1그릇", 120, new BigDecimal("8.0"), new BigDecimal("4.3"),
+						new BigDecimal("0.0"), Confidence.LOW));
 
 		assertThat(keys).containsExactly("Bearer test-only-key");
 		JsonNode body = bodies.getFirst();
@@ -99,7 +101,7 @@ class ClaudeMealPhotoAnalyzerTests {
 		assertThat(body.at("/output_config/format/type").stringValue()).isEqualTo("json_schema");
 		JsonNode schema = body.at("/output_config/format/schema");
 		assertThat(schema.at("/additionalProperties").booleanValue()).isFalse();
-		assertThat(schema.at("/properties/foods/items/required")).hasSize(5);
+		assertThat(schema.at("/properties/foods/items/required")).hasSize(7);
 		// 이 모델이 거절하는 값
 		for (String rejected : List.of("temperature", "top_p", "top_k", "thinking", "tool_choice")) {
 			assertThat(body.has(rejected)).as(rejected).isFalse();
@@ -123,8 +125,9 @@ class ClaudeMealPhotoAnalyzerTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", "사진에 비밀 음식이 있습니다", "{}", "{\"foods\":[null]}",
-			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":\"많음\",\"protein_g\":1,\"confidence\":\"HIGH\"}]}",
-			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":1,\"protein_g\":1,\"confidence\":\"비밀\"}]}" })
+			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":\"많음\",\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1,\"confidence\":\"HIGH\"}]}",
+			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1,\"confidence\":\"비밀\"}]}",
+			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":1,\"protein_g\":1,\"fat_g\":1,\"confidence\":\"HIGH\"}]}" })
 	void 형식이_다르면_실패하고_내용은_메시지에_남기지_않는다(String text) {
 		answer = message("end_turn", text);
 		ModelCallException failure = failure();

@@ -3,6 +3,7 @@ package dev.soebap.sync.web;
 import java.util.List;
 
 import dev.soebap.common.api.CurrentUser;
+import dev.soebap.device.api.AuthenticatedDevice;
 import dev.soebap.sync.application.ChangeUploadService;
 import dev.soebap.sync.application.SnapshotService;
 import dev.soebap.sync.application.SyncChange;
@@ -42,8 +43,8 @@ class SyncController {
 
 	@Operation(operationId = "uploadChanges", summary = "바뀐 기록을 올린다. 일부가 거절돼도 200이다")
 	@PostMapping("/changes")
-	SyncResult upload(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody UploadRequest request) {
-		return uploads.upload(user.userId(), request.changes());
+	SyncResult upload(@AuthenticationPrincipal AuthenticatedDevice device, @Valid @RequestBody UploadRequest request) {
+		return uploads.upload(device, request.changes());
 	}
 
 	@Operation(operationId = "readSnapshot", summary = "전체 기록을 나눠서 받는다")

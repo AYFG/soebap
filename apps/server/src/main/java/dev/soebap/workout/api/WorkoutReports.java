@@ -28,7 +28,10 @@ import org.springframework.stereotype.Service;
 @Service
 public class WorkoutReports {
 
-	/** @param durationMinutes 나중에 추가한 운동은 {@code null} */
+	/**
+	 * @param routine 루틴 없이 한 운동은 {@code null}
+	 * @param durationMinutes 나중에 추가한 운동은 {@code null}
+	 */
 	public record Workout(LocalDate date, String routine, Integer durationMinutes, double volumeKg,
 			List<Exercise> exercises) {
 	}

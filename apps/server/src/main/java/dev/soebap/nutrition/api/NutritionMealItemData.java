@@ -18,6 +18,8 @@ public record NutritionMealItemData(
 		@NotBlank @Size(max = 50) String amount,
 		@Min(0) @Max(20000) Integer kcal,
 		@DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal proteinG,
+		@DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal carbsG,
+		@DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal fatG,
 		@NotNull FoodSource source) {
 
 }

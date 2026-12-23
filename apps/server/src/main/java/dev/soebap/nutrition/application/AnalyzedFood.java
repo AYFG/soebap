@@ -16,6 +16,8 @@ public record AnalyzedFood(
 		@NotBlank @Size(max = 50) String amount,
 		@NotNull @Min(0) @Max(20000) Integer kcal,
 		@NotNull @DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal proteinG,
+		@NotNull @DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal carbsG,
+		@NotNull @DecimalMin("0") @Digits(integer = 3, fraction = 1) BigDecimal fatG,
 		@NotNull Confidence confidence) {
 
 	public enum Confidence {

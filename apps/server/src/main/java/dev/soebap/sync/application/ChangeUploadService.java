@@ -4,13 +4,18 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import dev.soebap.common.api.ApiException;
+import dev.soebap.common.sync.ErasureLock;
 import dev.soebap.common.sync.RejectionCode;
 import dev.soebap.common.sync.SyncHandler;
 import dev.soebap.common.sync.SyncRecord;
 import dev.soebap.common.sync.SyncRejectedException;
+import dev.soebap.device.api.AuthenticatedDevice;
+import dev.soebap.device.api.DeviceTokens;
 import dev.soebap.sync.api.SyncStatus;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -28,13 +33,30 @@ public class ChangeUploadService {
 
 	private final SyncStatus status;
 
-	ChangeUploadService(SyncHandlers handlers, SyncDataReader dataReader, SyncStatus status) {
+	private final DeviceTokens devices;
+
+	private final ErasureLock lock;
+
+	ChangeUploadService(SyncHandlers handlers, SyncDataReader dataReader, SyncStatus status,
+			DeviceTokens devices, ErasureLock lock) {
 		this.handlers = handlers;
 		this.dataReader = dataReader;
 		this.status = status;
+		this.devices = devices;
+		this.lock = lock;
 	}
 
-	public SyncResult upload(UUID userId, List<SyncChange> changes) {
+	public SyncResult upload(AuthenticatedDevice device, List<SyncChange> changes) {
+		return lock.using(() -> {
+			// 기다리는 사이에 기록을 모두 지웠거나 다른 휴대폰을 등록했으면 받지 않는다. 받으면 지운 기록이 되살아난다.
+			if (!devices.isActive(device.deviceId())) {
+				throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "연결이 끊긴 휴대폰입니다.");
+			}
+			return upload(device.userId(), changes);
+		});
+	}
+
+	private SyncResult upload(UUID userId, List<SyncChange> changes) {
 		List<SyncResult.Applied> applied = new ArrayList<>();
 		List<SyncResult.Rejected> rejected = new ArrayList<>();
 		for (SyncChange change : changes) {

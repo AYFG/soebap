@@ -12,6 +12,8 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
 
 	Optional<Device> findByTokenHashAndRevokedAtIsNull(String tokenHash);
 
+	boolean existsByIdAndRevokedAtIsNull(UUID id);
+
 	List<Device> findByUserIdAndRevokedAtIsNull(UUID userId);
 
 }

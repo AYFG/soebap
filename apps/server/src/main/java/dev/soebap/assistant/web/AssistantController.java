@@ -18,12 +18,15 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -79,6 +82,13 @@ class AssistantController {
 	@GetMapping("/conversations/{id}")
 	ConversationDetail conversation(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
 		return new ConversationDetail(service.conversation(user.userId(), id));
+	}
+
+	@Operation(operationId = "deleteConversation", summary = "대화 하나의 질문과 답을 지운다. 이미 없어도 204다")
+	@DeleteMapping("/conversations/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void deleteConversation(@AuthenticationPrincipal CurrentUser user, @PathVariable UUID id) {
+		service.deleteConversation(user.userId(), id);
 	}
 
 	@Operation(operationId = "getAssistantUsage", summary = "이번 달 사용량과 한도. 음식의 영양 추정 사용량도 함께 준다")

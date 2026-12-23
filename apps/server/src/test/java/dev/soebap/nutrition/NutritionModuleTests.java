@@ -48,14 +48,16 @@ class NutritionModuleTests {
 				Instant.parse("2030-01-28T03:20:00.500Z"), "가상의 메모"));
 		saved(meals, new NutritionMealData(MealSlot.BREAKFAST, MealStatus.SKIPPED, date, null, null));
 		saved(items, new NutritionMealItemData(meal, "닭가슴살", "1.5인분", 250, new BigDecimal("45.5"),
+				new BigDecimal("0.5"), new BigDecimal("5.4"),
 				FoodSource.AI_EDITED));
-		saved(items, new NutritionMealItemData(meal, "김치", "조금", null, null, FoodSource.MANUAL));
-		saved(savedFoods, new NutritionSavedFoodData("바나나", "1개", 100, new BigDecimal("1.0")));
+		saved(items, new NutritionMealItemData(meal, "김치", "조금", null, null, null, null, FoodSource.MANUAL));
+		saved(savedFoods, new NutritionSavedFoodData("바나나", "1개", 100, new BigDecimal("1.0"),
+				new BigDecimal("27.0"), new BigDecimal("0.3")));
 	}
 
 	@Test
 	void 끼니가_없는_음식은_거절한다() {
-		var orphan = new NutritionMealItemData(UUID.randomUUID(), "김치", "조금", null, null, FoodSource.MANUAL);
+		var orphan = new NutritionMealItemData(UUID.randomUUID(), "김치", "조금", null, null, null, null, FoodSource.MANUAL);
 		assertThatExceptionOfType(SyncRejectedException.class).isThrownBy(() -> saved(items, orphan))
 			.satisfies(ex -> assertThat(ex.code()).isEqualTo(RejectionCode.PARENT_NOT_FOUND));
 	}

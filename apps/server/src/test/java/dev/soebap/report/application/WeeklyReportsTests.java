@@ -49,7 +49,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 /** 업로드 → 이벤트 → 미리 계산 → 조회. 이벤트는 실제로 DB에 적고 다른 스레드에서 처리한다. */
-@ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES)
+@ApplicationModuleTest(mode = BootstrapMode.DIRECT_DEPENDENCIES, extraIncludes = "device")
 @Import(DatabaseConfiguration.class)
 class WeeklyReportsTests {
 
@@ -116,6 +116,8 @@ class WeeklyReportsTests {
 		WeekSummary week = stored(LAST_MONDAY);
 		assertThat(week.completeDays()).isEqualTo(3);
 		assertThat(week.avgKcal()).isEqualTo(2000.0 / 3);
+		assertThat(week.carbsFatDays()).isEqualTo(3);
+		assertThat(week.avgCarbsG()).isEqualTo(50.5);
 		assertThat(week.weightBeforeKg()).isEqualTo(70.3);
 		// 처리한 이벤트는 남지 않는다.
 		await().atMost(LIMIT).untilAsserted(() -> assertThat(events()).isZero());
@@ -170,10 +172,14 @@ class WeeklyReportsTests {
 		Instant uploadedAt = syncStatus.lastSyncedAt(user).orElseThrow();
 		builder.on(new RecordsUploaded(user, uploadedAt));
 		builder.on(new RecordsUploaded(user, uploadedAt.minusSeconds(60)));
-		builder.on(new RecordsUploaded(UUID.randomUUID(), uploadedAt));
+		// 기록을 모두 지운 사용자
+		UUID erased = UUID.randomUUID();
+		builder.on(new RecordsUploaded(erased, uploadedAt));
+		syncStatus.markSynced(UUID.randomUUID());
 		// 한 번에 하나씩 처리하므로, 마지막 것이 끝났으면 앞의 것도 끝났다.
 		await().atMost(LIMIT).untilAsserted(() -> verify(calculator).calculateAll(any(), any(), anyInt()));
 		verify(calculator, never()).calculateAll(eq(user), any(), anyInt());
+		verify(calculator, never()).calculateAll(eq(erased), any(), anyInt());
 	}
 
 	@Test
@@ -251,7 +257,7 @@ class WeeklyReportsTests {
 		UUID lunch = UUID.randomUUID();
 		meals.apply(user, record(lunch, new NutritionMealData(MealSlot.LUNCH, MealStatus.EATEN, date, null, null)));
 		items.apply(user, record(UUID.randomUUID(), new NutritionMealItemData(lunch, "가상의 음식", "1인분", kcal,
-				new BigDecimal(protein), FoodSource.AI)));
+				new BigDecimal(protein), new BigDecimal("50.5"), new BigDecimal("7.7"), FoodSource.AI)));
 	}
 
 	private void weight(LocalDate date, String kg) {

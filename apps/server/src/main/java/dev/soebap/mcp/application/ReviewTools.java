@@ -79,7 +79,8 @@ class ReviewTools {
 			description = """
 					한 주(월–일)의 운동 횟수, 볼륨, 유산소, 섭취량 평균, 체중 변화를 지난주와 함께 돌려준다. \
 					"이번 주 어땠어?" 같은 질문에 쓴다. 볼륨은 워밍업을 뺀 무게×횟수의 합(kg)이고, \
-					섭취량 평균은 기록이 완전한 날(completeDays)만으로 낸 값이다. warnings를 함께 전한다.""")
+					섭취량 평균은 기록이 완전한 날(completeDays)만으로 낸 값이다. \
+					탄수화물과 지방 평균은 그 가운데 두 값이 모두 적힌 날(carbsFatDays)만 쓰고, 없으면 비어 있다. warnings를 함께 전한다.""")
 	public WeeklyReview weeklyReview(@McpToolParam(required = false,
 			description = "보고 싶은 주에 들어 있는 아무 날짜(YYYY-MM-DD). 비우면 이번 주") String date) {
 		UUID userId = reader.userId();
@@ -123,9 +124,10 @@ class ReviewTools {
 			annotations = @McpAnnotations(title = "체중 추이", readOnlyHint = true, destructiveHint = false,
 					idempotentHint = true, openWorldHint = false),
 			description = """
-					체중 7일 평균의 추이를 같은 기간의 섭취량, 목표와 함께 돌려준다. "왜 체중이 안 빠지지?" 같은 질문에 쓴다. \
+					체중 7일 평균의 추이를 같은 기간의 섭취량, 목표와 함께 돌려준다. "왜 체중이 안 빠지지?"나 "체중이 잘 늘고 있어?" 같은 질문에 쓴다. \
 					하루 체중은 물과 음식으로 1–2kg씩 흔들리므로 7일 평균만 준다. 섭취량 평균은 기록이 완전한 날만으로 낸 값이고, \
-					aiEstimatedShare는 그 가운데 사진으로 추정한 칼로리의 비율이다. 빠진 날이 많으면 결론을 단정하지 않는다.""")
+					aiEstimatedShare는 그 가운데 AI로 추정한 칼로리의 비율이다. \
+					targetLossPerWeekKg는 한 주에 줄일 체중이고 음수면 늘리는 목표다. 목표 체중 없이 칼로리만 정했으면 비어 있다. 빠진 날이 많으면 결론을 단정하지 않는다.""")
 	public WeightTrend weightTrend(
 			@McpToolParam(required = false, description = "첫날(YYYY-MM-DD). 비우면 to까지 28일") String from,
 			@McpToolParam(required = false, description = "마지막 날(YYYY-MM-DD). 비우면 오늘. 최대 180일") String to) {

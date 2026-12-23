@@ -13,9 +13,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class BodyReports {
 
-	/** @param startDate 이 목표를 적용하기 시작한 날 */
+	/**
+	 * 칼로리 말고는 정하지 않았으면 {@code null}
+	 * @param startDate 이 목표를 적용하기 시작한 날
+	 * @param weeklyLossKg 늘리는 목표면 음수
+	 */
 	public record Goal(LocalDate startDate, BigDecimal targetWeightKg, BigDecimal weeklyLossKg, int kcal,
-			int proteinG) {
+			Integer proteinG) {
 	}
 
 	private final BodyQueries queries;

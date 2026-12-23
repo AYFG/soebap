@@ -43,6 +43,10 @@ public class TestClient {
 		return send(stopAtRedirect, request(path, null).GET());
 	}
 
+	public HttpResponse<String> delete(String path, String token) {
+		return send(request(path, token).DELETE());
+	}
+
 	public HttpResponse<String> postJson(String path, String token, String json) {
 		return send(request(path, token).header("Content-Type", "application/json").POST(BodyPublishers.ofString(json)));
 	}
