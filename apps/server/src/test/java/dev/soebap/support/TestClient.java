@@ -68,6 +68,15 @@ public class TestClient {
 		return find(CODE, submitForm("/connect", "/connect/pairing-code", "").body());
 	}
 
+	/** 시험용 계정으로 휴대폰을 등록하고 기기 토큰을 받는다. 앞서 등록한 휴대폰은 끊긴다. */
+	public String pair() {
+		login("tester", "test-only-long-password");
+		String body = postJson("/api/v1/devices/pair", null,
+				"{\"code\":\"%s\",\"deviceName\":\"시험용\"}".formatted(issuePairingCode()))
+			.body();
+		return Fixtures.MAPPER.readTree(body).required("deviceToken").stringValue();
+	}
+
 	/** 리다이렉트를 따라가지 않고 양식을 보낸다. 다른 사이트로 돌아가는 주소를 확인할 때 쓴다. */
 	public HttpResponse<String> postForm(String path, String fields) {
 		return send(stopAtRedirect, request(path, null).header("Content-Type", "application/x-www-form-urlencoded")
