@@ -570,18 +570,18 @@
             "format" : "int32"
           },
           "kcal" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다"
+            "description" : "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null"
           },
           "proteinG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "carbsG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "fatG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           }
         },
         "required" : [ "grams", "name" ]
@@ -653,6 +653,28 @@
         },
         "required" : [ "conversationId", "id", "question" ]
       },
+      "MealSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "말하지 않았으면 질문한 날"
+          },
+          "slot" : {
+            "type" : [ "string", "null" ],
+            "description" : "말하지 않아 알 수 없으면 null. 앱에서 고르게 한다",
+            "enum" : [ "BREAKFAST", "LUNCH", "DINNER", "SNACK", null ]
+          },
+          "foods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SuggestedFood"
+            }
+          }
+        },
+        "required" : [ "date", "foods" ]
+      },
       "Question" : {
         "type" : "object",
         "properties" : {
@@ -678,9 +700,48 @@
           "askedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "mealSuggestions" : {
+            "type" : "array",
+            "description" : "먹은 음식을 말했을 때만 있다. 저장한 것이 아니므로 사용자가 확인하면 앱이 저장한다",
+            "items" : {
+              "$ref" : "#/components/schemas/MealSuggestion"
+            }
           }
         },
         "required" : [ "askedAt", "conversationId", "id", "question", "status" ]
+      },
+      "SuggestedFood" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "1–9999"
+          },
+          "gramsEstimated" : {
+            "type" : "boolean",
+            "description" : "중량을 말하지 않아 흔한 양으로 짐작했으면 true"
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "중량 전체의 값. 추정하지 못했으면 네 값이 모두 null"
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ]
+          },
+          "carbsG" : {
+            "type" : [ "number", "null" ]
+          },
+          "fatG" : {
+            "type" : [ "number", "null" ]
+          }
+        },
+        "required" : [ "grams", "gramsEstimated", "name" ]
       },
       "SnapshotPage" : {
         "type" : "object",
@@ -1512,7 +1573,7 @@
           },
           "sex" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "MALE", "FEMALE" ]
+            "enum" : [ "MALE", "FEMALE", null ]
           },
           "heightCm" : {
             "type" : [ "number", "null" ],
@@ -1528,7 +1589,7 @@
           },
           "activity" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "LOW", "NORMAL", "HIGH" ]
+            "enum" : [ "LOW", "NORMAL", "HIGH", null ]
           }
         },
         "required" : [ "kcal", "startDate" ]
@@ -1606,13 +1667,13 @@
       "Problem" : {
         "type" : "object",
         "properties" : {
+          "code" : {
+            "type" : "string"
+          },
           "status" : {
             "type" : "integer"
           },
           "detail" : {
-            "type" : "string"
-          },
-          "code" : {
             "type" : "string"
           }
         },
