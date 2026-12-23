@@ -3,7 +3,7 @@ import { Keyboard, View } from 'react-native';
 
 import { describeFood, describeNutrition, MEAL_SLOT_LABELS, sumFoods } from '@/entities/meal';
 import { updateSuggestion, type MealSuggestion } from '@/entities/question';
-import { findAddedAt, logSuggestion, SlotPicker, type SuggestionRef } from '@/features/log-meal';
+import { findAddedAt, findAddedElsewhere, logSuggestion, SlotPicker, type SuggestionRef } from '@/features/log-meal';
 import { formatDate, useToday } from '@/shared/lib';
 import { Button, showUndo, Txt } from '@/shared/ui';
 
@@ -79,13 +79,21 @@ export function AddButtons({ target, suggestion: { date, slot, foods }, place, o
       </View>
     );
   }
+  const elsewhere = slot === null ? null : findAddedElsewhere(target, { date, slot, foods });
   return (
-    <Button
-      label={foods.length === 0 ? '음식을 추가하세요' : slot === null ? '끼니를 고르세요' : '기록에 넣기'}
-      variant="solid"
-      className="mt-3"
-      disabled={slot === null || foods.length === 0}
-      onPress={() => add(false)}
-    />
+    <>
+      {elsewhere ? (
+        <Txt className="mt-3 text-sm text-muted">
+          {`이 대화에서 ${elsewhere.date === date ? '' : `${formatDate(elsewhere.date)} `}${MEAL_SLOT_LABELS[elsewhere.slot]}에 같은 음식을 이미 넣었습니다. 고쳐 말한 것이면 식단에서 그 음식을 지우세요.`}
+        </Txt>
+      ) : null}
+      <Button
+        label={foods.length === 0 ? '음식을 추가하세요' : slot === null ? '끼니를 고르세요' : '기록에 넣기'}
+        variant="solid"
+        className="mt-3"
+        disabled={slot === null || foods.length === 0}
+        onPress={() => add(false)}
+      />
+    </>
   );
 }

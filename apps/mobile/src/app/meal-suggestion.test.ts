@@ -1,6 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import { findMeal, listMealItems, NUTRIENTS } from '@/entities/meal';
+import { createMeal, createMealItem, findMeal, listDayMeals, listMealItems, NUTRIENTS } from '@/entities/meal';
 import { getQuestion, listQuestions, updateSuggestion } from '@/entities/question';
 import { forgetConnection, saveConnection } from '@/entities/server-connection';
 import { ask, resumeQuestion, useAskState } from '@/features/ask-question';
@@ -9,7 +10,7 @@ import { db, migrateDatabase, schema } from '@/shared/db';
 
 import { estimatedCells, fillEstimate, setGrams, setNutrient, startDraft } from '../features/log-meal/model/food-draft';
 import { editedSource, removeFood } from '../features/log-meal/model/log-meal';
-import { findAddedAt, logSuggestion } from '../features/log-meal/model/log-suggestion';
+import { findAddedAt, findAddedElsewhere, logSuggestion } from '../features/log-meal/model/log-suggestion';
 import { describeEstimated } from '../pages/ask/model/estimated';
 
 type Suggested = NonNullable<Answered['mealSuggestions']>[number];
@@ -163,4 +164,39 @@ test('제안을 고치면 직접 적은 칸은 추정한 값에서 빠지고, �
   expect(estimatedCells(setNutrient(draft, 'proteinG', '7'), before)).toEqual(['fatG']);
   const filled = fillEstimate(draft, { name: '빵', grams: 100 }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1 });
   expect(estimatedCells(filled, before)).toEqual(['proteinG', 'carbsG', 'fatG']);
+});
+
+test('같은 끼니가 두 줄인 날에도 바꾼 것을 되돌리면 원래 음식이 돌아온다', async () => {
+  const shown = () => listDayMeals(DATE).find((m) => m.slot === 'LUNCH')!.items.map((i) => i.name).sort();
+  const before = await receive([lunch]);
+  logSuggestion(at(before), { replace: false });
+  // 다른 휴대폰의 점심이 들어와 먼저 찾는 끼니가 된다.
+  const other = createMeal({ date: DATE, slot: 'LUNCH', status: 'EATEN', eatenAt: null });
+  db.update(schema.nutritionMeal).set({ id: '00000000-0000-7000-8000-000000000001' }).where(eq(schema.nutritionMeal.id, other)).run();
+  createMealItem('00000000-0000-7000-8000-000000000001', { name: '김밥', amount: '1줄', kcal: 480, proteinG: null, carbsG: null, fatG: null });
+  const all = ['김밥', '닭가슴살', '흰쌀밥'];
+  expect(shown()).toEqual(all);
+
+  const after = await receive([{ ...lunch, foods: [chicken] }]);
+  const undo = logSuggestion(at(after), { replace: true })!;
+  expect(shown()).toEqual(['김밥', '닭가슴살']);
+  undo();
+  expect(shown()).toEqual(all);
+  expect([stateOf(before), stateOf(after)]).toEqual(['ADDED', null]);
+  // 다시 바꿔도 같다.
+  expect(findAddedAt(at(after), DATE, 'LUNCH')[0]!.liveIds).toHaveLength(2);
+  logSuggestion(at(after), { replace: true });
+  expect(shown()).toEqual(['김밥', '닭가슴살']);
+});
+
+test('끼니를 고쳐 말하면 같은 음식을 넣은 다른 끼니를 알린다', async () => {
+  const before = await receive([lunch, { ...lunch, slot: 'BREAKFAST' }]);
+  const suggestionOf = (id: string, i = 0) => getQuestion(id)!.mealSuggestions![i]!;
+  logSuggestion(at(before), { replace: false });
+  // 한 답에서 끼니마다 온 같은 음식은 고쳐 말한 것이 아니다.
+  expect(findAddedElsewhere(at(before, 1), suggestionOf(before, 1))).toBeNull();
+  const after = await receive([{ ...lunch, slot: 'DINNER', foods: [chicken] }, { ...lunch, slot: 'DINNER', foods: [{ ...chicken, name: '두부' }] }, lunch]);
+  expect([0, 1, 2].map((i) => findAddedElsewhere(at(after, i), suggestionOf(after, i)))).toEqual([{ date: DATE, slot: 'LUNCH' }, null, null]);
+  for (const item of listMealItems(findMeal(DATE, 'LUNCH')!.id)) removeFood(item.id);
+  expect(findAddedElsewhere(at(after), suggestionOf(after))).toBeNull();
 });
