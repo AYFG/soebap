@@ -1,11 +1,15 @@
 package dev.soebap.assistant.application;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.IntStream;
 
 import dev.soebap.assistant.application.MealSuggestion.SuggestedFood;
 import dev.soebap.nutrition.api.FoodEstimates;
@@ -26,13 +30,41 @@ public class MealSuggester {
 	/** 한 끼의 수가 아니라 한 번에 추정할 수 있는 수 */
 	private static final int MAX_FOODS = 20;
 
+	private static final BigDecimal MAX_KCAL = new BigDecimal("20000");
+
+	private static final BigDecimal MAX_NUTRIENT = new BigDecimal("999.9");
+
+	private static final Nutrition NOTHING = new Nutrition(null, null, null, null);
+
 	private record Input(List<Meal> meals) {
 	}
 
 	private record Meal(String date, MealSlot slot, List<Item> foods) {
 	}
 
-	private record Item(String name, Integer grams, Boolean gramsEstimated) {
+	/** 영양은 사용자가 말했을 때만 있다. */
+	private record Item(String name, Integer grams, Boolean gramsEstimated, BigDecimal kcal, BigDecimal proteinG,
+			BigDecimal carbsG, BigDecimal fatG) {
+
+		boolean needsEstimate() {
+			return kcal == null || proteinG == null || carbsG == null || fatG == null;
+		}
+
+		List<String> stated() {
+			List<String> names = new ArrayList<>();
+			for (Map.Entry<String, BigDecimal> each : List.of(entry("kcal", kcal), entry("proteinG", proteinG),
+					entry("carbsG", carbsG), entry("fatG", fatG))) {
+				if (each.getValue() != null) {
+					names.add(each.getKey());
+				}
+			}
+			return names;
+		}
+
+		private static Map.Entry<String, BigDecimal> entry(String name, BigDecimal value) {
+			return new AbstractMap.SimpleEntry<>(name, value);
+		}
+
 	}
 
 	private final FoodEstimates estimates;
@@ -51,10 +83,11 @@ public class MealSuggester {
 		List<Item> items = meals.stream().flatMap(meal -> meal.foods().stream()).toList();
 		require(items.size() <= MAX_FOODS, "음식은 모두 합쳐 " + MAX_FOODS + "개까지입니다");
 
-		List<Nutrition> nutrition = estimates.estimateIfPossible(userId,
-				items.stream().map(item -> new Food(item.name().strip(), item.grams())).toList());
-		List<SuggestedFood> foods = IntStream.range(0, items.size())
-			.mapToObj(i -> toFood(items.get(i), nutrition.get(i)))
+		List<Item> unknown = items.stream().filter(Item::needsEstimate).toList();
+		Iterator<Nutrition> estimated = (unknown.isEmpty() ? List.<Nutrition>of() : estimates.estimateIfPossible(userId,
+				unknown.stream().map(item -> new Food(item.name().strip(), item.grams())).toList())).iterator();
+		List<SuggestedFood> foods = items.stream()
+			.map(item -> toFood(item, item.needsEstimate() ? estimated.next() : NOTHING))
 			.toList();
 		int[] next = { 0 };
 		return meals.stream().map(meal -> {
@@ -90,7 +123,14 @@ public class MealSuggester {
 					"name은 1–100자입니다");
 			require(item.grams() != null && item.grams() >= 1 && item.grams() <= 9999, "grams는 1–9999의 정수입니다");
 			require(item.gramsEstimated() != null, "gramsEstimated가 필요합니다");
+			require(isBetween(item.kcal(), MAX_KCAL), "kcal은 0–" + MAX_KCAL + "입니다");
+			require(isBetween(item.proteinG(), MAX_NUTRIENT) && isBetween(item.carbsG(), MAX_NUTRIENT)
+					&& isBetween(item.fatG(), MAX_NUTRIENT), "proteinG, carbsG, fatG는 0–" + MAX_NUTRIENT + "입니다");
 		}
+	}
+
+	private static boolean isBetween(BigDecimal value, BigDecimal max) {
+		return value == null || (value.signum() >= 0 && value.compareTo(max) <= 0);
 	}
 
 	private static void require(boolean valid, String message) {
@@ -100,8 +140,17 @@ public class MealSuggester {
 	}
 
 	private static SuggestedFood toFood(Item item, Nutrition nutrition) {
-		return new SuggestedFood(item.name().strip(), item.grams(), item.gramsEstimated(), nutrition.kcal(),
-				nutrition.proteinG(), nutrition.carbsG(), nutrition.fatG());
+		Integer kcal = nutrition.kcal();
+		if (item.kcal() != null) {
+			kcal = item.kcal().setScale(0, RoundingMode.HALF_UP).intValueExact();
+		}
+		return new SuggestedFood(item.name().strip(), item.grams(), item.gramsEstimated(), kcal,
+				stated(item.proteinG(), nutrition.proteinG()), stated(item.carbsG(), nutrition.carbsG()),
+				stated(item.fatG(), nutrition.fatG()), item.stated());
+	}
+
+	private static BigDecimal stated(BigDecimal value, BigDecimal estimated) {
+		return (value != null) ? value.setScale(1, RoundingMode.HALF_UP) : estimated;
 	}
 
 }

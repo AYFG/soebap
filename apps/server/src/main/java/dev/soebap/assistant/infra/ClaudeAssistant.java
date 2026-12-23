@@ -81,6 +81,10 @@ class ClaudeAssistant implements AssistantModel {
 			마크다운의 제목, 표, 굵은 글씨는 쓰지 않고, 나열이 필요하면 "- "로 시작하는 줄을 씁니다. \
 			도구 이름이나 필드 이름은 답에 쓰지 않습니다.""";
 
+	private static Map<String, Object> stated(String name) {
+		return Map.of("type", "number", "description", "사용자가 말한 " + name + ". 먹은 전체의 값. 말하지 않았으면 뺀다. 짐작하지 않는다");
+	}
+
 	private static final String SUGGEST_MEALS = "suggest_meals";
 
 	private static final Tool SUGGEST_MEALS_TOOL = toTool(new ReadTool(SUGGEST_MEALS, """
@@ -97,7 +101,8 @@ class ClaudeAssistant implements AssistantModel {
 							"foods",
 							Map.of("type", "array", "items", Map.of("type", "object", "required",
 									List.of("name", "grams", "gramsEstimated"), "properties",
-									Map.of("name",
+									Map.of("kcal", stated("칼로리(kcal)"), "proteinG", stated("단백질(g)"), "carbsG", stated("탄수화물(g)"),
+											"fatG", stated("지방(g)"), "name",
 											Map.of("type", "string", "description", "음식 이름만. 양과 \"먹었다\" 같은 말은 뺀다"),
 											"grams",
 											Map.of("type", "integer", "description",

@@ -411,10 +411,10 @@ class AssistantTests {
 		HttpResponse<String> response = ask(id, "점심에 닭가슴살 150g 먹었어");
 		assertThat(json(response).required("mealSuggestions")).isEqualTo(Fixtures.MAPPER.readTree("""
 				[{"date":"%s","slot":"LUNCH","foods":[
-				  {"name":"닭가슴살","grams":150,"gramsEstimated":false,"kcal":180,"proteinG":34.5,"carbsG":0.0,"fatG":3.9},
-				  {"name":"알 수 없는 것","grams":200,"gramsEstimated":true,"kcal":null,"proteinG":null,"carbsG":null,"fatG":null}]},
+				  {"name":"닭가슴살","grams":150,"gramsEstimated":false,"kcal":180,"proteinG":34.5,"carbsG":0.0,"fatG":3.9,"statedValues":[]},
+				  {"name":"알 수 없는 것","grams":200,"gramsEstimated":true,"kcal":null,"proteinG":null,"carbsG":null,"fatG":null,"statedValues":[]}]},
 				 {"date":"2020-01-01","slot":null,"foods":[
-				  {"name":"닭가슴살","grams":100,"gramsEstimated":true,"kcal":120,"proteinG":23.0,"carbsG":0.0,"fatG":2.6}]}]"""
+				  {"name":"닭가슴살","grams":100,"gramsEstimated":true,"kcal":120,"proteinG":23.0,"carbsG":0.0,"fatG":2.6,"statedValues":[]}]}]"""
 			.formatted(today)));
 		assertThat(CLAUDE.requests().getLast().at("/messages/2/content/0/content").stringValue()).contains("34.5");
 
@@ -422,6 +422,23 @@ class AssistantTests {
 		assertThat(json(phone.get(PATH + "/conversations/" + conversation, token)).at("/questions/0/mealSuggestions"))
 			.isEqualTo(json(response).required("mealSuggestions"));
 		assertThat(jdbc.sql("select count(*) from nutrition_meal").query(Integer.class).single()).isZero();
+	}
+
+	@Test
+	void 직접_말한_영양은_그대로_쓰고_나머지만_추정한다() {
+		CLAUDE.thenTools(FakeClaude.toolUse("toolu_1", "suggest_meals", """
+				{"meals":[{"date":"2020-01-01","slot":"SNACK","foods":[
+				{"name":"가상의 빵","grams":100,"gramsEstimated":true,"kcal":200.4},
+				{"name":"가상의 음료","grams":300,"gramsEstimated":false,"kcal":90,"proteinG":20,"carbsG":1.25,"fatG":0},
+				{"name":"가상의 떡","grams":50,"gramsEstimated":true}]}]}""")).thenText("""
+				{"foods":[{"no":1,"known":true,"kcal":300,"protein_g":9,"carbs_g":50,"fat_g":4},
+				{"no":2,"known":true,"kcal":200,"protein_g":4,"carbs_g":44,"fat_g":1}]}""").thenText("제안했습니다.");
+		assertThat(json(ask(newId(), "200kcal짜리 빵 먹었어")).at("/mealSuggestions/0/foods"))
+			.isEqualTo(Fixtures.MAPPER.readTree("""
+					[{"name":"가상의 빵","grams":100,"gramsEstimated":true,"kcal":200,"proteinG":9.0,"carbsG":50.0,"fatG":4.0,"statedValues":["kcal"]},
+					 {"name":"가상의 음료","grams":300,"gramsEstimated":false,"kcal":90,"proteinG":20.0,"carbsG":1.3,"fatG":0.0,"statedValues":["kcal","proteinG","carbsG","fatG"]},
+					 {"name":"가상의 떡","grams":50,"gramsEstimated":true,"kcal":100,"proteinG":2.0,"carbsG":22.0,"fatG":0.5,"statedValues":[]}]"""));
+		assertThat(CLAUDE.requests().get(1).at("/messages/0/content").stringValue()).contains("빵", "떡").doesNotContain("음료");
 	}
 
 	@Test
@@ -434,6 +451,9 @@ class AssistantTests {
 					FakeClaude.toolUse("t3", "suggest_meals", meal.formatted("어제", "\"LUNCH\"", food.formatted(1))),
 					FakeClaude.toolUse("t4", "suggest_meals", meal.formatted("2020-01-01", "\"BRUNCH\"", food.formatted(1))),
 					FakeClaude.toolUse("t5", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"", food.formatted(0))),
+					FakeClaude.toolUse("t0", "suggest_meals",
+							meal.formatted("2020-01-01", "\"LUNCH\"",
+									"{\"name\":\"가상의 죽\",\"grams\":1,\"gramsEstimated\":true,\"fatG\":1000}")),
 					FakeClaude.toolUse("t6", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"", "")),
 					FakeClaude.toolUse("t7", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"",
 							String.join(",", java.util.Collections.nCopies(21, food.formatted(1))))))
@@ -443,7 +463,7 @@ class AssistantTests {
 			.thenError(529, "overloaded_error")
 			.thenText("제안했습니다.");
 		JsonNode question = json(ask(newId(), "죽 먹었어"));
-		assertThat(CLAUDE.requests().get(1).at("/messages/2/content")).hasSize(7)
+		assertThat(CLAUDE.requests().get(1).at("/messages/2/content")).hasSize(8)
 			.allSatisfy(result -> assertThat(result.required("is_error").booleanValue()).isTrue());
 		// 영양을 추정하지 못해도 제안은 한다.
 		JsonNode suggested = question.at("/mealSuggestions/0/foods/0");
