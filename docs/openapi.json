@@ -814,6 +814,7 @@
       },
       "WorkoutExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -830,6 +831,8 @@
           },
           "barWeightKg" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 0
           },
           "restSeconds" : {
@@ -840,6 +843,8 @@
           },
           "incrementKg" : {
             "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 0.01
           }
         },
@@ -872,6 +877,7 @@
       },
       "WorkoutRoutineData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -913,6 +919,7 @@
       },
       "WorkoutRoutineExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "routineId" : {
             "type" : "string",
@@ -975,6 +982,7 @@
       },
       "WorkoutSessionData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "routineId" : {
             "type" : [ "string", "null" ],
@@ -1025,6 +1033,7 @@
       },
       "WorkoutSessionExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "sessionId" : {
             "type" : "string",
@@ -1091,6 +1100,7 @@
       },
       "WorkoutSetData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "sessionExerciseId" : {
             "type" : "string",
@@ -1103,7 +1113,10 @@
             "minimum" : 1
           },
           "weightKg" : {
-            "type" : "number"
+            "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
+            "minimum" : -999.99
           },
           "reps" : {
             "type" : "integer",
@@ -1154,6 +1167,7 @@
       },
       "WorkoutCardioData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "kind" : {
             "type" : "string",
@@ -1177,14 +1191,20 @@
           },
           "speedLevel" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "incline" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "resistance" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "sessionId" : {
@@ -1221,6 +1241,7 @@
       },
       "NutritionMealData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "slot" : {
             "type" : "string",
@@ -1273,6 +1294,7 @@
       },
       "NutritionMealItemData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "mealId" : {
             "type" : "string",
@@ -1296,14 +1318,20 @@
           },
           "proteinG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "carbsG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "fatG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "source" : {
@@ -1340,6 +1368,7 @@
       },
       "NutritionSavedFoodData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -1359,14 +1388,20 @@
           },
           "proteinG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "carbsG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "fatG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           }
         },
@@ -1399,6 +1434,7 @@
       },
       "BodyWeightData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "date" : {
             "type" : "string",
@@ -1406,6 +1442,8 @@
           },
           "weightKg" : {
             "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 1
           },
           "measuredAt" : {
@@ -1442,6 +1480,7 @@
       },
       "BodyGoalData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "startDate" : {
             "type" : "string",
@@ -1449,10 +1488,15 @@
           },
           "targetWeightKg" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 1
           },
           "weeklyLossKg" : {
-            "type" : [ "number", "null" ]
+            "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 99.99,
+            "minimum" : -99.99
           },
           "kcal" : {
             "type" : "integer",
@@ -1472,6 +1516,7 @@
           },
           "heightCm" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
             "maximum" : 299.9,
             "minimum" : 1
           },
@@ -1561,13 +1606,13 @@
       "Problem" : {
         "type" : "object",
         "properties" : {
-          "code" : {
-            "type" : "string"
-          },
           "status" : {
             "type" : "integer"
           },
           "detail" : {
+            "type" : "string"
+          },
+          "code" : {
             "type" : "string"
           }
         },
