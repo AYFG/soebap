@@ -4,7 +4,7 @@ import { createExercise, findSameName, listExercises, listHiddenExercises, seedE
 import { createRoutine, getNextRoutineId, listRoutines } from '@/entities/routine';
 import { getActiveWorkout, listPastSessions, updateSession } from '@/entities/workout';
 import { forgetConnection, saveConnection } from '@/entities/server-connection';
-import { ArchiveError, listPending, markUploaded } from '@/entities/sync-record';
+import { ArchiveError, listPending, markUploaded, readArchive } from '@/entities/sync-record';
 import { addPastWorkout } from '@/features/add-past-workout';
 import { getExerciseHistory } from '@/entities/workout-set';
 import { listBodyWeights } from '@/entities/body-weight';
@@ -168,12 +168,13 @@ test('망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아
     expect(error, `${cases.findIndex(([c]) => c === text)}`).toBeInstanceOf(ArchiveError);
     expect((error as ArchiveError).reason).toBe(reason);
   }
-  // 값은 맞지만 상위 기록이 없으면 저장하다가 모두 되돌린다.
+  // 값은 맞지만 상위 기록이 없으면 묻기 전에 거절하고, 그대로 저장하려 해도 모두 되돌린다.
   disk.text = broken((f) => (f.records = f.records.filter((r) => r.type !== 'workout_session')));
   wipe();
   seedExercises();
   const seeded = total();
-  await expect(pull()).rejects.toThrow();
+  await expect(pickRecords()).rejects.toMatchObject({ reason: 'INVALID' });
+  expect(() => importRecords(readArchive(disk.text!))).toThrow();
   expect(total()).toBe(seeded);
   expect(before.flat().length).toBeGreaterThan(0);
 });
@@ -185,6 +186,59 @@ async function pullTwice() {
   expect(await pull()).toBe(0);
   expect(rows()).toEqual(once);
 }
+
+test('없는 종목을 가리키는 파일은 거절하고, 상위 기록이 이 휴대폰에 있으면 받는다', async () => {
+  fill();
+  await exportRecords('APP');
+  const file = JSON.parse(disk.text!) as { records: { type: string; data: Record<string, unknown> }[] };
+  disk.text = JSON.stringify({ ...file, records: file.records.filter((r) => r.type === 'workout_set') });
+  expect(await pull()).toBe(0);
+  file.records.find((r) => r.type === 'workout_set')!.data.sessionExerciseId = '00000000-0000-7000-8000-000000000000';
+  disk.text = JSON.stringify(file);
+  await expect(pickRecords()).rejects.toMatchObject({ reason: 'INVALID' });
+});
+
+/** 기본 종목 둘의 이름을 바꾼 파일을 만들고, 새로 설치한 상태로 돌아간다. */
+async function exportRenamed() {
+  seedExercises();
+  for (const [from, to] of [['랫풀다운', '가상 풀다운'], ['딥스', '가상 딥스']]) updateRow(s.workoutExercise, findSameName(from!)!.id, { name: to });
+  await exportRecords('APP');
+  const before = rows();
+  wipe();
+  seedExercises();
+  return before;
+}
+
+test('이름을 바꾼 기본 종목을 가져오면 원래 이름의 종목이 남지 않는다', async () => {
+  const before = await exportRenamed();
+  await pullTwice();
+  expect(rows()).toEqual(before);
+});
+
+test('원래 이름의 기본 종목도 이 휴대폰에서 쓰거나 고쳤거나 직접 만든 것이면 남긴다', async () => {
+  await exportRenamed();
+  createRoutine([findSameName('랫풀다운')!.id]);
+  updateRow(s.workoutExercise, findSameName('딥스')!.id, { restSeconds: 90 });
+  createExercise({ name: '가상 종목', bodyPart: 'BACK', equipment: 'OTHER' });
+  await pullTwice();
+  expect(listExercises()).toHaveLength(38);
+});
+
+test('기본 종목이 다 들어 있지 않은 파일은 이 휴대폰의 기본 종목을 없애지 않는다', async () => {
+  createExercise({ name: '가상 종목', bodyPart: 'BACK', equipment: 'OTHER' });
+  await exportRecords('APP');
+  wipe();
+  seedExercises();
+  await pullTwice();
+  expect(listExercises()).toHaveLength(36);
+});
+
+test('서버에 있을 수 있으면 원래 이름의 기본 종목을 지웠다고 적는다', async () => {
+  await exportRenamed();
+  saveConnection({ url: 'https://soebap.example', token: 't' });
+  await pullTwice();
+  expect([listExercises().length, db.select().from(s.workoutExercise).all().length]).toEqual([35, 70]);
+});
 
 test('이미 기록한 휴대폰에서 가져오면 이름이 같은 종목은 하나가 되고 기록이 이어진다', async () => {
   const bench = () => listExercises().find((e) => e.name === '벤치프레스')!;

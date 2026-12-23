@@ -1,5 +1,6 @@
 import { eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 
+import { DEFAULT_EXERCISES } from '@/entities/exercise/@x/sync-record';
 import { db, schema, updateRow } from '@/shared/db';
 import { nameKey } from '@/shared/lib/name';
 
@@ -74,6 +75,24 @@ function unifyExercises({ incoming, onServer }: Options): void {
       if (!other.deleted) updateRow(workoutExercise, other.id, { deleted: true });
     }
     if (hidden !== kept!.deleted) updateRow(workoutExercise, kept!.id, { deleted: hidden });
+  }
+  removeSpareDefaults(used, { incoming, onServer });
+}
+
+/**
+ * 받은 기록에 그쪽 앱의 기본 종목이 다 있으면, 이 휴대폰이 스스로 넣고 손대지 않은 기본 종목은 필요 없다.
+ * 이름이 같은 것은 앞에서 모았으므로, 그쪽에서 이름을 바꾼 종목의 원래 이름만 남아 있다.
+ */
+function removeSpareDefaults(used: ReadonlySet<string>, { incoming, onServer }: Options): void {
+  const rows = db.select().from(workoutExercise).all();
+  // 종목은 숨겨도 줄이 남으므로, 앱이 내보낸 것이면 기본 종목 수보다 적을 수 없다.
+  if (rows.filter((e) => incoming.has(e.id)).length < DEFAULT_EXERCISES.length) return;
+  const isDefault = (e: (typeof rows)[number]) =>
+    DEFAULT_EXERCISES.some(([bodyPart, equipment, name]) => e.name === name && e.bodyPart === bodyPart && e.equipment === equipment);
+  for (const e of rows) {
+    if (incoming.has(e.id) || used.has(e.id) || e.deleted || e.revision > 1 || !isDefault(e)) continue;
+    if (onServer(e)) updateRow(workoutExercise, e.id, { deleted: true });
+    else db.delete(workoutExercise).where(eq(workoutExercise.id, e.id)).run();
   }
 }
 

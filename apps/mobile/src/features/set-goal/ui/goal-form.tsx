@@ -63,6 +63,11 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
               <Button label={`+${KCAL_STEP}`} variant="line" className="flex-1" onPress={() => set({ kcal: kcal + KCAL_STEP })} />
             </View>
             <Suggested value={suggestion.kcal} unit="kcal" differs={kcal !== suggestion.kcal} onApply={() => set({ kcal: null })} />
+            {weightKg === null ? (
+              <Txt className="mt-2 text-muted">
+                최근 7일 안에 적은 체중이 없어 제안을 계산하지 못했습니다. 방향을 바꿔도 칼로리는 그대로이니, 체중을 적은 뒤 제안을 확인하세요.
+              </Txt>
+            ) : null}
           </>
         )}
         {proteinG === null ? null : (
