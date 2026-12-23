@@ -1,11 +1,11 @@
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 
-import { listExercises, seedExercises } from '@/entities/exercise';
+import { getExercise, listExercises, seedExercises } from '@/entities/exercise';
 import { createRoutine, deleteRoutine } from '@/entities/routine';
 import { getActiveWorkout, getSummary, getWorkout, listPastSessions } from '@/entities/workout';
 import { getExerciseHistory, getSet, listWorkSets, updateSet } from '@/entities/workout-set';
 import { addPastWorkout } from '@/features/add-past-workout';
-import { addPastExercises, addPastSet, removePastExercise, removePastSet, swapPastExercise } from '@/features/edit-past-workout';
+import { addPastExercises, addPastSet, removePastExercise, removePastSet, setsToReweigh, swapPastExercise } from '@/features/edit-past-workout';
 import { startWorkout } from '@/features/start-workout';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -74,6 +74,8 @@ test('종목을 빼거나 마지막 세트를 지우면 세트 없는 종목이 
   const before = sets(DAY);
   const undoRemove = removePastExercise(items(DAY)[0]!);
   expect(items(DAY)).toEqual([]);
+  // 딸린 세트도 지웠다고 올려야 서버에 남지 않는다.
+  expect(db.select().from(schema.workoutSet).all().every((s) => s.deleted)).toBe(true);
   undoRemove();
   expect(sets(DAY)).toEqual(before);
 
@@ -97,4 +99,24 @@ test('운동하는 중에 루틴을 지운 지난 운동을 고쳐도 지금 운
   removePastExercise(items(DAY)[0]!);
   expect(getActiveWorkout()).toEqual(active);
   expect(sets(DAY)).toEqual([['풀업', '0x8']]);
+});
+
+test('음수 무게가 있으면 맨몸이 아닌 종목으로는 무게를 다시 적어야 바꾸고, 되돌리면 무게도 돌아온다', () => {
+  const [pullUp, bench] = [idOf('풀업'), idOf('벤치프레스')];
+  swapPastExercise(items(DAY)[0]!, pullUp);
+  const [first, second] = items(DAY)[0]!.sets;
+  updateSet(first!.id, { weightKg: -10 });
+  const item = items(DAY)[0]!;
+  expect(setsToReweigh(item, getExercise(bench)).map((s) => s.id)).toEqual([first!.id]);
+  expect(setsToReweigh(item, getExercise(idOf('딥스')))).toEqual([]);
+  expect(() => swapPastExercise(item, bench)).toThrow();
+  expect(() => swapPastExercise(item, bench, { [first!.id]: -5 })).toThrow();
+  expect(() => swapPastExercise(item, bench, { [second!.id]: 5 })).toThrow();
+  expect(sets(DAY)).toEqual([['풀업', '-10x10', '60x9']]);
+  const undo = swapPastExercise(item, bench, { [first!.id]: 50 });
+  expect(sets(DAY)).toEqual([['벤치프레스', '50x10', '60x9']]);
+  undo();
+  expect(sets(DAY)).toEqual([['풀업', '-10x10', '60x9']]);
+  swapPastExercise(item, idOf('딥스'));
+  expect(sets(DAY)).toEqual([['딥스', '-10x10', '60x9']]);
 });

@@ -1,3 +1,4 @@
+import { getExercise, type Exercise } from '@/entities/exercise';
 import { NEW_EXERCISE_TARGET } from '@/entities/routine';
 import { addSessionExercise, listSessionExercises, updateSessionExercise, type SessionExercise, type WorkoutSession } from '@/entities/workout';
 import { addSet, getExerciseHistory, prefillReps, prefillWarmup, prefillWeight, removeSet, updateSet, type WorkoutSet } from '@/entities/workout-set';
@@ -39,10 +40,24 @@ export function addPastExercises(session: Past, exerciseIds: readonly string[]):
   });
 }
 
-/** 잘못 고른 종목을 바꾼다. 적어 둔 세트는 숫자 그대로 새 종목의 것이 된다. */
-export function swapPastExercise(item: SessionExercise, exerciseId: string): () => void {
-  updateSessionExercise(item.id, { exerciseId });
-  return () => updateSessionExercise(item.id, { exerciseId: item.exerciseId });
+/** 그 종목으로 바꾸기 전에 무게를 다시 적어야 하는 세트. 음수 무게는 맨몸 종목에서만 뜻이 있다. */
+export const setsToReweigh = (item: SessionExercise, exercise: Pick<Exercise, 'equipment'>): WorkoutSet[] =>
+  exercise.equipment === 'BODYWEIGHT' ? [] : [...item.warmups, ...item.sets].filter((s) => s.weightKg < 0);
+
+/**
+ * 잘못 고른 종목을 바꾼다. 적어 둔 세트는 숫자 그대로 새 종목의 것이 된다.
+ * @param weights 다시 적은 무게. setsToReweigh 의 세트마다 있어야 한다
+ */
+export function swapPastExercise(item: SessionExercise, exerciseId: string, weights: Record<string, number> = {}): () => void {
+  const sets = setsToReweigh(item, getExercise(exerciseId));
+  if (sets.some((s) => !(weights[s.id]! >= 0))) throw new Error('무게를 다시 적어야 바꿀 수 있습니다');
+  const save = (id: string, weightOf: (set: WorkoutSet) => number) =>
+    transact(() => {
+      updateSessionExercise(item.id, { exerciseId: id });
+      for (const set of sets) updateSet(set.id, { weightKg: weightOf(set) });
+    });
+  save(exerciseId, (set) => weights[set.id]!);
+  return () => save(item.exerciseId, (set) => set.weightKg);
 }
 
 function setItemDeleted(item: SessionExercise, deleted: boolean): void {
