@@ -90,6 +90,7 @@ function ImportChoice({ restore }: { restore: Restore }) {
       <View className="flex-1 justify-center">
         <Txt className="text-3xl font-black">서버에 기록이 있습니다</Txt>
         <Txt className="mt-3 text-muted">가져오면 이 휴대폰의 기록과 합칩니다. 같은 기록은 더 나중에 고친 것을 남기고, 이름이 같은 종목과 같은 날의 체중, 목표는 하나로 모읍니다. 고를 때까지 새 기록을 올리지 않습니다.</Txt>
+        <Txt className="mt-3 text-muted">가져오지 않고 올리기만 하면 따로 만든 같은 종목과 같은 날의 체중이 서버에 두 벌로 남아, 질문의 답이 틀릴 수 있습니다. 나중에 가져오면 하나로 모읍니다.</Txt>
       </View>
       <Txt accessibilityLiveRegion="polite" className="mb-4">
         {restore.busy ? `${restore.count.toLocaleString()}개 확인함` : (restore.message ?? '')}

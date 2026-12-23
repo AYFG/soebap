@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { createExercise, findSameName, listExercises, listHiddenExercises, seedExercises } from '@/entities/exercise';
 import { createRoutine, getNextRoutineId, listRoutines } from '@/entities/routine';
 import { getActiveWorkout, listPastSessions, updateSession } from '@/entities/workout';
-import { forgetConnection } from '@/entities/server-connection';
+import { forgetConnection, saveConnection } from '@/entities/server-connection';
 import { ArchiveError, listPending, markUploaded } from '@/entities/sync-record';
 import { addPastWorkout } from '@/features/add-past-workout';
 import { getExerciseHistory } from '@/entities/workout-set';
@@ -273,4 +273,14 @@ test('진행 중이던 운동이 끝난 기록으로 들어오면 지난 기록�
   await pull();
   expect(getActiveWorkout()).toBeNull();
   expect(listPastSessions('2000-01-01', '2100-01-01').map((r) => r.id)).toEqual([session.id]);
+});
+
+test('새로 연결해 올린 표시가 없어도, 서버에 있을 수 있는 기본 종목은 없애지 않고 지웠다고 적는다', async () => {
+  seedExercises();
+  await exportRecords('APP');
+  wipe();
+  seedExercises();
+  saveConnection({ url: 'https://soebap.example', token: 't' });
+  await pull();
+  expect([listExercises().length, db.select().from(s.workoutExercise).all().length, listHiddenExercises()]).toEqual([35, 70, []]);
 });

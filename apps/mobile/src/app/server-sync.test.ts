@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { listExercises, listHiddenExercises } from '@/entities/exercise';
 import { listBodyWeights } from '@/entities/body-weight';
-import { forgetConnection, getConnection, saveConnection } from '@/entities/server-connection';
+import { forgetConnection, getConnection, saveConnection, setImportStep } from '@/entities/server-connection';
 import { listPending, listRejections, mergeRecords, readAllRecords } from '@/entities/sync-record';
 import { saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { pairServer } from '@/features/pair-server';
@@ -26,6 +26,8 @@ const server = {
   during: null as null | (() => void),
   /** 요청 전체를 거절하게 하는 기록과 그 답 */
   poison: new Map<string, number>(),
+  /** 요청 전체를 거절하기 직전에 휴대폰에서 일어나는 일 */
+  onPoison: null as null | ((sent: number) => void),
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -49,6 +51,7 @@ async function answer(input: string, init: RequestInit): Promise<Response> {
   const changes = body.changes as SyncRecord[];
   server.sent.push(changes);
   const poison = changes.map((c) => server.poison.get(c.id)).find(Boolean);
+  if (poison) server.onPoison?.(changes.length);
   if (poison) return json({ code: { 400: 'INVALID_REQUEST', 413: 'REQUEST_TOO_LARGE' }[poison] }, poison);
   const [applied, rejected]: [unknown[], unknown[]] = [[], []];
   for (const change of changes) {
@@ -96,7 +99,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   wipe();
   await forgetConnection();
-  Object.assign(server, { records: new Map(), token: '', reject: new Set(), sent: [], down: false, during: null, poison: new Map() });
+  Object.assign(server, { records: new Map(), token: '', reject: new Set(), sent: [], down: false, during: null, poison: new Map(), onPoison: null });
 });
 
 test('연결하면 상위 데이터부터 정해진 형식으로 올린다', async () => {
@@ -373,4 +376,31 @@ test('나눠 보내는 사이에 서버가 꺼지면 거절로 적지 않고 남
   await pairServer(LINK, '내 휴대폰');
   await upload({ retryRejected: true });
   expect([error(), listRejections(), listPending({ skipRejected: false }).map((p) => p.id)]).toEqual(['NETWORK', [], ids.slice(2)]);
+});
+
+test('나눠 보내는 사이에 다른 서버로 바꾸면 나머지를 보내지 않고 거절도 적지 않는다', async () => {
+  const ids = Array.from({ length: 4 }, (_, i) => exercise(`종목 ${i}`));
+  const change = () => saveConnection({ url: URL, token: 'other' });
+  const sizes = () => server.sent.map((s) => s.length);
+  server.poison.set(ids[3]!, 413);
+
+  // 앞쪽 절반을 보낸 직후
+  await pairServer(LINK, '내 휴대폰');
+  server.during = change;
+  await upload({ retryRejected: true });
+  expect([sizes(), listRejections()]).toEqual([[4, 2], []]);
+
+  // 하나 남은 기록이 거절되기 직전
+  Object.assign(server, { sent: [], during: null, onPoison: (n: number) => n === 1 && change() });
+  await pairServer(LINK, '내 휴대폰');
+  setImportStep(null);
+  await upload({ retryRejected: true });
+  expect([sizes().at(-1), listRejections()]).toEqual([1, []]);
+
+  // 묶음이 거절된 직후
+  Object.assign(server, { sent: [], onPoison: change });
+  await pairServer(LINK, '내 휴대폰');
+  setImportStep(null);
+  await upload({ retryRejected: true });
+  expect([sizes(), listRejections()]).toEqual([[4], []]);
 });
