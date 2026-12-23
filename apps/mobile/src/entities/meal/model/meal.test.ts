@@ -16,6 +16,7 @@ test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
   const sum = sumFoods(foods);
   expect(sum).toEqual({ kcal: 300, proteinG: 10.3, carbsG: 40.2, fatG: null });
   expect(unknownNotes(foods)).toEqual(['칼로리를 적지 않은 음식 1개는 뺐습니다.', '탄수화물이나 지방을 적지 않은 음식 2개는 그 값을 뺐습니다.']);
+  expect(unknownNotes([{ ...known, proteinG: null, fatG: 1 }])).toEqual(['단백질을 적지 않은 음식 1개는 그 값을 뺐습니다.']);
   expect(unknownNotes([{ kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 }])).toEqual([]);
   expect(describeNutrition(sum)).toBe('300kcal · 단백질 10.3g · 탄수화물 40.2g');
   expect(describeNutrition(sumFoods([]))).toBe('');

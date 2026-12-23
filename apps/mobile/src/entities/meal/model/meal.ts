@@ -46,9 +46,11 @@ export function sumFoods(foods: readonly Nutrients[]): Nutrients {
 /** 합계가 실제보다 적을 수 있음을 알리는 말 */
 export function unknownNotes(foods: readonly Nutrients[]): string[] {
   const kcal = foods.filter((f) => f.kcal === null).length;
+  const protein = foods.filter((f) => f.proteinG === null).length;
   const carbsFat = foods.filter((f) => f.carbsG === null || f.fatG === null).length;
   return [
     ...(kcal > 0 ? [`칼로리를 적지 않은 음식 ${kcal}개는 뺐습니다.`] : []),
+    ...(protein > 0 ? [`단백질을 적지 않은 음식 ${protein}개는 그 값을 뺐습니다.`] : []),
     ...(carbsFat > 0 ? [`탄수화물이나 지방을 적지 않은 음식 ${carbsFat}개는 그 값을 뺐습니다.`] : []),
   ];
 }

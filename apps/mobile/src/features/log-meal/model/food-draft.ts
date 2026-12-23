@@ -34,6 +34,19 @@ function parseOptional(text: string, max: number, decimals: 0 | 1): number | nul
 
 const parseCell = (draft: FoodDraft, key: Nutrient) => parseOptional(draft[key].text, MAX[key], DECIMALS[key]);
 
+const RANGE_NOTICES: Record<Nutrient, string> = {
+  kcal: '칼로리는 0–20000 사이의 정수로 적으세요.',
+  proteinG: '단백질은 0–999.9 사이의 숫자로, 소수 첫째 자리까지 적으세요.',
+  carbsG: '탄수화물은 0–999.9 사이의 숫자로, 소수 첫째 자리까지 적으세요.',
+  fatG: '지방은 0–999.9 사이의 숫자로, 소수 첫째 자리까지 적으세요.',
+};
+
+/** 저장할 수 없는 값이 있으면 그 까닭 */
+export function rangeNotice(draft: FoodDraft): string | null {
+  const wrong = NUTRIENTS.find((key) => parseCell(draft, key) === undefined);
+  return wrong ? RANGE_NOTICES[wrong] : null;
+}
+
 /** 적은 중량(g). 비었으면 null, 쓸 수 없는 값이면 undefined */
 function parseGrams(text: string): number | null | undefined {
   const grams = parseOptional(text, MAX_GRAMS, 0);

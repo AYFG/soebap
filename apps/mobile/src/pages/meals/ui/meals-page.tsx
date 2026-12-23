@@ -67,6 +67,8 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
   const foods = meals.flatMap((m) => m.items);
   const total = sumFoods(foods);
+  /** 먹은 음식은 있지만 값을 하나도 적지 않은 것. 0 으로 보이면 안 된다. */
+  const unknown = { kcal: foods.length > 0 && total.kcal === null, proteinG: foods.length > 0 && total.proteinG === null };
   const slotTotal = describeNutrition(sumFoods(meal.items));
   const missing = missingSlots(meals, photoSlots);
   /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
@@ -205,9 +207,9 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         <View className="mt-6 gap-1">
           <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
           <Txt className="text-xl font-semibold">
-            {`${formatVolume(total.kcal ?? 0)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}kcal`}
+            {`${unknown.kcal ? '모름' : formatVolume(total.kcal ?? 0)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}${unknown.kcal && !goal ? '' : 'kcal'}`}
           </Txt>
-          <Txt className="text-xl font-semibold">{`단백질 ${total.proteinG ?? 0}${goal?.proteinG != null ? ` / ${goal.proteinG}` : ''}g`}</Txt>
+          <Txt className="text-xl font-semibold">{`단백질 ${unknown.proteinG ? '모름' : (total.proteinG ?? 0)}${goal?.proteinG != null ? ` / ${goal.proteinG}g` : unknown.proteinG ? '' : 'g'}`}</Txt>
           {total.carbsG !== null || total.fatG !== null ? (
             <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
           ) : null}

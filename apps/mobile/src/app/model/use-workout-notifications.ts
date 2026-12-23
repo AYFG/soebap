@@ -38,7 +38,7 @@ export function useWorkoutNotifications(): void {
   const loaded = active !== undefined && settings !== undefined;
 
   const restEndsAt = active?.state.restEndsAt ?? null;
-  const next = active && restEndsAt ? (describeNext(active, (e) => getExerciseHistory(e.exerciseId, active.session.id), drafts) ?? '') : '';
+  const next = active && restEndsAt ? (describeNext(active, (e) => getExerciseHistory(e.exerciseId, active.session.id), drafts) ?? '남은 종목 없음') : '';
   const remindAt = active ? active.state.lastInputAt + IDLE_REMIND_MS : null;
 
   useEffect(() => {

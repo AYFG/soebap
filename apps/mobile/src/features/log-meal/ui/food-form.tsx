@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { amountLabel, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
@@ -11,6 +11,7 @@ import {
   estimateTarget,
   fillEstimate,
   isEstimated,
+  rangeNotice,
   servingChoices,
   setGrams,
   setName,
@@ -56,6 +57,8 @@ const SETTLE_MS = 1000;
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
 export function FoodForm({ initial, estimated = [], submitLabel, children, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial));
+  // 글자를 키우면 한 줄에 똑같이 나누는 대신 다음 줄로 넘긴다.
+  const { fontScale } = useWindowDimensions();
   const [toMenu, setToMenu] = useState(false);
   const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate) =>
     setDraft((d) => fillEstimate(d, target, estimate)),
@@ -64,7 +67,7 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
   const food = toFood(draft);
   const servings = servingChoices(initial);
   const serving = draft.gramsText.trim() === '' ? draft.serving : null;
-  const status = asking ? '칼로리와 영양소를 추정하는 중' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice;
+  const status = rangeNotice(draft) ?? (asking ? '칼로리와 영양소를 추정하는 중' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice);
 
   const submit = () => {
     if (!food) return;
@@ -93,7 +96,7 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
                 label={amountLabel(a)}
                 variant="line"
                 selected={a === serving}
-                className={servings.length > 4 ? '' : 'flex-1'}
+                className={servings.length > 4 || fontScale > 1.2 ? '' : 'flex-1'}
                 onPress={() => setDraft((d) => setServing(d, a))}
               />
             ))}

@@ -71,13 +71,17 @@ export function ExerciseProgressPage({ id }: { id: string }) {
 export function CardioProgressPage({ kind }: { kind: CardioKind }) {
   const { data } = useQuery(cardioProgressQuery(kind));
   if (!data) return <Screen>{null}</Screen>;
+  const duration: Chart = { label: '시간', points: data.duration, show: formatClock, unit: '' };
   const charts: Chart[] =
     kind === 'STAIR_CLIMBER'
       ? [
-          { label: '시간', points: data.duration, show: formatClock, unit: '' },
+          duration,
           { label: '속도 단계', points: data.speedLevel, show: String, unit: '단계' },
         ]
-      : [
+      : data.pace.length === 0
+        ? // 거리를 적지 않은 예전 기록뿐이면 목록과 같이 시간을 보여준다.
+          [duration]
+        : [
           { label: '페이스', points: data.pace, show: (v) => (kind === 'CYCLE' ? v.toFixed(1) : formatClock(Math.round(v))), unit: PACE_UNITS[kind] },
           { label: '거리', points: data.distance, show: (v) => String(Math.round(v * 100) / 100), unit: 'km' },
         ];

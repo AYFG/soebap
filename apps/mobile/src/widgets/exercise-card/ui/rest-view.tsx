@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { View, type LayoutChangeEvent } from 'react-native';
 
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { exerciseHistoryQuery } from '@/entities/workout-set';
@@ -35,6 +36,8 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
   const size = useBigFontSize(clock, MAX_FONT);
   const lineHeight = Math.round(size * 1.02);
 
+  const steady = useSteadyCenter();
+
   const undo = () => {
     const set = undoSet();
     if (set) restoreDraft(set);
@@ -43,34 +46,36 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
   return (
     <View className="flex-1 px-6">
       <Txt className="text-muted">휴식</Txt>
-      <View className="flex-1 justify-center">
-        {/* 회색 숫자 위에 아래쪽부터 남은 비율만큼만 흰 숫자를 겹친다. 위에서부터 비워져 보인다. */}
-        <View style={{ height: lineHeight }} accessible accessibilityRole="timer" accessibilityLabel={`휴식 ${clock} 남음`}>
-          <BigText max={MAX_FONT} className="text-elapsed">
-            {clock}
-          </BigText>
-          <View
-            pointerEvents="none"
-            style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: lineHeight * (DIGIT_BOTTOM + DIGIT_HEIGHT * remainingRatio), overflow: 'hidden' }}
-          >
-            <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-              <BigText max={MAX_FONT}>{clock}</BigText>
+      <View className="flex-1" onLayout={steady.onBox}>
+        <View onLayout={steady.onContent} style={{ marginTop: steady.top }}>
+          {/* 회색 숫자 위에 아래쪽부터 남은 비율만큼만 흰 숫자를 겹친다. 위에서부터 비워져 보인다. */}
+          <View style={{ height: lineHeight }} accessible accessibilityRole="timer" accessibilityLabel={`휴식 ${clock} 남음`}>
+            <BigText max={MAX_FONT} className="text-elapsed">
+              {clock}
+            </BigText>
+            <View
+              pointerEvents="none"
+              style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: lineHeight * (DIGIT_BOTTOM + DIGIT_HEIGHT * remainingRatio), overflow: 'hidden' }}
+            >
+              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+                <BigText max={MAX_FONT}>{clock}</BigText>
+              </View>
             </View>
           </View>
-        </View>
-        <View className="mt-6">
-          <Txt className="text-muted">다음</Txt>
-          <Txt className="text-xl font-semibold">{plan ? describeSet(item, plan) : item.exercise.name}</Txt>
-          {plan ? (
-            <View className="min-h-[48px] flex-row items-center justify-between">
-              <Txt className="flex-1 text-muted">
-                {plan.isWarmup ? '워밍업 ' : ''}
-                {plan.index + 1} / {plan.total} 세트
-              </Txt>
-              {plan.isWarmup ? null : <TargetSets item={item} />}
-            </View>
-          ) : null}
-          {finished ? <Button label={`${finished.exercise.name} 한 세트 더`} className="-ml-3 self-start" onPress={() => addTargetSet(finished)} /> : null}
+          <View className="mt-6">
+            <Txt className="text-muted">다음</Txt>
+            <Txt className="text-xl font-semibold">{plan ? describeSet(item, plan) : item.exercise.name}</Txt>
+            {plan ? (
+              <View className="min-h-[48px] flex-row items-center justify-between">
+                <Txt className="flex-1 text-muted">
+                  {plan.isWarmup ? '워밍업 ' : ''}
+                  {plan.index + 1} / {plan.total} 세트
+                </Txt>
+                {plan.isWarmup ? null : <TargetSets item={item} />}
+              </View>
+            ) : null}
+            {finished ? <Button label={`${finished.exercise.name} 한 세트 더`} className="-ml-3 self-start" onPress={() => addTargetSet(finished)} /> : null}
+          </View>
         </View>
       </View>
       <View className="gap-2">
@@ -85,4 +90,25 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
       </View>
     </View>
   );
+}
+
+const heightOf = (e: LayoutChangeEvent) => e.nativeEvent.layout.height;
+
+/**
+ * 가운데에 두되, 아래에 되돌리기 줄이 생겨 자리가 줄어도 움직이지 않게 한다.
+ * 움직이면 −/+ 를 이어 누를 때 빗나간다. 내용이 넘칠 때만 위로 올린다.
+ */
+function useSteadyCenter() {
+  const [{ box, tallest, content }, setHeights] = useState({ box: 0, tallest: 0, content: 0 });
+  return {
+    onBox: (e: LayoutChangeEvent) => {
+      const height = heightOf(e);
+      setHeights((h) => ({ ...h, box: height, tallest: Math.max(h.tallest, height) }));
+    },
+    onContent: (e: LayoutChangeEvent) => {
+      const height = heightOf(e);
+      setHeights((h) => ({ ...h, content: height }));
+    },
+    top: Math.max(0, Math.min((tallest - content) / 2, box - content)),
+  };
 }
