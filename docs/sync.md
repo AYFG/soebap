@@ -333,8 +333,8 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
       "date": "2030-01-28",
       "slot": "LUNCH",
       "foods": [
-        { "name": "닭가슴살", "grams": 150, "gramsEstimated": false, "kcal": 180, "proteinG": 34.5, "carbsG": 0.0, "fatG": 3.9 },
-        { "name": "흰쌀밥", "grams": 210, "gramsEstimated": true, "kcal": 315, "proteinG": 5.7, "carbsG": 69.3, "fatG": 0.6 }
+        { "name": "닭가슴살", "grams": 150, "gramsEstimated": false, "kcal": 180, "proteinG": 34.5, "carbsG": 0.0, "fatG": 3.9, "statedValues": [] },
+        { "name": "흰쌀밥", "grams": 210, "gramsEstimated": true, "kcal": 315, "proteinG": 5.7, "carbsG": 69.3, "fatG": 0.6, "statedValues": [] }
       ]
     }
   ]
@@ -347,6 +347,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 - `slot`은 `BREAKFAST` `LUNCH` `DINNER` `SNACK`이고, **끼니를 말하지 않았으면 `null`입니다.** 서버가 짐작하지 않으므로 앱이 고르게 합니다.
 - `grams`는 항상 있습니다(1–9999). 그램 수를 말하지 않아 흔한 양으로 짐작했으면 `gramsEstimated`가 `true`입니다.
 - `kcal`, `proteinG`, `carbsG`, `fatG`는 중량 전체의 값이고 [영양 추정](#영양-추정-post-apiv1food-estimates)과 같은 방법으로 구한 **추정값**입니다. 자릿수와 범위가 [`nutrition_meal_item`](#type별-data)과 같습니다. 알 수 없는 음식이거나 추정하지 못했으면 네 값이 모두 `null`이고, 제안은 그대로 옵니다.
+- "200kcal짜리 빵"처럼 영양을 직접 말하면 그 값을 그대로 쓰고 나머지만 추정합니다. 말한 값의 이름이 `statedValues`에 있습니다(예: `["kcal"]`, 없으면 빈 배열). 추정하지 못했을 때도 말한 값은 옵니다. 추정한 나머지는 말한 칼로리에 맞춰 늘리거나 줄이지 않습니다.
 - 저장할 때 `amount`는 `"150g"`처럼 앱이 만들고, `source`는 그대로 넣으면 `AI`, 사용자가 고쳤으면 `AI_EDITED`로 합니다. `null`인 값을 직접 적었을 때도 `AI_EDITED`입니다.
 - 이어서 "밥은 300g이었어"라고 고쳐 말하면 고친 끼니 전체를 새로 제안합니다. 앞의 제안을 이미 넣었는지 서버는 모르므로, 앱은 넣은 제안을 표시해 두 번 넣지 않게 합니다.
 - 같은 `id`로 다시 보내거나 `GET /conversations/{id}`로 읽어도 같은 제안이 옵니다.
