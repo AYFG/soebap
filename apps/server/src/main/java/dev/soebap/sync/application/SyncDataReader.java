@@ -1,5 +1,9 @@
 package dev.soebap.sync.application;
 
+import java.lang.reflect.RecordComponent;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -16,10 +20,19 @@ import tools.jackson.databind.MapperFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.stereotype.Component;
+import org.springframework.util.ReflectionUtils;
 
 /** {@code data}를 종류별 모양으로 바꾸고 검사한다. 거절 이유에는 필드 이름만 넣고 값은 넣지 않는다. */
 @Component
 class SyncDataReader {
+
+	private static final LocalDate FIRST_DAY = LocalDate.of(1900, 1, 1);
+
+	private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
+
+	private static final Instant FIRST_TIME = FIRST_DAY.atStartOfDay(ZoneOffset.UTC).toInstant();
+
+	private static final Instant END_TIME = LAST_DAY.plusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant();
 
 	private final JsonMapper strictMapper;
 
@@ -56,7 +69,22 @@ class SyncDataReader {
 				.map(violation -> violation.getPropertyPath() + ": " + violation.getMessage())
 				.collect(Collectors.joining(", ")));
 		}
+		checkYears(value);
 		return value;
+	}
+
+	/** 네 자리를 벗어난 연도는 DB에 다른 날짜로 저장된다. 저장했다고 답하면 사본이 달라진 것을 알 수 없다. */
+	private static void checkYears(Object data) {
+		for (RecordComponent field : data.getClass().getRecordComponents()) {
+			boolean valid = switch (ReflectionUtils.invokeMethod(field.getAccessor(), data)) {
+				case LocalDate date -> !date.isBefore(FIRST_DAY) && !date.isAfter(LAST_DAY);
+				case Instant time -> !time.isBefore(FIRST_TIME) && time.isBefore(END_TIME);
+				case null, default -> true;
+			};
+			if (!valid) {
+				throw invalid(field.getName() + ": 1900년부터 9999년까지여야 합니다");
+			}
+		}
 	}
 
 	private static String pathOf(DatabindException exception) {

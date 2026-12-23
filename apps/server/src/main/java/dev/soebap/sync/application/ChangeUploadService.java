@@ -57,11 +57,11 @@ public class ChangeUploadService {
 		for (SyncChange change : changes) {
 			try {
 				apply(userId, change);
-				applied.add(new SyncResult.Applied(change.type(), change.id(), change.revision()));
+				applied.add(new SyncResult.Applied(change.type(), change.id(), change.revisionOrZero()));
 			}
 			catch (SyncRejectedException ex) {
-				rejected.add(new SyncResult.Rejected(change.type(), change.id(), change.revision(), ex.code(),
-						ex.getMessage()));
+				rejected.add(new SyncResult.Rejected(change.type(), change.id(), change.revisionOrZero(),
+						ex.code(), ex.getMessage()));
 			}
 		}
 		status.markSynced(userId);
@@ -75,14 +75,14 @@ public class ChangeUploadService {
 	}
 
 	private <D> void apply(UUID userId, SyncChange change, SyncHandler<D> handler) {
-		if (change.revision() == null || change.revision() < 1) {
-			throw invalid("revision: 1 이상이어야 합니다");
+		if (change.revisionOrZero() < 1) {
+			throw invalid("revision: 1 이상의 정수여야 합니다");
 		}
-		if (change.deleted() == null) {
-			throw invalid("deleted: 값이 필요합니다");
+		if (change.deleted() == null || !change.deleted().isBoolean()) {
+			throw invalid("deleted: true나 false여야 합니다");
 		}
-		SyncRecord<D> record = new SyncRecord<>(parseId(change.id()), change.revision(), change.deleted(),
-				dataReader.read(change.data(), handler.dataType()));
+		SyncRecord<D> record = new SyncRecord<>(parseId(change.id()), change.revisionOrZero(),
+				change.deleted().booleanValue(), dataReader.read(change.data(), handler.dataType()));
 		try {
 			handler.apply(userId, record);
 		}

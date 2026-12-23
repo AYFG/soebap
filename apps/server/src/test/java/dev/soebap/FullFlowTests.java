@@ -8,13 +8,17 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import dev.soebap.support.DatabaseConfiguration;
 import dev.soebap.support.TestClient;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,6 +41,11 @@ class FullFlowTests {
 
 	private static final String EXERCISE = """
 			{"name":"벤치프레스","bodyPart":"CHEST","equipment":"BARBELL","barWeightKg":20,"restSeconds":120,"incrementKg":2.5}""";
+
+	private static final int BAD = 999;
+
+	/** 다른 테스트와 겹치지 않는 번호 */
+	private static int number = 1000;
 
 	@LocalServerPort
 	int port;
@@ -150,6 +159,56 @@ class FullFlowTests {
 			.containsExactly("INVALID_DATA", "PARENT_NOT_FOUND", "INVALID_DATA", "INVALID_DATA", "INVALID_DATA",
 					"UNKNOWN_TYPE", "INVALID_DATA");
 		assertThat(result.get("rejected").get(2).get("message").stringValue()).startsWith("color:");
+	}
+
+	/** 요청 전체가 실패하면 앱이 어느 기록이 문제인지 몰라 뒤의 기록까지 올리지 못한다. */
+	@ParameterizedTest
+	@MethodSource
+	void 이상한_값_하나가_다른_기록을_막지_않는다(String bad) {
+		String token = pairPhone();
+		int good = ++number;
+		JsonNode result = upload(token, bad, change("workout_routine", good, 1, """
+				{"name":"정상","position":0}"""));
+		assertThat(result.get("applied")).extracting(item -> item.get("id").stringValue()).containsExactly(id(good));
+		JsonNode rejected = result.get("rejected");
+		assertThat(rejected).hasSize(1);
+		assertThat(rejected.get(0).get("id").stringValue()).isEqualTo(id(BAD));
+		assertThat(rejected.get(0).get("revision").isNumber()).isTrue();
+		assertThat(rejected.get(0).get("code").stringValue()).isEqualTo("INVALID_DATA");
+	}
+
+	static Stream<String> 이상한_값_하나가_다른_기록을_막지_않는다() {
+		String routine = "{\"name\":\"이상한 값\",\"position\":0}";
+		Stream<String> dates = Stream.of("2030-02-31", "+999999999-12-31", "-0001-01-01", "0000-01-01", "1899-12-31", "10000-01-01",
+				"+10000-01-01", "", "어제")
+			.map(date -> "{\"date\":\"%s\",\"autoEnded\":false}".formatted(date));
+		Stream<String> times = Stream
+			.of("+1000000000-12-31T23:59:59Z", "+10000-01-01T00:00:00Z", "-0001-01-01T00:00:00Z", "2030-01-28")
+			.map(time -> "{\"date\":\"2030-01-28\",\"startedAt\":\"%s\",\"autoEnded\":false}".formatted(time));
+		Stream<String> weights = Stream.of("1e999", "1e999999999", "-1e999999999", "1e-999999999", "null", "\"70\"", "[]")
+			.map(kg -> "{\"date\":\"2030-01-28\",\"weightKg\":%s}".formatted(kg));
+		Stream<String> positions = Stream.of("8.5", "-5", "99999999999", "1e30", "1e999999999", "true")
+			.map(position -> "{\"name\":\"이상한 값\",\"position\":%s}".formatted(position));
+		Stream<String> names = Stream.of(" ", "가".repeat(200_000))
+			.map(name -> "{\"name\":\"%s\",\"position\":0}".formatted(name));
+		Stream<String> shapes = Stream.of("null", "[]", "3", "{}", "[".repeat(400) + "]".repeat(400));
+		Stream<String> revisions = Stream.of("0", "-1", "1.5", "1e30", "1e999999999", "99999999999999999999", "\"1\"", "null", "{}")
+			.map(revision -> bad("workout_routine", revision, "false", routine));
+		Stream<String> deleted = Stream.of("null", "0", "\"false\"", "[]")
+			.map(value -> bad("workout_routine", "1", value, routine));
+		return Stream.of(dates.map(data -> bad("workout_session", "1", "false", data)),
+				times.map(data -> bad("workout_session", "1", "false", data)),
+				weights.map(data -> bad("body_weight", "1", "false", data)),
+				Stream.of(positions, names, shapes)
+					.flatMap(Function.identity())
+					.map(data -> bad("workout_routine", "1", "false", data)),
+				revisions, deleted)
+			.flatMap(Function.identity());
+	}
+
+	private static String bad(String type, String revision, String deleted, String data) {
+		return "{\"type\":\"%s\",\"id\":\"%s\",\"revision\":%s,\"deleted\":%s,\"data\":%s}".formatted(type, id(BAD),
+				revision, deleted, data);
 	}
 
 	@Test
