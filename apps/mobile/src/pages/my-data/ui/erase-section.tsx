@@ -3,13 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { connectionQuery, describeEraseError } from '@/entities/server-connection';
-import { eraseServerRecords, wipePhone } from '@/features/erase-data';
+import { eraseRecords, type EraseTarget } from '@/features/erase-data';
 import { upload } from '@/features/upload-changes';
 import { Button, dismissUndo, Txt } from '@/shared/ui';
 
-type Target = 'PHONE' | 'SERVER' | 'BOTH';
-
-const DONE: Record<Target, string> = {
+const DONE: Record<EraseTarget, string> = {
   PHONE: '휴대폰의 기록을 모두 지웠습니다.',
   SERVER: '서버의 내 기록을 모두 지우고 연결을 끊었습니다. 휴대폰의 기록은 그대로입니다.',
   BOTH: '서버와 휴대폰의 기록을 모두 지웠습니다.',
@@ -22,15 +20,12 @@ export function EraseSection() {
   const [message, setMessage] = useState<string | null>(null);
   const connected = !!connection && !connection.revoked;
 
-  const erase = async (target: Target) => {
+  const erase = async (target: EraseTarget) => {
     setBusy(true);
     setMessage(null);
     try {
-      if (target !== 'PHONE') await eraseServerRecords(() => upload({ retryRejected: false }));
-      if (target !== 'SERVER') {
-        dismissUndo();
-        await wipePhone();
-      }
+      if (target !== 'SERVER') dismissUndo();
+      await eraseRecords(target, () => upload({ retryRejected: false }));
       setMessage(DONE[target]);
     } catch (e) {
       setMessage(target === 'PHONE' ? '모두 지우지 못했습니다. 앱을 다시 연 뒤 확인하세요.' : describeEraseError(e));

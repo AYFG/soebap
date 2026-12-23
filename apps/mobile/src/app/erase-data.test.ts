@@ -9,8 +9,9 @@ import { createRoutine } from '@/entities/routine';
 import { describeEraseError, forgetConnection, getConnection, saveConnection, setImportStep } from '@/entities/server-connection';
 import { setNotificationSetting } from '@/entities/setting';
 import { getActiveWorkout } from '@/entities/workout';
+import { listPending } from '@/entities/sync-record';
 import { ask, deleteConversation, useAskState } from '@/features/ask-question';
-import { eraseServerRecords, wipePhone } from '@/features/erase-data';
+import { eraseRecords, eraseServerRecords, wipePhone } from '@/features/erase-data';
 import { saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { recordFoods } from '@/features/log-meal/model/log-meal';
 import { startWorkout } from '@/features/start-workout';
@@ -97,7 +98,7 @@ test('올리던 것이 끝난 다음에 지우고, 남은 묶음은 보내지 �
   for (let i = 0; i < 3; i++) saveBodyWeight(`2030-01-1${i}`, 70, null);
   connect();
   let release = () => {};
-  replies = [() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify({ applied: [], rejected: [] }))))), status(204)];
+  replies = [() => new Promise((resolve) => (release = () => resolve(new Response(JSON.stringify({ applied: listPending({ skipRejected: false }).map((k) => ({ ...k, revision: 1 })), rejected: [] }))))), status(204)];
   const uploading = settle();
   const erasing = eraseServerRecords(settle);
   await new Promise((r) => setTimeout(r, 20));
@@ -105,6 +106,8 @@ test('올리던 것이 끝난 다음에 지우고, 남은 묶음은 보내지 �
   release();
   await Promise.all([uploading, erasing]);
   expect(sent).toEqual(['POST /sync/changes', 'DELETE /my-data']);
+  // 지우는 중에 온 결과는 적지 않는다. 서버에는 이제 없다.
+  expect(listPending({ skipRejected: false }).filter((k) => k.type === 'body_weight')).toHaveLength(3);
 });
 
 test('처음 보낸 요청이 401이면 이미 끊긴 휴대폰이고, 답을 못 받고 다시 보낸 요청이 401이면 확인하지 못한 것이다', async () => {
@@ -132,7 +135,11 @@ test('지우는 기능이 없는 서버면 새 버전으로 바꾸라고 하고 
 });
 
 test('대화는 서버에서 지운 다음에 휴대폰에서 지우고, 지우지 못하면 남긴다', async () => {
-  const [a, b] = ['하나', '둘'].map((q) => insertQuestion(q, null).conversationId) as [string, string];
+  const [a, b] = ['하나', '둘'].map((q) => {
+    const row = insertQuestion(q, null);
+    updateQuestion(row.id, { answer: '답' });
+    return row.conversationId;
+  }) as [string, string];
   connect();
   replies = [lost, status(405), status(204)];
   expect(await failure(deleteConversation(a))).toContain('알 수 없습니다');
@@ -147,4 +154,39 @@ test('대화는 서버에서 지운 다음에 휴대폰에서 지우고, 지우�
   await deleteConversation(b);
   await deleteConversation(b);
   expect([listConversations(), sent.length]).toEqual([[], 3]);
+});
+
+test('답을 기다리는 대화는 서버에 새로 남을 수 있어 지우지 않는다', async () => {
+  const { id, conversationId } = insertQuestion('질문', null);
+  connect();
+  await expect(deleteConversation(conversationId)).rejects.toThrow();
+  expect([listConversations().length, sent]).toEqual([1, []]);
+  updateQuestion(id, { error: 'NETWORK' });
+  replies = [status(204)];
+  await deleteConversation(conversationId);
+  expect(listConversations()).toEqual([]);
+});
+
+test('둘 다 지울 때는 서버에서 지웠다는 204 를 받은 다음에만 휴대폰을 지운다', async () => {
+  const days = () => listBodyWeights('2030-01-01', '2030-01-31').length;
+  saveBodyWeight('2030-01-10', 70, null);
+  connect();
+  // 프록시가 준 200 은 지웠다는 답이 아니다.
+  replies = [lost, status(503), status(200)];
+  for (let i = 0; i < 3; i++) {
+    expect(await failure(eraseRecords('BOTH', settle))).toContain('휴대폰의 기록은 그대로');
+    expect([days(), getConnection()?.eraseAsked]).toEqual([1, true]);
+  }
+  let left = 0;
+  replies = [() => ((left = days()), new Response(null, { status: 204 }))];
+  await eraseRecords('BOTH', settle);
+  expect([left, days(), getConnection()]).toEqual([1, 0, null]);
+
+  saveBodyWeight('2030-01-10', 70, null);
+  connect();
+  replies = [status(204)];
+  await eraseRecords('SERVER', settle);
+  expect(days()).toBe(1);
+  await eraseRecords('PHONE', settle);
+  expect([days(), sent.length]).toEqual([0, 5]);
 });

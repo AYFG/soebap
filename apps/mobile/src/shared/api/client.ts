@@ -36,6 +36,8 @@ type RequestOptions = {
   body?: unknown;
   jpeg?: Uint8Array<ArrayBuffer>;
   timeoutMs?: number;
+  /** 답에 내용이 없는 요청. 204 만 성공이다. 중간의 프록시가 준 200 을 지운 것으로 보지 않는다. */
+  noContent?: boolean;
 };
 
 async function request<T>(url: string, init: RequestOptions): Promise<T> {
@@ -61,7 +63,7 @@ async function request<T>(url: string, init: RequestOptions): Promise<T> {
     clearTimeout(timer);
   }
   const body = parse(text);
-  if (response.status === 204 || (response.ok && body)) return body as T;
+  if (init.noContent ? response.status === 204 : response.ok && body) return body as T;
   const retryAfter = Number(response.headers.get('Retry-After'));
   throw new ApiError((body as Schemas['Problem'] | null)?.code ?? 'UNKNOWN', response.status, retryAfter > 0 ? retryAfter : null);
 }
@@ -96,10 +98,10 @@ export const readConversation = ({ url, token }: Server, id: string): Promise<Sc
 
 /** 대화 하나의 질문과 답을 지운다. 이미 없어도 성공이다. */
 export const eraseConversation = ({ url, token }: Server, id: string): Promise<void> =>
-  request(`${url}/api/v1/assistant/conversations/${id}`, { method: 'DELETE', token });
+  request(`${url}/api/v1/assistant/conversations/${id}`, { method: 'DELETE', token, noContent: true });
 
 /** 서버의 내 기록과 이 휴대폰의 등록을 모두 지운다. */
-export const eraseMyData = ({ url, token }: Server): Promise<void> => request(`${url}/api/v1/my-data`, { method: 'DELETE', token });
+export const eraseMyData = ({ url, token }: Server): Promise<void> => request(`${url}/api/v1/my-data`, { method: 'DELETE', token, noContent: true });
 
 export const readAssistantUsage = ({ url, token }: Server): Promise<AssistantUsage> =>
   request(`${url}/api/v1/assistant/usage`, { method: 'GET', token });

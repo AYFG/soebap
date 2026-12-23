@@ -57,7 +57,7 @@ const calls: string[] = [];
 beforeAll(() => {
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     calls.push(`${init.method!.toLowerCase()} ${new URL(url).pathname}`);
-    return new Response('{}');
+    return init.method === 'DELETE' ? new Response(null, { status: 204 }) : new Response('{}');
   });
 });
 afterAll(() => void vi.unstubAllGlobals());

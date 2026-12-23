@@ -6,7 +6,7 @@ import { removeTemporaryExports } from '@/shared/files';
 import { removeTemporaryPhotos, removeUnusedPhotos } from '@/shared/photos';
 
 /** 요청이 서버에서 끝났는지 알 수 없는 실패 */
-const isUncertain = (e: unknown) => !(e instanceof ApiError) || e.status === 0 || e.status >= 500;
+const isUncertain = (e: unknown) => !(e instanceof ApiError) || e.status < 400 || e.status >= 500;
 
 /**
  * 서버의 내 기록을 모두 지우고 연결을 끊는다. 지웠다는 답을 받지 못하면 던지고, 휴대폰의 기록은 어느 때도 건드리지 않는다.
@@ -32,6 +32,14 @@ export async function eraseServerRecords(settle: () => Promise<unknown>): Promis
   } finally {
     pauseSync(false);
   }
+}
+
+export type EraseTarget = 'PHONE' | 'SERVER' | 'BOTH';
+
+/** 고른 곳의 기록을 지운다. 둘 다면 서버에서 지웠다는 답을 받은 다음에만 휴대폰을 지운다. */
+export async function eraseRecords(target: EraseTarget, settle: () => Promise<unknown>): Promise<void> {
+  if (target !== 'PHONE') await eraseServerRecords(settle);
+  if (target !== 'SERVER') await wipePhone();
 }
 
 const { localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, localSetting } = schema;

@@ -1,1 +1,1 @@
-export { eraseServerRecords, wipePhone } from './model/erase';
+export { eraseRecords, eraseServerRecords, wipePhone, type EraseTarget } from './model/erase';

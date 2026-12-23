@@ -5,7 +5,7 @@ import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { conversationQuery, type Question } from '@/entities/question';
 import { describeEraseError } from '@/entities/server-connection';
-import { canRetry, deleteConversation, describeAskError, resumeQuestion } from '@/features/ask-question';
+import { canRetry, deleteConversation, describeAskError, isWaiting, resumeQuestion } from '@/features/ask-question';
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 import { useAsk } from '../model/use-ask';
@@ -34,10 +34,9 @@ export function ConversationPage({ id }: { id: string }) {
   };
 
   // 답을 기다리다 앱이 꺼졌으면 서버가 만들어 둔 답을 찾는다.
-  const lostId = questions.find((q) => q.answer === null && q.error === null && q.id !== runningId)?.id;
+  const lostId = questions.find((q) => isWaiting(q) && q.id !== runningId)?.id;
   const connected = state.kind !== 'LOADING' && state.kind !== 'NOT_CONNECTED';
-  // 답을 기다리는 대화를 지우면 늦게 온 답이 서버에 새 대화로 남을 수 있다.
-  const waiting = asking.connected && questions.some((q) => q.answer === null && q.error === null);
+  const waiting = asking.connected && questions.some(isWaiting);
   useEffect(() => {
     if (lostId && connected && runningId === null) void resumeQuestion(lostId);
   }, [lostId, connected, runningId]);

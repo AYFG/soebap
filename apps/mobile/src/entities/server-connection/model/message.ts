@@ -25,7 +25,7 @@ export function describeEraseError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404 || error.status === 405) return '서버에 지우는 기능이 없어 지우지 못했습니다. 서버를 새 버전으로 바꾼 뒤 다시 하세요.';
     if (error.code === 'UNAUTHORIZED') return '이미 연결이 끊긴 휴대폰이라 서버에 지우라고 할 수 없습니다. 휴대폰의 기록은 그대로입니다.';
-    if (error.status === 0) return '서버의 답을 받지 못해 지웠는지 알 수 없습니다. 인터넷 연결을 확인하고 다시 하세요. 휴대폰의 기록은 그대로입니다.';
+    if (error.status < 400) return '서버의 답을 받지 못해 지웠는지 알 수 없습니다. 인터넷 연결을 확인하고 다시 하세요. 휴대폰의 기록은 그대로입니다.';
     return `${describeError(error)} 휴대폰의 기록은 그대로입니다.`;
   }
   return '지우지 못했습니다. 앱을 다시 연 뒤 다시 하세요.';
