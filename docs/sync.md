@@ -22,15 +22,15 @@ body       body_weight
 | `workout_exercise` | 이름, 부위, 기구(바벨·덤벨·맨몸·기타), 바 무게(선택), 휴식 시간, 증량 단위 |
 | `workout_routine` | 이름, 순서 |
 | `workout_routine_exercise` | 루틴, 종목, 순서, 목표 세트, 최소·최대 횟수 |
-| `workout_session` | 루틴, 시작·종료 시각(나중에 추가하면 비움), 자동 종료 여부, 날짜 |
+| `workout_session` | 루틴(없을 수 있음), 시작·종료 시각(나중에 추가하면 비움), 자동 종료 여부, 날짜 |
 | `workout_session_exercise` | 종목, 순서, 그날의 목표 세트와 횟수, 상태(진행·건너뜀·교체) |
 | `workout_set` | 세트 번호, 무게(적은 값 그대로, 맨몸 종목은 음수 가능), 횟수, 워밍업 여부, RPE, 완료 시각 |
 | `workout_cardio` | 종류, 시간, 거리(선택), 속도 단계(선택), 경사, 저항, 연결된 운동(선택), 날짜 |
 | `nutrition_meal` | 끼니, 상태(먹음·안 먹음), 먹은 시각, 메모, 날짜 |
-| `nutrition_meal_item` | 음식, 양, 칼로리, 단백질, 출처(직접·AI·AI 수정) |
+| `nutrition_meal_item` | 음식, 양, 칼로리, 단백질, 탄수화물, 지방, 출처(직접·AI·AI 수정) |
 | `nutrition_saved_food` | 음식과 기본값 |
 | `body_weight` | 측정 시각, 체중, 날짜(하루에 하나) |
-| `body_goal` | 목표 체중, 칼로리·단백질 목표, 계산에 쓴 신체 정보, 적용 시작일 |
+| `body_goal` | 칼로리 목표, 적용 시작일, 목표 체중·단백질 목표·계산에 쓴 신체 정보(선택) |
 
 ### 공통 컬럼
 
@@ -77,6 +77,25 @@ body       body_weight
 1. 새 휴대폰을 등록하면 이전 휴대폰의 토큰을 중지합니다. 원본은 항상 한 대입니다.
 2. `GET /api/v1/sync/snapshot`으로 전체 기록을 나눠서 받습니다. `revision`도 그대로 이어받습니다.
 3. 이전 휴대폰에서 올리지 않은 기록과 음식 사진은 복구되지 않습니다. 등록 화면에서 미리 알립니다.
+
+## 내 기록 모두 지우기
+
+서버의 사본만 지우면 휴대폰이 다시 올릴 수 있으므로, 지우면서 휴대폰의 연결도 끊습니다.
+
+```text
+휴대폰                                        서버
+돌고 있는 동기화를 멈추고 새로 시작하지 않음
+   ├── DELETE /api/v1/my-data ─────────────▶ 기록, 질문, 요약, 기기 토큰을 한 트랜잭션에서 지움
+   ◀── 204 ───────────────────────────────────┤ 이때부터 옛 토큰의 요청은 모두 401
+기기 토큰과 서버 주소를 지우고 연결 안 됨 상태로 바꿈
+```
+
+- **204를 받으면 앱은 토큰을 지웁니다.** 서버 주소와 토큰이 없으면 자동 동기화가 돌지 않으므로 다시 올라가지 않습니다. 그 전에 출발한 업로드가 늦게 도착해도 서버가 401로 거절합니다.
+- 휴대폰의 기록을 함께 지울지는 앱이 묻습니다. 함께 지운다면 204를 받은 **다음에** 지웁니다. 먼저 지우면 서버에서 지우지 못했을 때 어느 쪽이 남았는지 알기 어렵습니다.
+- 휴대폰의 기록을 남겨 두고 **나중에 다시 연결하면 남은 기록이 모두 다시 올라갑니다.** 연결은 사용자가 QR을 찍어야만 되므로 저절로 일어나지는 않습니다. 앱은 다시 연결할 때 이를 알립니다.
+- 응답을 받지 못했으면 같은 요청을 다시 보냅니다. 이때 401이면 앞의 요청이 끝난 것으로 보고 204와 똑같이 처리합니다. 처음 보낸 요청이 401이면 이미 연결이 끊긴 휴대폰이므로 지우지 못한 것입니다.
+- 한 번에 모두 지우거나, 실패하면 아무것도 지우지 않습니다. 되돌릴 수 없습니다.
+- 남는 것: 로그인 계정과 패스키, Claude 연결, Claude를 부른 사용량(날짜, 모델, 토큰 수, 금액), 음식 이름별로 추정해 둔 영양(누가 물었는지는 없음). 사용량을 지우지 않는 것은 한도가 처음으로 돌아가지 않게 하기 위해서입니다. 서버 운영자가 만든 DB 백업 파일에도 남아 있습니다.
 
 ## 주고받는 형식
 
@@ -154,6 +173,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 - `applied`에는 저장한 것과 이미 있어서 무시한 것이 함께 들어갑니다. `revision`은 휴대폰이 보낸 값입니다.
 - `data`에는 바뀐 필드만이 아니라 **전체 값**을 넣습니다. `deleted`가 `true`일 때도 넣습니다. 서버가 처음 보는 기록이 이미 지워진 상태로 올 수 있기 때문입니다.
 - 상위 기록을 지우면 딸린 기록도 휴대폰이 각각 `deleted`로 보냅니다. 서버가 대신 지우지 않습니다. 지운 종목과 루틴을 가리키는 지난 운동은 그대로 둡니다.
+- 나중에 생긴 선택 필드(`carbsG`, `fatG` 등)를 모르는 이전 버전의 앱은 그 필드를 빼고 보내면 됩니다. 서버는 빈 값으로 저장합니다.
 - 모르는 필드가 있으면 거절합니다. 조용히 버리면 서버 사본에서 그 값이 빠진 것을 알 수 없습니다. 필드를 늘릴 때는 서버를 먼저 배포합니다.
 
 | 거절 `code` | 뜻 |
@@ -199,13 +219,13 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 ```json
 {
   "foods": [
-    { "name": "현미밥", "amount": "1공기", "kcal": 300, "proteinG": 6.5, "confidence": "HIGH" },
-    { "name": "두부조림", "amount": "약 150g", "kcal": 180, "proteinG": 13.0, "confidence": "MEDIUM" }
+    { "name": "현미밥", "amount": "1공기", "kcal": 300, "proteinG": 6.5, "carbsG": 65.0, "fatG": 0.6, "confidence": "HIGH" },
+    { "name": "두부조림", "amount": "약 150g", "kcal": 180, "proteinG": 13.0, "carbsG": 8.5, "fatG": 10.0, "confidence": "MEDIUM" }
   ]
 }
 ```
 
-- `name`, `amount`, `kcal`, `proteinG`의 범위는 [`nutrition_meal_item`](#type별-data)과 같고, 여기서는 모두 값이 있습니다.
+- `name`, `amount`, `kcal`, `proteinG`, `carbsG`, `fatG`의 범위는 [`nutrition_meal_item`](#type별-data)과 같고, 여기서는 모두 값이 있습니다.
 - `confidence`는 확신 정도로 `HIGH` `MEDIUM` `LOW`입니다. 저장하는 기록에는 없는 값입니다.
 - 음식을 찾지 못하면 상태는 200이고 `foods`가 비어 있습니다.
 - 결과는 이 응답에서만 볼 수 있습니다. 응답을 못 받았으면 다시 분석해야 하고, 횟수도 다시 씁니다.
@@ -241,7 +261,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 - 한 번에 1–20개를 보냅니다. `name`은 1–100자, `grams`는 1–9999의 정수입니다. 답은 보낸 순서와 같습니다.
 - 값은 100g이 아니라 **적은 중량 전체**의 것입니다. 음식이 아니거나 무엇인지 알 수 없으면 네 값이 모두 `null`입니다. 이때도 상태는 200이고, 직접 적게 안내합니다.
 - `estimated`는 항상 `true`입니다. 화면에 추정값임을 표시합니다.
-- 식단에는 탄수화물과 지방을 저장하는 칸이 없습니다. 보여 주기만 할 수 있습니다.
+- 값의 이름과 자릿수가 [`nutrition_meal_item`](#type별-data)과 같아 그대로 저장할 수 있습니다. 다만 9999g처럼 큰 중량이면 영양소가 999.9g을 넘을 수 있으므로 저장하기 전에 범위를 확인합니다.
 - 같은 이름과 중량은 서버가 저장해 둔 값을 바로 돌려줍니다. 하루 횟수를 쓰지 않고, 한도를 다 썼거나 키가 없어도 받을 수 있습니다. 보통 몇 초 안에 끝나고 서버는 최대 20초를 기다립니다. 앱의 시간 제한은 30초로 둡니다.
 - 입력할 때마다 보내지 말고 이름과 중량을 다 적은 뒤에 보냅니다.
 
@@ -263,6 +283,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | `POST /questions` | 묻고 답을 받음 |
 | `GET /conversations` | 최근 대화 50개 |
 | `GET /conversations/{id}` | 대화 하나의 질문과 답. 오래된 것부터 |
+| `DELETE /conversations/{id}` | 대화 하나의 질문과 답을 지움. 되돌릴 수 없음 |
 | `GET /usage` | 이번 달 사용량과 한도 |
 
 `POST /questions`의 요청과 응답입니다.
@@ -296,6 +317,8 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 
 `GET /conversations`는 `{"conversations": [{"id", "title", "lastAskedAt"}]}`이고 `title`은 첫 질문의 앞 100자입니다. `GET /conversations/{id}`는 `{"questions": [...]}`이고 항목은 위 응답과 같습니다.
 
+`DELETE /conversations/{id}`는 204를 돌려줍니다. 이미 없는 대화여도 204이므로 응답을 못 받았으면 다시 보내면 됩니다. 답하는 중인 질문이 있으면 그 답도 저장하지 않고, 기다리던 `POST /questions`는 404 `CONVERSATION_NOT_FOUND`를 받습니다. 사용량과 금액은 줄지 않습니다.
+
 ```json
 {
   "configured": true,
@@ -328,7 +351,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | 503 | `ASSISTANT_UNAVAILABLE` | Claude가 혼잡하거나 연결되지 않음 | 다시 시도 버튼 |
 | 502 | `ASSISTANT_FAILED` | Claude가 답을 끝내지 못했거나 거절함 | 다시 시도하거나 질문을 바꾸게 안내 |
 | 504 | `ASSISTANT_TIMEOUT` | 90초 안에 끝나지 않음 | 다시 시도 버튼 |
-| 404 | `CONVERSATION_NOT_FOUND` | 없는 대화(`GET /conversations/{id}`) | 목록으로 돌아감 |
+| 404 | `CONVERSATION_NOT_FOUND` | 없는 대화(`GET /conversations/{id}`), 또는 답하는 사이에 지운 대화 | 목록으로 돌아감 |
 
 ### `type`별 `data`
 
@@ -368,7 +391,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 
 | 필드 | 형식 | 설명 |
 |---|---|---|
-| `routineId` | UUID | 루틴 |
+| `routineId` | UUID, 선택 | 루틴. 루틴 없이 바로 한 운동이면 비움. 다음 차례를 정할 때 이런 운동은 건너뛰고 봄 |
 | `date` | 날짜 | 기록 당시의 휴대폰 기준 |
 | `startedAt` | 시각, 선택 | 나중에 추가한 운동이면 비움 |
 | `endedAt` | 시각, 선택 | 진행 중이거나 나중에 추가한 운동이면 비움 |
@@ -426,9 +449,10 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | `amount` | 문자열 1–50자 | 대략적인 양. 예: `1.5인분` |
 | `kcal` | 정수 0–20000, 선택 | |
 | `proteinG` | 숫자 0–999.9, 선택 | 소수 첫째 자리까지 |
+| `carbsG`, `fatG` | 숫자 0–999.9, 선택 | 탄수화물과 지방. 소수 첫째 자리까지. 모르면 0이 아니라 비움 |
 | `source` | `MANUAL` `AI` `AI_EDITED` | 직접, AI, AI 수정 |
 
-**`nutrition_saved_food`** 저장한 음식: `name`, `amount`, `kcal`, `proteinG`. 형식은 음식과 같습니다.
+**`nutrition_saved_food`** 저장한 음식: `name`, `amount`, `kcal`, `proteinG`, `carbsG`, `fatG`. 형식은 음식과 같습니다.
 
 **`body_weight`** 체중
 
@@ -443,11 +467,13 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | 필드 | 형식 | 설명 |
 |---|---|---|
 | `startDate` | 날짜 | 적용 시작일 |
-| `targetWeightKg` | 숫자 1–999.99 | |
-| `weeklyLossKg` | 숫자 0–99.99 | 한 주에 줄일 체중 |
+| `targetWeightKg` | 숫자 1–999.99, 선택 | |
+| `weeklyLossKg` | 숫자 −99.99–99.99, 선택 | 한 주에 줄일 체중. **늘리는 목표면 음수**, 유지면 0 |
 | `kcal` | 정수 0–20000 | 하루 칼로리 목표 |
-| `proteinG` | 정수 0–1000 | 하루 단백질 목표 |
-| `sex` | `MALE` `FEMALE` | |
-| `heightCm` | 숫자 1–299.9 | 소수 첫째 자리까지 |
-| `birthYear` | 정수 1900–2100 | |
-| `activity` | `LOW` `NORMAL` `HIGH` | 적음, 보통, 많음 |
+| `proteinG` | 정수 0–1000, 선택 | 하루 단백질 목표 |
+| `sex` | `MALE` `FEMALE`, 선택 | |
+| `heightCm` | 숫자 1–299.9, 선택 | 소수 첫째 자리까지 |
+| `birthYear` | 정수 1900–2100, 선택 | |
+| `activity` | `LOW` `NORMAL` `HIGH`, 선택 | 적음, 보통, 많음 |
+
+칼로리만 직접 정하면 `startDate`와 `kcal`만 채우고 나머지는 비웁니다. 서버는 어떤 조합으로 비웠는지 따지지 않습니다.
