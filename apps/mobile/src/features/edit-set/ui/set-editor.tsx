@@ -7,12 +7,18 @@ import { Button, showUndo, Txt, ValuePicker } from '@/shared/ui';
 
 import { REPS_FORMAT, weightFormat } from '../model/format';
 
-type Props = { exercise: Exercise; set: WorkoutSet; onClose: () => void };
+type Props = {
+  exercise: Exercise;
+  set: WorkoutSet;
+  /** 세트를 지우고 되돌리는 함수를 돌려준다. */
+  onRemove: () => () => void;
+  onClose: () => void;
+};
 
 const RPES = [null, 7, 8, 9, 10] as const;
 
 /** 지난 세트 하나를 고치거나 지운다. 고르는 즉시 저장하고 되돌릴 수 있다. */
-export function SetEditor({ exercise, set, onClose }: Props) {
+export function SetEditor({ exercise, set, onRemove, onClose }: Props) {
   const [picking, setPicking] = useState<'weightKg' | 'reps' | null>(null);
   const weight = weightFormat(exercise);
 
@@ -23,9 +29,8 @@ export function SetEditor({ exercise, set, onClose }: Props) {
   };
 
   const remove = () => {
-    updateSet(set.id, { deleted: true });
+    showUndo('세트 지움', onRemove());
     onClose();
-    showUndo('세트 지움', () => updateSet(set.id, { deleted: false }));
   };
 
   return (

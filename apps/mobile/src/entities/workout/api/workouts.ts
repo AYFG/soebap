@@ -106,7 +106,7 @@ export function updateSession(
 
 export function updateSessionExercise(
   id: string,
-  values: Partial<Pick<SessionExercise, 'position' | 'status' | 'targetSets' | 'deleted'>>,
+  values: Partial<Pick<SessionExercise, 'exerciseId' | 'position' | 'status' | 'targetSets' | 'deleted'>>,
 ): void {
   updateRow(workoutSessionExercise, id, values);
 }

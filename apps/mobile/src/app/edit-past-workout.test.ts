@@ -1,0 +1,100 @@
+import { beforeAll, beforeEach, expect, test } from 'vitest';
+
+import { listExercises, seedExercises } from '@/entities/exercise';
+import { createRoutine, deleteRoutine } from '@/entities/routine';
+import { getActiveWorkout, getSummary, getWorkout, listPastSessions } from '@/entities/workout';
+import { getExerciseHistory, getSet, listWorkSets, updateSet } from '@/entities/workout-set';
+import { addPastWorkout } from '@/features/add-past-workout';
+import { addPastExercises, addPastSet, removePastExercise, removePastSet, swapPastExercise } from '@/features/edit-past-workout';
+import { startWorkout } from '@/features/start-workout';
+import { db, migrateDatabase, schema } from '@/shared/db';
+
+const idOf = (name: string) => listExercises().find((e) => e.name === name)!.id;
+const session = (date: string) => listPastSessions(date, date)[0]!;
+const items = (date: string) => getWorkout(session(date).id)!.exercises;
+const sets = (date: string) => items(date).map((e) => [e.exercise.name, ...[...e.warmups, ...e.sets].map((s) => `${s.isWarmup ? 'w' : ''}${s.weightKg}x${s.reps}`)]);
+const DAY = '2030-01-08';
+
+beforeAll(migrateDatabase);
+beforeEach(() => {
+  const s = schema;
+  for (const t of [s.localWorkoutState, s.workoutSet, s.workoutSessionExercise, s.workoutSession, s.workoutRoutineExercise, s.workoutRoutine]) db.delete(t).run();
+  seedExercises();
+  addPastWorkout(createRoutine([idOf('벤치프레스')]), DAY);
+  const [a, b, c] = items(DAY)[0]!.sets;
+  updateSet(a!.id, { weightKg: 60, reps: 10, rpe: 8 });
+  updateSet(b!.id, { weightKg: 60, reps: 9 });
+  updateSet(c!.id, { deleted: true });
+});
+
+test('세트를 더하면 직전 세트로 채우고, 운동의 시각과 루틴은 그대로다', () => {
+  const [before, routines] = [session(DAY), db.select().from(schema.workoutRoutine).all()];
+  const volume = getSummary(before.id)!.volumeKg;
+  const { setId, undo } = addPastSet(before, items(DAY)[0]!, false);
+  expect(getSet(setId)).toMatchObject({ weightKg: 60, reps: 9, rpe: null, completedAt: null, setNumber: 3 });
+  expect(getSummary(before.id)!.volumeKg).toBe(volume + 540);
+  expect(addPastSet(before, items(DAY)[0]!, true)).toBeTruthy();
+  expect(sets(DAY)).toEqual([['벤치프레스', 'w30x10', '60x10', '60x9', '60x9']]);
+  expect(new Set(items(DAY).flatMap((e) => [...e.warmups, ...e.sets]).map((s) => s.setNumber)).size).toBe(4);
+  undo();
+  expect(sets(DAY)).toEqual([['벤치프레스', 'w30x10', '60x10', '60x9']]);
+  expect(session(DAY)).toEqual(before);
+  expect(db.select().from(schema.workoutRoutine).all()).toEqual(routines);
+});
+
+test('더한 종목은 그날보다 앞선 기록으로만 채우고, 되돌리면 남지 않는다', () => {
+  const [squat, fly] = [idOf('스쿼트'), idOf('덤벨 플라이')];
+  for (const [date, kg] of [['2030-01-01', 80], ['2030-01-20', 100]] as const) {
+    addPastWorkout(createRoutine([squat]), date);
+    for (const s of items(date)[0]!.sets) updateSet(s.id, { weightKg: kg, reps: 7 });
+  }
+  const { setId, undo } = addPastExercises(session(DAY), [squat, fly]);
+  expect(sets(DAY)).toEqual([['벤치프레스', '60x10', '60x9'], ['스쿼트', '80x7'], ['덤벨 플라이', '10x8']]);
+  expect(getSet(setId)).toMatchObject({ weightKg: 80 });
+  addPastSet(session(DAY), items(DAY)[1]!, false);
+  undo();
+  expect(sets(DAY)).toEqual([['벤치프레스', '60x10', '60x9']]);
+  expect(listWorkSets(squat).some((s) => s.date === DAY)).toBe(false);
+});
+
+test('종목을 바꾸면 세트가 새 종목으로 옮겨 가 성장과 다음 무게에 쓰인다', () => {
+  const [bench, dumbbell] = [idOf('벤치프레스'), idOf('덤벨 플라이')];
+  const volume = getSummary(session(DAY).id)!.volumeKg;
+  const undo = swapPastExercise(items(DAY)[0]!, dumbbell);
+  expect(sets(DAY)).toEqual([['덤벨 플라이', '60x10', '60x9']]);
+  expect(items(DAY)[0]!.sets[0]!.rpe).toBe(8);
+  expect([listWorkSets(bench).length, listWorkSets(dumbbell).length]).toEqual([0, 2]);
+  expect(getExerciseHistory(dumbbell, '')[0]).toMatchObject({ date: DAY, sets: [{ weightKg: 60 }, { weightKg: 60 }] });
+  expect(getSummary(session(DAY).id)!.volumeKg).toBe(volume * 2);
+  undo();
+  expect([listWorkSets(bench).length, listWorkSets(dumbbell).length]).toEqual([2, 0]);
+});
+
+test('종목을 빼거나 마지막 세트를 지우면 세트 없는 종목이 남지 않는다', () => {
+  const before = sets(DAY);
+  const undoRemove = removePastExercise(items(DAY)[0]!);
+  expect(items(DAY)).toEqual([]);
+  undoRemove();
+  expect(sets(DAY)).toEqual(before);
+
+  removePastSet(items(DAY)[0]!, items(DAY)[0]!.sets[0]!);
+  expect(sets(DAY)).toEqual([['벤치프레스', '60x9']]);
+  const undo = removePastSet(items(DAY)[0]!, items(DAY)[0]!.sets[0]!);
+  expect(items(DAY)).toEqual([]);
+  expect(session(DAY)).toBeTruthy();
+  undo();
+  expect(sets(DAY)).toEqual([['벤치프레스', '60x9']]);
+});
+
+test('운동하는 중에 루틴을 지운 지난 운동을 고쳐도 지금 운동은 그대로다', () => {
+  const routine = createRoutine([idOf('풀업')]);
+  startWorkout(routine);
+  deleteRoutine(session(DAY).routineId!);
+  const active = getActiveWorkout();
+  addPastSet(session(DAY), items(DAY)[0]!, false);
+  addPastExercises(session(DAY), [idOf('풀업')]);
+  swapPastExercise(items(DAY)[0]!, idOf('스쿼트'));
+  removePastExercise(items(DAY)[0]!);
+  expect(getActiveWorkout()).toEqual(active);
+  expect(sets(DAY)).toEqual([['풀업', '0x8']]);
+});

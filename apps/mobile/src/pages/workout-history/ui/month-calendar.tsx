@@ -17,6 +17,9 @@ type Props = {
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 
+/** 한 칸을 넘으면 자르지 않고 다음 줄로 넘긴다. */
+const labelSize = (label = '') => (label.length > 3 ? 'text-xs' : label.length > 1 ? 'text-sm' : 'text-xl');
+
 export function MonthCalendar({ month, selected, today, onChangeMonth, onSelect }: Props) {
   const { data: labels = {} } = useQuery(monthQuery(month));
   const [year, m] = month.split('-').map(Number);
@@ -65,8 +68,7 @@ export function MonthCalendar({ month, selected, today, onChangeMonth, onSelect 
                     {Number(date.slice(8))}
                   </Txt>
                   <Txt
-                    numberOfLines={1}
-                    className={`${label && label.length > 1 ? 'text-sm' : 'text-xl'} font-black ${on ? 'text-background' : ''}`}
+                    className={`text-center ${labelSize(label)} font-black ${on ? 'text-background' : ''}`}
                   >
                     {label ?? ' '}
                   </Txt>
