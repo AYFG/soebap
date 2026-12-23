@@ -3,6 +3,15 @@ import { MIN_KCAL, suggestKcal, suggestProtein, type Goal, type GoalValues } fro
 /** 아직 정하지 않은 몸 정보는 null. kcal 과 proteinG 가 null 이면 제안을 그대로 따른다. */
 export type GoalDraft = { [K in keyof GoalValues]: GoalValues[K] | null };
 
+export type Direction = 'LOSS' | 'KEEP' | 'GAIN';
+
+/** 줄이면 양수, 유지는 0, 늘리면 음수로 저장한다. */
+export const directionOf = (weeklyLossKg: number | null): Direction | null =>
+  weeklyLossKg === null ? null : weeklyLossKg > 0 ? 'LOSS' : weeklyLossKg < 0 ? 'GAIN' : 'KEEP';
+
+/** 방향을 고르면 처음에 채우는 속도 */
+export const DEFAULT_WEEKLY_LOSS: Record<Direction, number> = { LOSS: 0.5, KEEP: 0, GAIN: -0.25 };
+
 export type Suggestion = { kcal: number | null; proteinG: number | null };
 
 export function suggest(d: GoalDraft, weightKg: number | null, year: number): Suggestion {
@@ -21,7 +30,7 @@ export function draftFrom(goal: Goal | null, weightKg: number | null, year: numb
   if (!goal) {
     return {
       targetWeightKg: weightKg === null ? null : Math.round(weightKg),
-      weeklyLossKg: 0.5,
+      weeklyLossKg: DEFAULT_WEEKLY_LOSS.LOSS,
       kcal: null,
       proteinG: null,
       sex: null,

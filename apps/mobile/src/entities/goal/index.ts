@@ -1,6 +1,7 @@
 export { getGoal, GOAL_TABLES, goalQuery, saveGoal } from './api/goal';
 export {
-  isFastLoss,
+  isTooFast,
+  isTowardTarget,
   KCAL_STEP,
   MIN_KCAL,
   PROTEIN_STEP,

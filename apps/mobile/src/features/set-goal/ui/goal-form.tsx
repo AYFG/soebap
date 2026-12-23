@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { isFastLoss, KCAL_STEP, MIN_KCAL, PROTEIN_STEP, saveGoal, type Activity, type Goal, type Sex } from '@/entities/goal';
+import { isTooFast, isTowardTarget, KCAL_STEP, MIN_KCAL, PROTEIN_STEP, saveGoal, type Activity, type Goal, type Sex } from '@/entities/goal';
 import { formatKg1, formatVolume, localDate } from '@/shared/lib';
 import { BigText, Button, ChoiceRow, FormScroll, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
 
-import { completeGoal, draftFrom, suggest, type GoalDraft } from '../model/goal-draft';
+import { completeGoal, DEFAULT_WEEKLY_LOSS, directionOf, draftFrom, suggest, type Direction, type GoalDraft } from '../model/goal-draft';
 
 type Props = {
   goal: Goal | null;
@@ -18,14 +18,16 @@ type Props = {
 type NumberField = 'targetWeightKg' | 'weeklyLossKg' | 'heightCm' | 'birthYear';
 
 const SEXES: readonly (readonly [Sex, string])[] = [['MALE', '남성'], ['FEMALE', '여성']];
+const DIRECTIONS: readonly (readonly [Direction, string])[] = [['LOSS', '줄이기'], ['KEEP', '유지'], ['GAIN', '늘리기']];
 const ACTIVITIES: readonly (readonly [Activity, string])[] = [['LOW', '적음'], ['NORMAL', '보통'], ['HIGH', '많음']];
 
-const ROWS: { field: NumberField; label: string; unit: string; start: number; format: ValueFormat }[] = [
-  { field: 'targetWeightKg', label: '목표 체중', unit: 'kg', start: 70, format: { step: 1, min: 1, max: 999, decimals: 1, show: formatKg1 } },
-  { field: 'weeklyLossKg', label: '한 주에 줄일 체중', unit: 'kg', start: 0.5, format: { step: 0.1, min: 0, max: 99, decimals: 2, show: (v) => String(Math.round(v * 100) / 100) } },
-  { field: 'heightCm', label: '키', unit: 'cm', start: 170, format: { step: 1, min: 1, max: 299.9, decimals: 1, show: (v) => String(Math.round(v * 10) / 10) } },
-  { field: 'birthYear', label: '태어난 해', unit: '년', start: 1990, format: { step: 1, min: 1900, max: 2100, decimals: 0, show: String } },
-];
+const ROWS: Record<NumberField, { label: string; unit: string; start: number; format: ValueFormat }> = {
+  targetWeightKg: { label: '목표 체중', unit: 'kg', start: 70, format: { step: 1, min: 1, max: 999, decimals: 1, show: formatKg1 } },
+  // 늘릴 때도 화면에는 양수로 보여준다.
+  weeklyLossKg: { label: '한 주에 줄일 체중', unit: 'kg', start: 0.5, format: { step: 0.1, min: 0.01, max: 99, decimals: 2, show: (v) => String(Math.round(v * 100) / 100) } },
+  heightCm: { label: '키', unit: 'cm', start: 170, format: { step: 1, min: 1, max: 299.9, decimals: 1, show: (v) => String(Math.round(v * 10) / 10) } },
+  birthYear: { label: '태어난 해', unit: '년', start: 1990, format: { step: 1, min: 1900, max: 2100, decimals: 0, show: String } },
+};
 
 export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
   const year = Number(today.slice(0, 4));
@@ -38,9 +40,9 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
   const kcal = values?.kcal ?? draft.kcal ?? suggestion.kcal;
   const proteinG = draft.proteinG ?? suggestion.proteinG;
   const minKcal = MIN_KCAL[draft.sex ?? 'FEMALE'];
-  const fast =
-    weightKg !== null && draft.weeklyLossKg !== null && draft.targetWeightKg !== null &&
-    isFastLoss(draft.weeklyLossKg, weightKg, draft.targetWeightKg);
+  const direction = directionOf(draft.weeklyLossKg);
+  const gaining = direction === 'GAIN';
+  const note = paceNote(draft, weightKg);
 
   return (
     <View className="flex-1">
@@ -71,13 +73,22 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
         )}
 
         <View className="mt-6 border-t border-line">
-          {ROWS.slice(0, 2).map((r) => row(r))}
+          {row('targetWeightKg')}
+          <ChoiceRow label="방향" options={DIRECTIONS} value={direction} onChange={(d) => d !== direction && set({ weeklyLossKg: DEFAULT_WEEKLY_LOSS[d] })} />
+          {direction === null || direction === 'KEEP'
+            ? null
+            : row('weeklyLossKg', {
+                label: gaining ? '한 주에 늘릴 체중' : '한 주에 줄일 체중',
+                value: Math.abs(draft.weeklyLossKg!),
+                onPick: (v) => set({ weeklyLossKg: gaining ? -v : v }),
+              })}
         </View>
-        {fast ? <Txt className="mt-3 text-muted">한 주에 체중의 1%를 넘게 줄이면 근력이 떨어지기 쉽습니다.</Txt> : null}
+        {note ? <Txt className="mt-3 text-muted">{note}</Txt> : null}
         <Txt className="pb-2 pt-8 text-muted">몸 정보</Txt>
         <View className="border-t border-line">
           <ChoiceRow label="성별" options={SEXES} value={draft.sex} onChange={(sex) => set({ sex })} />
-          {ROWS.slice(2).map((r) => row(r))}
+          {row('heightCm')}
+          {row('birthYear')}
           <ChoiceRow label="활동량" options={ACTIVITIES} value={draft.activity} onChange={(activity) => set({ activity })} />
         </View>
         <Txt className="mt-3 text-sm text-muted">
@@ -93,22 +104,36 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
     </View>
   );
 
-  function row({ field, label, unit, start, format }: (typeof ROWS)[number]) {
+  function row(field: NumberField, own: { label?: string; value?: number; onPick?: (v: number) => void } = {}) {
+    const { label, unit, start, format } = ROWS[field];
     return (
       <ValueRow
         key={field}
-        label={label}
+        label={own.label ?? label}
         unit={unit}
-        value={draft[field]}
+        value={own.value ?? draft[field]}
         start={start}
         // 태어난 해는 올해까지
         format={field === 'birthYear' ? { ...format, max: year } : format}
         open={open === field}
         onOpenChange={(o) => setOpen(o ? field : null)}
-        onPick={(v) => set({ [field]: v })}
+        onPick={own.onPick ?? ((v) => set({ [field]: v }))}
       />
     );
   }
+}
+
+/** 정한 속도가 너무 빠르거나 목표 체중과 방향이 다를 때 알릴 말 */
+function paceNote({ weeklyLossKg, targetWeightKg }: GoalDraft, weightKg: number | null): string | null {
+  if (!weeklyLossKg || targetWeightKg === null || weightKg === null) return null;
+  const gaining = weeklyLossKg < 0;
+  if (!isTowardTarget(weeklyLossKg, weightKg, targetWeightKg)) {
+    return gaining
+      ? '목표 체중이 지금보다 높지 않아 늘리는 칼로리를 더하지 않았습니다.'
+      : '목표 체중이 지금보다 낮지 않아 줄이는 칼로리를 빼지 않았습니다.';
+  }
+  if (!isTooFast(weeklyLossKg, weightKg, targetWeightKg)) return null;
+  return gaining ? '한 주에 0.5kg을 넘게 늘리면 지방이 많이 늘기 쉽습니다.' : '한 주에 체중의 1%를 넘게 줄이면 근력이 떨어지기 쉽습니다.';
 }
 
 type SuggestedProps = { value: number | null; unit: string; differs: boolean; onApply: () => void };
