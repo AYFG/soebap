@@ -12,6 +12,12 @@ export const directionOf = (weeklyLossKg: number | null): Direction | null =>
 /** 방향을 고르면 처음에 채우는 속도 */
 export const DEFAULT_WEEKLY_LOSS: Record<Direction, number> = { LOSS: 0.5, KEEP: 0, GAIN: -0.25 };
 
+/** 화면에는 늘 양수로 고르고, 늘리는 목표면 음수로 바꿔 저장한다. */
+export const withPace = (draft: GoalDraft, kgPerWeek: number): GoalDraft => ({
+  ...draft,
+  weeklyLossKg: directionOf(draft.weeklyLossKg) === 'GAIN' ? -kgPerWeek : kgPerWeek,
+});
+
 export type Suggestion = { kcal: number | null; proteinG: number | null };
 
 export function suggest(d: GoalDraft, weightKg: number | null, year: number): Suggestion {

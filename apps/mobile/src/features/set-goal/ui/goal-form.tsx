@@ -5,7 +5,7 @@ import { isTooFast, isTowardTarget, KCAL_STEP, MIN_KCAL, PROTEIN_STEP, saveGoal,
 import { formatKg1, formatVolume, localDate } from '@/shared/lib';
 import { BigText, Button, ChoiceRow, FormScroll, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
 
-import { completeGoal, DEFAULT_WEEKLY_LOSS, directionOf, draftFrom, suggest, type Direction, type GoalDraft } from '../model/goal-draft';
+import { completeGoal, DEFAULT_WEEKLY_LOSS, directionOf, draftFrom, suggest, withPace, type Direction, type GoalDraft } from '../model/goal-draft';
 
 type Props = {
   goal: Goal | null;
@@ -80,7 +80,7 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
             : row('weeklyLossKg', {
                 label: gaining ? '한 주에 늘릴 체중' : '한 주에 줄일 체중',
                 value: Math.abs(draft.weeklyLossKg!),
-                onPick: (v) => set({ weeklyLossKg: gaining ? -v : v }),
+                onPick: (v) => setDraft(withPace(draft, v)),
               })}
         </View>
         {note ? <Txt className="mt-3 text-muted">{note}</Txt> : null}

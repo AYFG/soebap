@@ -1,20 +1,16 @@
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { listPhotoIds, removeLostPhotos } from '@/entities/meal-photo';
 import { applyHabitualSkips } from '@/features/skip-meal';
 import { localDate } from '@/shared/lib';
-import { removeTemporaryExports } from '@/shared/files';
-import { hasPhotoFile, removeTemporaryPhotos, removeUnusedPhotos } from '@/shared/photos';
+
+import { removeLeftovers } from './leftovers';
 
 /** 늘 거르는 끼니를 날짜가 바뀔 때마다 채우고, 버린 사진의 파일은 앱을 열 때 치운다. */
 export function useDailyTasks(): void {
   useEffect(() => {
     try {
-      removeTemporaryPhotos();
-      removeTemporaryExports();
-      removeLostPhotos(hasPhotoFile);
-      removeUnusedPhotos(new Set(listPhotoIds()));
+      removeLeftovers();
     } catch (error) {
       console.warn('버린 사진을 치우지 못했습니다', error);
     }

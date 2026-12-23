@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
 import { getTableName, sql } from 'drizzle-orm';
@@ -60,6 +60,25 @@ test('업데이트한 DB 의 칸이 앱의 스키마와 같다', () => {
       [getTableName(table)]: columns.map((c) => strip(`${c.name} ${Number(c.notNull)}`, c.primary)).sort(),
     });
   }
+});
+
+test('업데이트한 DB 의 칸, 색인, 가리키는 표가 새로 설치한 것과 같다', () => {
+  const fresh = new DatabaseSync(':memory:');
+  const dir = 'src/shared/db/migrations';
+  for (const file of readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()) fresh.exec(readFileSync(`${dir}/${file}`, 'utf8'));
+  const describe = (all: (query: string) => object[]) => {
+    const rows = (query: string) => all(query).map((r) => JSON.stringify(r)).sort();
+    const indexes = "SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'index' AND sql IS NOT NULL";
+    return {
+      indexes: rows(indexes),
+      ...Object.fromEntries(
+        tables.map(getTableName).map((name) => [name, [...rows(`PRAGMA foreign_key_list(${name})`), ...rows(`SELECT name, type, "notnull", dflt_value, pk FROM pragma_table_info('${name}')`)]]),
+      ),
+    };
+  };
+  const expected = describe((q) => fresh.prepare(q).all());
+  expect(expected.indexes.length).toBeGreaterThan(5);
+  expect(describe((q) => db.all<object>(sql.raw(q)))).toEqual(expected);
 });
 
 test('업데이트한 뒤 앱이 이전 기록을 읽고 올린다', () => {
