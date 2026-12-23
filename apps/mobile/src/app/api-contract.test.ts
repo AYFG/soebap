@@ -4,6 +4,7 @@ import { getTableColumns } from 'drizzle-orm';
 import openapiTS, { astToString, COMMENT_HEADER, type OpenAPI3 } from 'openapi-typescript';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
+import { toRecord } from '@/entities/sync-record/model/convert';
 import * as api from '@/shared/api/client';
 import { SYNC_TABLES } from '@/shared/db';
 
@@ -12,7 +13,7 @@ const contract = JSON.parse(readFileSync('../../docs/openapi.json', 'utf8')) as 
   paths: Record<string, Record<string, unknown>>;
   components: { schemas: Record<string, Schema> };
 };
-type Schema = { properties: Record<string, { type?: string | string[]; enum?: string[]; $ref?: string }>; required?: string[] };
+type Schema = { properties: Record<string, { type?: string | string[]; enum?: (string | null)[]; $ref?: string; description?: string }>; required?: string[] };
 
 test('앱의 타입은 지금 계약에서 만든 것이다 (다르면 npm run api:generate)', async () => {
   const generated = COMMENT_HEADER + astToString(await openapiTS(contract as unknown as OpenAPI3));
@@ -29,7 +30,12 @@ test.each(SYNC_TABLES.map((t) => [t.type, t.table] as const))('%s 의 칸은 계
   expect(mustHave.sort()).toEqual([...(data.required ?? [])].sort());
   for (const [name, column] of columns) {
     const field = data.properties[name]!;
-    expect([name, column.enumValues ?? null]).toEqual([name, field.enum ?? null]);
+    expect([name, column.enumValues ?? null]).toEqual([name, field.enum?.filter((v) => v !== null) ?? null]);
+    const decimals = /소수 (\d)자리까지/.exec(field.description ?? '')?.[1];
+    if (decimals) {
+      const sent = toRecord(type, { id: 'x', revision: 1, deleted: false, uploadedRevision: 0, [name]: 1.23456 }).data as Record<string, unknown>;
+      expect([name, sent[name]]).toEqual([name, Number((1.23456).toFixed(Number(decimals)))]);
+    }
     const kind = { string: ['string'], number: ['integer', 'number'], boolean: ['boolean'] }[column.dataType as 'string'];
     // 시각은 앱에서 숫자로 두고 보낼 때 글자로 바꾼다.
     const isTime = (field as { format?: string }).format === 'date-time';

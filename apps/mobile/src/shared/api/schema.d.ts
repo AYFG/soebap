@@ -232,12 +232,12 @@ export interface components {
             grams: number;
             /**
              * Format: int32
-             * @description 적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다
+             * @description 적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null
              */
-            kcal?: number;
-            proteinG?: number;
-            carbsG?: number;
-            fatG?: number;
+            kcal?: number | null;
+            proteinG?: number | null;
+            carbsG?: number | null;
+            fatG?: number | null;
         };
         FoodEstimates: {
             /** @description 항상 true. 실제로 잰 값이 아니라 추정값이다 */
@@ -267,6 +267,19 @@ export interface components {
             conversationId: string;
             question: string;
         };
+        MealSuggestion: {
+            /**
+             * Format: date
+             * @description 말하지 않았으면 질문한 날
+             */
+            date: string;
+            /**
+             * @description 말하지 않아 알 수 없으면 null. 앱에서 고르게 한다
+             * @enum {string|null}
+             */
+            slot?: "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK" | null;
+            foods: components["schemas"]["SuggestedFood"][];
+        };
         Question: {
             /** Format: uuid */
             id: string;
@@ -279,6 +292,26 @@ export interface components {
             answer?: string | null;
             /** Format: date-time */
             askedAt: string;
+            /** @description 먹은 음식을 말했을 때만 있다. 저장한 것이 아니므로 사용자가 확인하면 앱이 저장한다 */
+            mealSuggestions?: components["schemas"]["MealSuggestion"][];
+        };
+        SuggestedFood: {
+            name: string;
+            /**
+             * Format: int32
+             * @description 1–9999
+             */
+            grams: number;
+            /** @description 중량을 말하지 않아 흔한 양으로 짐작했으면 true */
+            gramsEstimated: boolean;
+            /**
+             * Format: int32
+             * @description 중량 전체의 값. 추정하지 못했으면 네 값이 모두 null
+             */
+            kcal?: number | null;
+            proteinG?: number | null;
+            carbsG?: number | null;
+            fatG?: number | null;
         };
         SnapshotPage: {
             items: components["schemas"]["SyncRecord"][];
@@ -349,9 +382,11 @@ export interface components {
             bodyPart: "CHEST" | "BACK" | "SHOULDERS" | "LEGS" | "BICEPS" | "TRICEPS" | "ABS";
             /** @enum {string} */
             equipment: "BARBELL" | "DUMBBELL" | "BODYWEIGHT" | "OTHER";
+            /** @description 소수 2자리까지 */
             barWeightKg?: number | null;
             /** Format: int32 */
             restSeconds: number;
+            /** @description 소수 2자리까지 */
             incrementKg: number;
         };
         WorkoutExerciseRecord: {
@@ -470,6 +505,7 @@ export interface components {
             sessionExerciseId: string;
             /** Format: int32 */
             setNumber: number;
+            /** @description 소수 2자리까지 */
             weightKg: number;
             /** Format: int32 */
             reps: number;
@@ -501,8 +537,11 @@ export interface components {
             durationSeconds: number;
             /** Format: int32 */
             distanceMeters?: number | null;
+            /** @description 소수 1자리까지 */
             speedLevel?: number | null;
+            /** @description 소수 1자리까지 */
             incline?: number | null;
+            /** @description 소수 1자리까지 */
             resistance?: number | null;
             /** Format: uuid */
             sessionId?: string | null;
@@ -551,8 +590,11 @@ export interface components {
             amount: string;
             /** Format: int32 */
             kcal?: number | null;
+            /** @description 소수 1자리까지 */
             proteinG?: number | null;
+            /** @description 소수 1자리까지 */
             carbsG?: number | null;
+            /** @description 소수 1자리까지 */
             fatG?: number | null;
             /** @enum {string} */
             source: "MANUAL" | "AI" | "AI_EDITED";
@@ -575,8 +617,11 @@ export interface components {
             amount: string;
             /** Format: int32 */
             kcal?: number | null;
+            /** @description 소수 1자리까지 */
             proteinG?: number | null;
+            /** @description 소수 1자리까지 */
             carbsG?: number | null;
+            /** @description 소수 1자리까지 */
             fatG?: number | null;
         };
         NutritionSavedFoodRecord: {
@@ -595,6 +640,7 @@ export interface components {
         BodyWeightData: {
             /** Format: date */
             date: string;
+            /** @description 소수 2자리까지 */
             weightKg: number;
             /** Format: date-time */
             measuredAt?: string | null;
@@ -615,7 +661,9 @@ export interface components {
         BodyGoalData: {
             /** Format: date */
             startDate: string;
+            /** @description 소수 2자리까지 */
             targetWeightKg?: number | null;
+            /** @description 소수 2자리까지 */
             weeklyLossKg?: number | null;
             /** Format: int32 */
             kcal: number;
@@ -623,6 +671,7 @@ export interface components {
             proteinG?: number | null;
             /** @enum {string|null} */
             sex?: "MALE" | "FEMALE" | null;
+            /** @description 소수 1자리까지 */
             heightCm?: number | null;
             /** Format: int32 */
             birthYear?: number | null;
