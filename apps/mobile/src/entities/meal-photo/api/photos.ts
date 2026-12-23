@@ -1,11 +1,18 @@
 import { queryOptions } from '@tanstack/react-query';
 import { asc, eq, isNull } from 'drizzle-orm';
 
+import type { AnalyzedFood } from '@/shared/api';
 import { db, schema } from '@/shared/db';
 
 const table = schema.localMealPhoto;
 
 export type MealPhoto = typeof table.$inferSelect;
+export type PhotoFood = NonNullable<MealPhoto['draft']>[number];
+
+const fromAnalysis = ({ confidence, ...food }: AnalyzedFood): PhotoFood => ({ ...food, source: 'AI', ...(confidence === 'LOW' ? { unsure: true } : {}) });
+
+/** 확인할 음식. 고친 것이 있으면 그것, 없으면 분석한 그대로 */
+export const photoFoods = (photo: MealPhoto): PhotoFood[] => photo.draft ?? (photo.foods ?? []).map(fromAnalysis);
 
 /** 확인할 사진. 오래된 것부터 */
 export const listPendingPhotos = (): MealPhoto[] =>
@@ -25,6 +32,12 @@ export function insertPhotos(photos: readonly MealPhoto[]): void {
 
 export function updatePhoto(id: string, values: Partial<Omit<MealPhoto, 'id'>>): void {
   db.update(table).set(values).where(eq(table.id, id)).run();
+}
+
+/** 분석한 음식을 적는다. 그 사이 직접 적은 것이 있으면 뒤에 더한다. */
+export function saveAnalysis(id: string, foods: AnalyzedFood[]): void {
+  const draft = getPhoto(id)?.draft;
+  updatePhoto(id, { foods, analysisError: null, ...(draft ? { draft: [...draft, ...foods.map(fromAnalysis)] } : {}) });
 }
 
 export function deletePhoto(id: string): void {

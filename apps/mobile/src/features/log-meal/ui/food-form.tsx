@@ -1,71 +1,110 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { amountLabel, changeAmount, FOOD_AMOUNTS, saveFood, type Food } from '@/entities/meal';
+import { amountLabel, saveFood, type Food } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
+
+import {
+  estimateTarget,
+  fillEstimate,
+  isEstimated,
+  servingChoices,
+  setGrams,
+  setName,
+  setNutrient,
+  setServing,
+  startDraft,
+  toFood,
+  type Estimate,
+  type EstimateTarget,
+} from '../model/food-draft';
+
+/** 추정한 값이나, 추정하지 못한 까닭 */
+export type EstimateResult = { estimate: Estimate } | { notice: string };
 
 type Props = {
   initial: Food | null;
   submitLabel: string;
-  onSubmit: (food: Food) => void;
+  /** 이름과 중량으로 칼로리와 단백질을 추정한다. 빼면 직접 적기만 한다. */
+  onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
+  onSubmit: (food: Food, estimated: boolean) => void;
 };
 
-/** 빈 칸은 모르는 것(null), 읽을 수 없거나 범위를 벗어나면 undefined */
-function parseOptional(text: string, max: number, decimals: 0 | 1): number | null | undefined {
-  const t = text.trim().replace(',', '.');
-  if (t === '') return null;
-  const n = Number(t);
-  if (!Number.isFinite(n) || n < 0 || n > max) return undefined;
-  return Number(n.toFixed(decimals));
-}
-
-const text = (n: number | null) => (n === null ? '' : String(n));
+/** 이만큼 더 적지 않으면 입력을 마친 것으로 보고 한 번만 추정한다. */
+const SETTLE_MS = 1000;
 
 /** 음식 이름과 양. 칼로리와 단백질은 몰라도 된다. */
-export function FoodForm({ initial, submitLabel, onSubmit }: Props) {
-  const [name, setName] = useState(initial?.name ?? '');
-  const [amount, setAmount] = useState(initial?.amount ?? '1인분');
-  const [kcalText, setKcalText] = useState(text(initial?.kcal ?? null));
-  const [proteinText, setProteinText] = useState(text(initial?.proteinG ?? null));
+export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) {
+  const [draft, setDraft] = useState(() => startDraft(initial));
   const [toMenu, setToMenu] = useState(false);
+  const { asking, notice } = useEstimate(estimateTarget(draft), onEstimate, (target, estimate) => setDraft((d) => fillEstimate(d, target, estimate)));
 
-  const kcal = parseOptional(kcalText, 20_000, 0);
-  const proteinG = parseOptional(proteinText, 999.9, 1);
-  const food: Food | null = name.trim() && kcal !== undefined && proteinG !== undefined ? { name: name.trim(), amount, kcal, proteinG } : null;
-  const amounts = initial && !FOOD_AMOUNTS.some((a) => a === initial.amount) ? [initial.amount, ...FOOD_AMOUNTS] : FOOD_AMOUNTS;
-
-  const pickAmount = (next: string) => {
-    const changed = changeAmount({ amount, kcal: kcal ?? null, proteinG: proteinG ?? null }, next);
-    setAmount(next);
-    if (kcal != null) setKcalText(text(changed.kcal));
-    if (proteinG != null) setProteinText(text(changed.proteinG));
-  };
+  const food = toFood(draft);
+  const servings = servingChoices(initial);
+  const serving = draft.gramsText.trim() === '' ? draft.serving : null;
+  const status = asking ? '칼로리와 단백질을 추정하는 중' : isEstimated(draft) ? '추정한 값입니다. 다르면 고치세요.' : notice;
 
   const submit = () => {
     if (!food) return;
     if (toMenu) saveFood(food);
-    onSubmit(food);
+    onSubmit(food, isEstimated(draft));
   };
 
   return (
     <View className="flex-1">
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
-        <TextField label="음식 이름" value={name} autoFocus={!initial} maxLength={100} onChange={setName} />
+        <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
         <View>
-          <Txt className="mb-2 text-sm text-muted">양</Txt>
+          <TextField
+            label="중량 (선택)"
+            unit="g"
+            keyboardType="number-pad"
+            maxLength={4}
+            value={draft.gramsText}
+            onChange={(t) => setDraft((d) => setGrams(d, t))}
+          />
+          <Txt className="mb-2 mt-3 text-sm text-muted">중량을 모르면</Txt>
           <View className="flex-row flex-wrap gap-2">
-            {amounts.map((a) => (
-              <Button key={a} label={amountLabel(a)} variant="line" selected={a === amount} className={amounts.length > 4 ? '' : 'flex-1'} onPress={() => pickAmount(a)} />
+            {servings.map((a) => (
+              <Button
+                key={a}
+                label={amountLabel(a)}
+                variant="line"
+                selected={a === serving}
+                className={servings.length > 4 ? '' : 'flex-1'}
+                onPress={() => setDraft((d) => setServing(d, a))}
+              />
             ))}
           </View>
         </View>
-        <View className="flex-row gap-6">
-          <View className="flex-1">
-            <TextField label="칼로리 (선택)" unit="kcal" keyboardType="number-pad" maxLength={5} value={kcalText} onChange={setKcalText} />
+        <View>
+          <View className="flex-row gap-6">
+            <View className="flex-1">
+              <TextField
+                label="칼로리 (선택)"
+                unit="kcal"
+                keyboardType="number-pad"
+                maxLength={5}
+                value={draft.kcal.text}
+                onChange={(t) => setDraft((d) => setNutrient(d, 'kcal', t))}
+              />
+            </View>
+            <View className="flex-1">
+              <TextField
+                label="단백질 (선택)"
+                unit="g"
+                keyboardType="decimal-pad"
+                maxLength={5}
+                value={draft.proteinG.text}
+                onChange={(t) => setDraft((d) => setNutrient(d, 'proteinG', t))}
+              />
+            </View>
           </View>
-          <View className="flex-1">
-            <TextField label="단백질 (선택)" unit="g" keyboardType="decimal-pad" maxLength={5} value={proteinText} onChange={setProteinText} />
-          </View>
+          {status ? (
+            <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
+              {status}
+            </Txt>
+          ) : null}
         </View>
         <Button
           label="자주 먹는 메뉴에도 넣기"
@@ -82,4 +121,33 @@ export function FoodForm({ initial, submitLabel, onSubmit }: Props) {
       </View>
     </View>
   );
+}
+
+/** 입력이 끝나면 한 번만 추정한다. 같은 이름과 중량은 다시 묻지 않는다. 기다리는 동안에도 저장할 수 있다. */
+function useEstimate(target: EstimateTarget | null, onEstimate: Props['onEstimate'], onFill: (target: EstimateTarget, estimate: Estimate) => void) {
+  const [state, setState] = useState<{ key: string; notice: string | null } | null>(null);
+  const latest = useRef({ onEstimate, onFill });
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    latest.current = { onEstimate, onFill };
+  });
+
+  const enabled = !!onEstimate;
+  const name = target?.name;
+  const grams = target?.grams;
+  const key = target ? `${name}|${grams}` : null;
+  useEffect(() => {
+    if (!enabled || !key || !name || !grams || asked.current.has(key)) return;
+    const timer = setTimeout(async () => {
+      asked.current.add(key);
+      setState({ key, notice: null });
+      const result = await latest.current.onEstimate!({ name, grams });
+      if ('estimate' in result) latest.current.onFill({ name, grams }, result.estimate);
+      setState((s) => (s?.key !== key ? s : 'estimate' in result ? null : { key, notice: result.notice }));
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [enabled, key, name, grams]);
+
+  const current = state && state.key === key ? state : null;
+  return { asking: current !== null && current.notice === null, notice: current?.notice ?? null };
 }

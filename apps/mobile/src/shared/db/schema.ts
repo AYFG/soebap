@@ -216,6 +216,9 @@ export const localSetting = sqliteTable('local_setting', {
 export type AnalyzedFood = { name: string; amount: string; kcal: number; proteinG: number; confidence: 'HIGH' | 'MEDIUM' | 'LOW' };
 
 /** 음식 사진. 파일은 앱의 문서 폴더에 있고, 확인하기 전에는 기록으로 치지 않는다. */
+/** 사진 확인 화면에서 고친 음식. unsure 는 분석이 자신 없어 한 음식 */
+export type PhotoFood = { name: string; amount: string; kcal: number | null; proteinG: number | null; source: (typeof FOOD_SOURCES)[number]; unsure?: boolean };
+
 export const localMealPhoto = sqliteTable('local_meal_photo', {
   id: text('id').primaryKey(),
   date: text('date').notNull(),
@@ -226,6 +229,8 @@ export const localMealPhoto = sqliteTable('local_meal_photo', {
   confirmedAt: integer('confirmed_at'),
   /** 분석한 음식. 찾지 못했으면 빈 배열, 아직 분석하지 않았으면 비운다. */
   foods: text('foods', { mode: 'json' }).$type<AnalyzedFood[]>(),
+  /** 확인 화면에서 고쳤지만 아직 저장하지 않은 목록. 손대지 않았으면 비운다. */
+  draft: text('draft', { mode: 'json' }).$type<PhotoFood[]>(),
   /** 분석하지 못한 까닭. 있으면 사용자가 다시 시킬 때까지 보내지 않는다. */
   analysisError: text('analysis_error'),
 });

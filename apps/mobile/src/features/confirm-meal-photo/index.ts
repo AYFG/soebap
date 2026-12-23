@@ -1,1 +1,1 @@
-export { confirmPhoto, type PhotoFood } from './model/confirm-photo';
+export { confirmPhoto } from './model/confirm-photo';

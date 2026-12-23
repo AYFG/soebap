@@ -1,4 +1,5 @@
 import { schema } from '@/shared/db';
+import { formatVolume } from '@/shared/lib';
 
 export type Meal = typeof schema.nutritionMeal.$inferSelect;
 export type MealItem = typeof schema.nutritionMealItem.$inferSelect;
@@ -68,3 +69,11 @@ export const describeFood = (f: Food): string =>
   [amountLabel(f.amount), f.kcal === null ? null : `${f.kcal}kcal`, f.proteinG === null ? null : grams(f.proteinG)]
     .filter(Boolean)
     .join(' · ');
+
+/** '김밥, 우유 · 600kcal' */
+export function describeMeal(meal: DayMeal): string {
+  if (meal.status === 'NONE') return '기록 없음';
+  if (meal.status === 'SKIPPED') return '안 먹음';
+  const { kcal } = sumFoods(meal.items);
+  return meal.items.map((i) => i.name).join(', ') + (kcal > 0 ? ` · ${formatVolume(kcal)}kcal` : '');
+}

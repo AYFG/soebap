@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, Image, Pressable, ScrollView, View } from 'react-native';
 
 import { describeFood } from '@/entities/meal';
-import { pendingPhotosQuery, updatePhoto } from '@/entities/meal-photo';
+import { pendingPhotosQuery, photoFoods, updatePhoto, type PhotoFood } from '@/entities/meal-photo';
 import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
-import { confirmPhoto, type PhotoFood } from '@/features/confirm-meal-photo';
+import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { FoodForm, recordFoods } from '@/features/log-meal';
 import { discardPhoto } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
@@ -17,19 +17,26 @@ import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 
 import { SlotPicker } from './slot-picker';
 
-type Row = PhotoFood & { /** 분석이 자신 없어 한 음식 */ unsure?: boolean };
-
-/** 사진 한 장을 보고 음식을 확인하거나 적어 기록한다. */
+/** 사진 한 장을 보고 음식을 확인하거나 적어 기록한다. 고친 것은 바로 적어 두어, 저장하지 않고 나가도 남는다. */
 export function MealPhotoPage({ id }: { id: string }) {
   const router = useRouter();
   const { data: photos } = useQuery(pendingPhotosQuery);
   const { data: connection } = useQuery(connectionQuery);
   const { runningId, paused } = useAnalysisState();
-  /** 직접 손댄 목록. 손대기 전에는 분석한 음식을 그대로 보여준다. */
-  const [edited, setEdited] = useState<Row[] | null>(null);
   /** 고치는 음식의 순서. 새로 적으면 'new' */
   const [editing, setEditing] = useState<number | 'new' | null>(null);
   const photo = photos?.find((p) => p.id === id);
+
+  // 음식을 적다가 뒤로 가면 입력 화면만 닫는다.
+  useEffect(() => {
+    if (editing === null) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setEditing(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [editing]);
+
   if (!photo) {
     return (
       <Screen>
@@ -38,9 +45,9 @@ export function MealPhotoPage({ id }: { id: string }) {
     );
   }
 
-  const foods: Row[] =
-    edited ?? (photo.foods ?? []).map(({ confidence, ...f }) => ({ ...f, source: 'AI' as const, unsure: confidence === 'LOW' }));
-  const add = (row: Row) => setEdited([...foods, row]);
+  const foods = photoFoods(photo);
+  const change = (draft: PhotoFood[]) => updatePhoto(id, { draft });
+  const add = (food: PhotoFood) => change([...foods, food]);
   const analysis = describeAnalysis(photo, { connected: !!connection && !connection.revoked, running: runningId === id, paused });
   const canRetry = !!connection && !connection.revoked && (photo.analysisError !== null || photo.foods?.length === 0);
 
@@ -55,7 +62,7 @@ export function MealPhotoPage({ id }: { id: string }) {
           onSubmit={(food) => {
             if (original) {
               const source = original.source === 'AI' ? 'AI_EDITED' : original.source;
-              setEdited(foods.map((f) => (f === original ? { ...food, source } : f)));
+              change(foods.map((f) => (f === original ? { ...food, source } : f)));
             } else {
               add({ ...food, source: 'MANUAL' });
             }
@@ -69,7 +76,7 @@ export function MealPhotoPage({ id }: { id: string }) {
   const { slot, date, takenAt } = photo;
   const save = () => {
     if (!slot) return;
-    const undo = confirmPhoto(photo, foods.map(({ unsure: _, ...f }) => f), (f) => recordFoods({ date, slot, eatenAt: takenAt }, f));
+    const undo = confirmPhoto(photo, foods, (f) => recordFoods({ date, slot, eatenAt: takenAt }, f));
     router.back();
     showUndo('사진 확인함', undo);
   };
@@ -117,11 +124,12 @@ export function MealPhotoPage({ id }: { id: string }) {
                     {f.unsure ? ' · 확실하지 않음' : ''}
                   </Txt>
                 </Pressable>
-                <Button label="빼기" accessibilityLabel={`${f.name} 빼기`} onPress={() => setEdited(foods.filter((_, j) => j !== i))} />
+                <Button label="고치기" accessible={false} importantForAccessibility="no" onPress={() => setEditing(i)} />
+                <Button label="빼기" accessibilityLabel={`${f.name} 빼기`} onPress={() => change(foods.filter((_, j) => j !== i))} />
               </View>
             ))}
-            {foods.some((f) => f.source !== 'MANUAL') ? <Txt className="pt-3 text-sm text-muted">칼로리와 단백질은 사진으로 추정한 값입니다.</Txt> : null}
-            <Button label="음식 추가" className="items-start px-0" onPress={() => setEditing('new')} />
+            {foods.some((f) => f.source !== 'MANUAL') ? <Txt className="pt-3 text-sm text-muted">칼로리와 단백질은 추정한 값입니다.</Txt> : null}
+            <Button label="음식 추가" variant="line" className="mt-3" onPress={() => setEditing('new')} />
           </View>
           <SavedFoodPicker onPick={({ name, amount, kcal, proteinG }) => add({ name, amount, kcal, proteinG, source: 'MANUAL' })} />
         </View>

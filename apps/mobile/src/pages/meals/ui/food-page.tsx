@@ -28,13 +28,13 @@ export function FoodPage({ id, date, slot }: Props) {
   return (
     <Screen>
       <Header
-        title={original ? '음식 고치기' : `${MEAL_SLOT_LABELS[target]} 직접 입력`}
+        title={original ? '음식 고치기' : `${MEAL_SLOT_LABELS[target]}에 음식 추가`}
         onBack={() => router.back()}
         right={original ? <Button label="지우기" onPress={() => leave(`${original.name} 지움`, removeFood(original.id))} /> : undefined}
       />
       <FoodForm
         initial={original}
-        submitLabel="저장"
+        submitLabel={original ? '저장' : '추가'}
         onSubmit={(food) => {
           if (original) return leave(`${food.name} 고침`, editFood(original.id, food));
           const eatenAt = day === localDate(Date.now()) ? Date.now() : null;

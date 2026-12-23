@@ -36,6 +36,13 @@
       "when": 1798019873334,
       "tag": "0004_question",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1798027589716,
+      "tag": "0005_photo_draft",
+      "breakpoints": true
     }
   ]
 }

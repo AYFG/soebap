@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { nextPhotoToAnalyze, updatePhoto } from '@/entities/meal-photo';
+import { nextPhotoToAnalyze, saveAnalysis, updatePhoto } from '@/entities/meal-photo';
 import { getConnection, setRevoked } from '@/entities/server-connection';
 import { analyzeMealPhoto, ApiError } from '@/shared/api';
 import { readForAnalysis } from '@/shared/photos';
@@ -49,7 +49,7 @@ export async function analyzePhotos(): Promise<void> {
 async function analyzeOne(id: string, server: Parameters<typeof analyzeMealPhoto>[0]): Promise<boolean> {
   try {
     const { foods } = await analyzeMealPhoto(server, await readForAnalysis(id));
-    updatePhoto(id, { foods, analysisError: null });
+    saveAnalysis(id, foods);
     return true;
   } catch (e) {
     if (e instanceof ApiError && e.code === 'UNAUTHORIZED') {

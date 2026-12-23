@@ -18,6 +18,7 @@ export {
   amountLabel,
   changeAmount,
   describeFood,
+  describeMeal,
   FOOD_AMOUNTS,
   MAIN_SLOTS,
   MEAL_SLOT_LABELS,

@@ -16,7 +16,7 @@ let answers: (() => Response)[] = [];
 let sent: string[] = [];
 
 const add = (...ids: string[]) =>
-  insertPhotos(ids.map((id) => ({ id, date: '2030-01-10', slot: null, takenAt: null, confirmedAt: null, foods: null, analysisError: null })));
+  insertPhotos(ids.map((id) => ({ id, date: '2030-01-10', slot: null, takenAt: null, confirmedAt: null, foods: null, draft: null, analysisError: null })));
 const connect = () => saveConnection({ url: 'https://soebap.example', token: 't' });
 
 beforeAll(async () => {
@@ -83,11 +83,11 @@ test('쓸 수 없는 서버는 대기 목록에 두고, 중지된 토큰이면 �
 });
 
 test('분석 상태를 한 줄로 보여준다', () => {
-  const waiting = { foods: null, analysisError: null };
+  const waiting = { foods: null, draft: null, analysisError: null };
   const state = { connected: true, running: false, paused: null };
   expect(describeAnalysis(waiting, { ...state, connected: false })).toBeNull();
   expect(describeAnalysis(waiting, state)).toBe('분석을 기다리는 중');
   expect(describeAnalysis(waiting, { ...state, running: true })).toBe('분석하는 중');
   expect(describeAnalysis({ ...waiting, analysisError: 'ANALYSIS_FAILED' }, state)).toBe('분석하지 못했습니다');
-  expect(describeAnalysis({ foods: [], analysisError: null }, state)).toBe('음식을 찾지 못했습니다');
+  expect(describeAnalysis({ foods: [], draft: null, analysisError: null }, state)).toBe('음식을 찾지 못했습니다');
 });

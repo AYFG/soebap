@@ -7,6 +7,7 @@ import { goalQuery } from '@/entities/goal';
 import {
   dayMealsQuery,
   describeFood,
+  describeMeal,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   missingSlots,
@@ -51,6 +52,8 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
   const total = sumFoods(meals.flatMap((m) => m.items));
   const missing = missingSlots(meals, photoSlots);
+  /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
+  const others = meals.filter((m) => m.slot !== slot && m.status === 'EATEN');
 
   const record = (food: Food) =>
     showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, [food]));
@@ -96,20 +99,52 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
               accessibilityRole="button"
               accessibilityLabel={`${item.name} ${describeFood(item)}, 고치기`}
               onPress={() => router.push({ pathname: '/meals/food', params: { id: item.id } })}
-              className="min-h-[64px] justify-center border-b border-line active:opacity-60"
+              className="min-h-[64px] flex-row items-center border-b border-line active:opacity-60"
             >
-              <Txt className="text-lg font-semibold">{item.name}</Txt>
-              <Txt className="text-sm text-muted">{describeFood(item)}</Txt>
+              <View className="flex-1">
+                <Txt className="text-lg font-semibold">{item.name}</Txt>
+                <Txt className="text-sm text-muted">{describeFood(item)}</Txt>
+              </View>
+              <Txt className="pl-4">고치기</Txt>
             </Pressable>
           ))}
           {meal.items.length === 0 ? (
             <Txt className="py-5 text-lg text-muted">{meal.status === 'SKIPPED' ? '안 먹음' : '기록 없음'}</Txt>
           ) : null}
         </View>
+        <Button
+          label="음식 추가"
+          accessibilityLabel={`${name}에 음식 추가`}
+          variant="line"
+          className="mt-3"
+          onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
+        />
 
         <View className="mt-3">
           <SavedFoodPicker onPick={record} />
         </View>
+
+        {others.length > 0 ? (
+          <View className="mt-6">
+            <Txt className="pb-2 text-muted">{isToday ? '오늘 다른 끼니' : '이날 다른 끼니'}</Txt>
+            <View className="border-t border-line">
+              {others.map((m) => (
+                <Pressable
+                  key={m.slot}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${MEAL_SLOT_LABELS[m.slot]}, ${describeMeal(m)}, 보기`}
+                  onPress={() => setSlot(m.slot)}
+                  className="min-h-[56px] flex-row items-center border-b border-line py-2 active:opacity-60"
+                >
+                  <Txt className="text-muted">{MEAL_SLOT_LABELS[m.slot]}</Txt>
+                  <Txt numberOfLines={2} className="ml-6 flex-1 text-right font-semibold">
+                    {describeMeal(m)}
+                  </Txt>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : null}
 
         <View className="mt-6 gap-1">
           <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
@@ -128,12 +163,9 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         {message ? <Txt className="mb-2 text-muted">{message}</Txt> : null}
         {isToday ? (
           <Button label="사진 찍기" variant="solid" onPress={() => router.push({ pathname: '/meals/camera', params: { slot } })} />
-        ) : (
-          <Button label="직접 입력" variant="solid" onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })} />
-        )}
+        ) : null}
         <View className="-mx-3 mt-1 flex-row justify-between">
           <Button label="앨범에서 올리기" onPress={() => void fromAlbum()} />
-          {isToday ? <Button label="직접 입력" onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })} /> : null}
           {meal.status === 'SKIPPED' ? (
             <Button label="안 먹음 취소" onPress={() => showUndo(`${name} 안 먹음 취소함`, unskipMeal(day, slot))} />
           ) : (
