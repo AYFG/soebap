@@ -45,7 +45,7 @@ body       body_weight
 - 외래 키는 같은 모듈 안에서만 둡니다.
 - 음식 사진, 분석 대기 목록, 타이머 상태는 동기화하지 않습니다.
 
-서버에만 있는 테이블: 기기(`device`), 등록 코드, 마지막 동기화 시각(`sync_status`), 로그인 계정과 OAuth 정보, 사진 분석 사용량, 주간 요약(`report_*`), 처리할 이벤트.
+서버에만 있는 테이블: 기기(`device`), 등록 코드, 마지막 동기화 시각(`sync_status`), 로그인 계정과 OAuth 정보, 사진 분석 사용량, 앱에서 묻고 답한 내용과 사용량(`assistant_*`), 주간 요약(`report_*`), 처리할 이벤트.
 
 ## 업로드
 
@@ -98,7 +98,7 @@ body       body_weight
 | 411, 413 | `LENGTH_REQUIRED`, `REQUEST_TOO_LARGE` | 본문 길이를 모르거나 너무 큼 |
 | 429 | `TOO_MANY_ATTEMPTS` | 시도가 너무 많음. `Retry-After` 초 뒤에 다시 시도 |
 
-5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다. 사진 분석의 오류는 [아래](#사진-분석-post-apiv1meal-analyses)에서 따로 정합니다.
+5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다. 사진 분석과 묻고 답하기의 오류는 [아래](#사진-분석-post-apiv1meal-analyses)에서 따로 정합니다.
 
 ### 기기 등록: `POST /api/v1/devices/pair`
 
@@ -219,6 +219,74 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | 504 | `ANALYSIS_TIMEOUT` | 30초 안에 끝나지 않음 | 위와 같음 |
 
 502와 504는 요금이 나왔을 수 있어 횟수에 넣습니다. 앱이 저절로 반복해서 보내지 않습니다.
+
+### 묻고 답하기: `/api/v1/assistant`
+
+기록에 대해 묻고 답을 받습니다. 답은 서버가 Claude API를 불러 만들고, 서버에 동기화된 기록만 봅니다. 질문하기 전에 변경분을 먼저 올리면 방금 적은 기록도 답에 들어갑니다.
+
+| 요청 | 하는 일 |
+|---|---|
+| `POST /questions` | 묻고 답을 받음 |
+| `GET /conversations` | 최근 대화 50개 |
+| `GET /conversations/{id}` | 대화 하나의 질문과 답. 오래된 것부터 |
+| `GET /usage` | 이번 달 사용량과 한도 |
+
+`POST /questions`의 요청과 응답입니다.
+
+```json
+{
+  "id": "01890000-0000-7000-8000-000000000001",
+  "conversationId": "01890000-0000-7000-8000-000000000002",
+  "question": "이번 주 운동량 어때?"
+}
+```
+
+```json
+{
+  "id": "01890000-0000-7000-8000-000000000001",
+  "conversationId": "01890000-0000-7000-8000-000000000002",
+  "question": "이번 주 운동량 어때?",
+  "status": "ANSWERED",
+  "answer": "이번 주는 3번 운동했고 지난주 같은 요일보다 한 번 많습니다.",
+  "askedAt": "2030-01-28T12:10:00.000Z"
+}
+```
+
+- `id`와 `conversationId`는 앱이 UUID로 만듭니다. **새 대화는 새 `conversationId`**, 이어서 물을 때는 앞선 질문과 같은 `conversationId`를 씁니다. 대화를 따로 만드는 요청은 없습니다.
+- 질문은 1–1000자입니다. 이어서 물으면 같은 대화에서 답을 받은 마지막 질문 10개까지 함께 봅니다.
+- `answer`는 마크다운이 아닌 일반 글입니다. 줄바꿈과 `- `로 시작하는 줄을 그대로 보여 줍니다.
+- 답이 나올 때까지 기다렸다가 한 번에 돌려줍니다. 서버는 최대 90초를 쓰므로 앱의 시간 제한은 100초로 둡니다.
+- 응답을 못 받았거나 실패했으면 **같은 `id`로 다시 보냅니다.** 이미 답한 질문이면 요금 없이 저장한 답을 돌려주고, 실패한 질문이면 다시 시도합니다. 앱이 저절로 반복하지 않고 사용자가 누를 때 보냅니다.
+- 앱을 닫아도 서버는 답을 끝까지 만들어 저장합니다. 다시 열면 `GET /conversations/{id}`로 볼 수 있습니다.
+- `status`는 `RUNNING`(답하는 중), `ANSWERED`, `FAILED`입니다. `POST`가 200이면 항상 `ANSWERED`이고, `answer`는 이때만 있습니다.
+
+`GET /conversations`는 `{"conversations": [{"id", "title", "lastAskedAt"}]}`이고 `title`은 첫 질문의 앞 100자입니다. `GET /conversations/{id}`는 `{"questions": [...]}`이고 항목은 위 응답과 같습니다.
+
+```json
+{
+  "configured": true,
+  "month": "2030-01",
+  "questions": 12,
+  "inputTokens": 84000,
+  "outputTokens": 9600,
+  "costUsd": 0.18,
+  "limitUsd": 5,
+  "resetsAt": "2030-01-31T15:00:00.000Z"
+}
+```
+
+`GET /usage`의 `configured`가 `false`면 서버에 API 키가 없는 것이므로 질문 화면 대신 안내를 보여 줍니다. 금액은 달러이고 서버가 토큰 수로 계산한 값이라 실제 청구액과 조금 다를 수 있습니다. 사진 분석은 들어가지 않습니다.
+
+| 상태 | `code` | 뜻 | 앱이 할 일 |
+|---|---|---|---|
+| 503 | `ASSISTANT_NOT_CONFIGURED` | 서버에 API 키가 없거나, 키가 거절됐거나, 크레딧이 없음 | 서버 설정이 필요하다고 안내. 다시 보내도 같음 |
+| 429 | `MONTHLY_LIMIT_REACHED` | 이번 달 한도를 다 씀. `Retry-After`는 다음 달까지 남은 초 | 다음 달에 쓸 수 있다고 안내 |
+| 429 | `ASSISTANT_BUSY` | 이미 질문 두 개에 답하고 있음 | `Retry-After` 초 뒤에 다시 시도 |
+| 409 | `QUESTION_IN_PROGRESS` | 같은 `id`의 질문에 답하는 중 | 잠시 뒤 `GET /conversations/{id}`로 확인 |
+| 503 | `ASSISTANT_UNAVAILABLE` | Claude가 혼잡하거나 연결되지 않음 | 다시 시도 버튼 |
+| 502 | `ASSISTANT_FAILED` | Claude가 답을 끝내지 못했거나 거절함 | 다시 시도하거나 질문을 바꾸게 안내 |
+| 504 | `ASSISTANT_TIMEOUT` | 90초 안에 끝나지 않음 | 다시 시도 버튼 |
+| 404 | `CONVERSATION_NOT_FOUND` | 없는 대화(`GET /conversations/{id}`) | 목록으로 돌아감 |
 
 ### `type`별 `data`
 

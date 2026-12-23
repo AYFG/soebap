@@ -80,7 +80,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 계층형 모듈러 모놀리스입니다. → [ADR 0004](adr/0004-layered-modular-monolith.md)
 
 ```text
-상위   mcp   report   sync
+상위   assistant   mcp   report   sync
 중간   workout   nutrition   body     # 서로 참조하지 않음
 하위   common
 접속   auth   device                  # 요청 인증을 담당
@@ -93,6 +93,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | `body` | 체중, 목표 |
 | `sync` | 변경분 수신, 전체 복원, 마지막 동기화 시각 |
 | `report` | 주간 요약 계산, 끝난 주를 미리 계산해 두는 조회 모델 |
+| `assistant` | 앱에서 묻고 답하기. Claude API를 부르고 `mcp`의 조회 도구로 기록을 읽음 |
 | `mcp` | Claude용 조회 도구 |
 | `device` | 휴대폰 등록과 기기 토큰 |
 | `auth` | 로그인, Claude OAuth, 보안 설정 |

@@ -130,6 +130,45 @@
         "security" : [ ]
       }
     },
+    "/api/v1/assistant/questions" : {
+      "post" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "기록에 대해 묻고 답을 받는다. 최대 90초가 걸린다",
+        "operationId" : "askQuestion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AskQuestion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sync/snapshot" : {
       "get" : {
         "tags" : [ "sync-controller" ],
@@ -161,6 +200,102 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/SnapshotPage"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/usage" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "이번 달 사용량과 한도",
+        "operationId" : "getAssistantUsage",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssistantUsage"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "최근 대화 50개",
+        "operationId" : "listConversations",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationList"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations/{id}" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "대화 하나의 질문과 답. 오래된 것부터",
+        "operationId" : "getConversation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationDetail"
                 }
               }
             }
@@ -323,6 +458,56 @@
         },
         "required" : [ "deviceId", "deviceToken" ]
       },
+      "AskQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "앱이 만든다. 같은 질문을 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "conversationId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "앱이 만든다. 이어서 물을 때는 앞선 질문과 같은 값을 쓴다"
+          },
+          "question" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "conversationId", "id", "question" ]
+      },
+      "Question" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "conversationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "question" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "ANSWERED", "FAILED" ]
+          },
+          "answer" : {
+            "type" : [ "string", "null" ],
+            "description" : "ANSWERED일 때만 있다. 마크다운이 아닌 일반 글"
+          },
+          "askedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "askedAt", "conversationId", "id", "question", "status" ]
+      },
       "SnapshotPage" : {
         "type" : "object",
         "properties" : {
@@ -337,6 +522,85 @@
           }
         },
         "required" : [ "items", "nextCursor" ]
+      },
+      "AssistantUsage" : {
+        "type" : "object",
+        "properties" : {
+          "configured" : {
+            "type" : "boolean",
+            "description" : "서버에 API 키가 있는지"
+          },
+          "month" : {
+            "type" : "string",
+            "example" : "2030-01"
+          },
+          "questions" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inputTokens" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "캐시에 쓰고 읽은 것까지 더한 값"
+          },
+          "outputTokens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "costUsd" : {
+            "type" : "number"
+          },
+          "limitUsd" : {
+            "type" : "number"
+          },
+          "resetsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "다음 달이 시작하는 시각"
+          }
+        },
+        "required" : [ "configured", "costUsd", "inputTokens", "limitUsd", "month", "outputTokens", "questions", "resetsAt" ]
+      },
+      "Conversation" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "lastAskedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "lastAskedAt", "title" ]
+      },
+      "ConversationList" : {
+        "type" : "object",
+        "properties" : {
+          "conversations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Conversation"
+            }
+          }
+        },
+        "required" : [ "conversations" ]
+      },
+      "ConversationDetail" : {
+        "type" : "object",
+        "properties" : {
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Question"
+            }
+          }
+        },
+        "required" : [ "questions" ]
       },
       "WorkoutExerciseData" : {
         "type" : "object",
@@ -1072,13 +1336,13 @@
       "Problem" : {
         "type" : "object",
         "properties" : {
-          "code" : {
-            "type" : "string"
-          },
           "status" : {
             "type" : "integer"
           },
           "detail" : {
+            "type" : "string"
+          },
+          "code" : {
             "type" : "string"
           }
         },
