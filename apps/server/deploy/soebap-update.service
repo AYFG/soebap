@@ -1,0 +1,15 @@
+# /etc/systemd/system/soebap-update.service
+[Unit]
+Description=Update Soebap server
+Wants=network-online.target
+After=network-online.target docker.service soebap.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/soebap-update.sh
+# 내려받기, 백업, 상태 확인을 두 번(새 jar, 이전 jar) 하는 시간까지
+TimeoutStartSec=45min
+Nice=10
+PrivateTmp=true
+ProtectHome=true
+NoNewPrivileges=true

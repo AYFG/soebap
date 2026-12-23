@@ -1,0 +1,11 @@
+# /etc/systemd/system/soebap-update.timer
+[Unit]
+Description=Check for a new Soebap server release every 5 minutes
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target
