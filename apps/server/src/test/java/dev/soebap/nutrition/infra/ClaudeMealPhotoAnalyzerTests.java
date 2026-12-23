@@ -55,6 +55,9 @@ class ClaudeMealPhotoAnalyzerTests {
 
 	private HttpHandler answer;
 
+	/** 시간 초과를 보는 테스트만 줄인다. 짧으면 PC가 바쁠 때 정상 응답도 시간 초과가 된다. */
+	private Duration timeout = Duration.ofSeconds(20);
+
 	@BeforeEach
 	void startServer() throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -151,6 +154,7 @@ class ClaudeMealPhotoAnalyzerTests {
 	@Test
 	void 답이_늦으면_시간_초과다() {
 		answer = exchange -> await();
+		timeout = Duration.ofSeconds(1);
 		assertThat(failure().reason()).isEqualTo(Reason.TIMED_OUT);
 		assertThat(bodies).hasSize(1);
 	}
@@ -165,9 +169,9 @@ class ClaudeMealPhotoAnalyzerTests {
 				pause(50);
 			}
 		};
-		long start = System.nanoTime();
+		// 끊지 않으면 5초 뒤 빈 본문을 다 받아 형식 오류(FAILED)가 된다. 걸린 시간은 PC가 바쁘면 늘어나므로 재지 않는다.
+		timeout = Duration.ofSeconds(1);
 		assertThat(failure().reason()).isEqualTo(Reason.TIMED_OUT);
-		assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
 	}
 
 	@Test
@@ -195,7 +199,7 @@ class ClaudeMealPhotoAnalyzerTests {
 	private ClaudeMealPhotoAnalyzer analyzer(String key) {
 		URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
 		return new ClaudeMealPhotoAnalyzer(
-				new PhotoAnalysisProperties(key, url, "claude-opus-5-6", 10, 2, Duration.ofSeconds(1)), JSON);
+				new PhotoAnalysisProperties(key, url, "claude-opus-5-6", 10, 2, timeout), JSON);
 	}
 
 	/** 생각한 내용이 먼저 오고 답이 뒤에 오는 응답 */

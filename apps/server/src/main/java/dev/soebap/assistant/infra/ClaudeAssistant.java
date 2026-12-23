@@ -214,7 +214,8 @@ class ClaudeAssistant implements AssistantModel {
 	}
 
 	private Message send(MessageCreateParams request, Duration left, BiConsumer<String, TokenUsage> onCall) {
-		if (!left.isPositive()) {
+		// 1ms보다 짧은 제한 시간은 HTTP 클라이언트가 받지 않는다.
+		if (left.toMillis() < 1) {
 			throw new AssistantException(Reason.TIMED_OUT, "시간 초과");
 		}
 		try {

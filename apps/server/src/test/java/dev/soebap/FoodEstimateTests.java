@@ -57,7 +57,8 @@ class FoodEstimateTests {
 	static void properties(DynamicPropertyRegistry registry) {
 		registry.add("soebap.food-estimate.base-url", CLAUDE::url);
 		registry.add("soebap.food-estimate.api-key", () -> "test-only-key");
-		registry.add("soebap.food-estimate.timeout", () -> "2s");
+		// 짧으면 PC가 바쁠 때 정상 응답도 시간 초과가 된다. 늦는 응답을 보는 테스트 하나가 이만큼 기다린다.
+		registry.add("soebap.food-estimate.timeout", () -> "10s");
 		registry.add("soebap.food-estimate.daily-limit", () -> "3");
 	}
 
