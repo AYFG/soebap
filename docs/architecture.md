@@ -67,6 +67,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
 | 카메라와 QR / 앨범 / 사진 줄이기 | expo-camera 58.0 / expo-image-picker 58.0 / expo-image-manipulator 58.0 |
 | 기기 토큰 / 통신 상태 | expo-secure-store 58.0 / expo-network 58.0 |
+| 파일로 내보내기 | expo-sharing 58.0 |
 | 그래프 | react-native-svg 15.16 |
 | API 타입 생성 | openapi-typescript 7.13 |
 | 끌어서 순서 바꾸기 | react-native-reorderable-list 0.18 |
