@@ -45,7 +45,7 @@ body       body_weight
 - 외래 키는 같은 모듈 안에서만 둡니다.
 - 음식 사진, 분석 대기 목록, 타이머 상태는 동기화하지 않습니다.
 
-서버에만 있는 테이블: 기기(`device`), 등록 코드, 마지막 동기화 시각(`sync_status`), 로그인 계정과 OAuth 정보, 사진 분석 사용량, 앱에서 묻고 답한 내용과 사용량(`assistant_*`), 주간 요약(`report_*`), 처리할 이벤트.
+서버에만 있는 테이블: 기기(`device`), 등록 코드, 마지막 동기화 시각(`sync_status`), 로그인 계정과 OAuth 정보, 사진 분석과 영양 추정 사용량, 추정해 둔 영양(`nutrition_food_estimate`), 앱에서 묻고 답한 내용과 사용량(`assistant_*`), 주간 요약(`report_*`), 처리할 이벤트.
 
 ## 업로드
 
@@ -98,7 +98,7 @@ body       body_weight
 | 411, 413 | `LENGTH_REQUIRED`, `REQUEST_TOO_LARGE` | 본문 길이를 모르거나 너무 큼 |
 | 429 | `TOO_MANY_ATTEMPTS` | 시도가 너무 많음. `Retry-After` 초 뒤에 다시 시도 |
 
-5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다. 사진 분석과 묻고 답하기의 오류는 [아래](#사진-분석-post-apiv1meal-analyses)에서 따로 정합니다.
+5xx와 통신 오류는 그대로 두었다가 나중에 같은 요청을 다시 보내면 됩니다. 사진 분석, 영양 추정, 묻고 답하기의 오류는 [아래](#사진-분석-post-apiv1meal-analyses)에서 따로 정합니다.
 
 ### 기기 등록: `POST /api/v1/devices/pair`
 
@@ -220,6 +220,40 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 
 502와 504는 요금이 나왔을 수 있어 횟수에 넣습니다. 앱이 저절로 반복해서 보내지 않습니다.
 
+### 영양 추정: `POST /api/v1/food-estimates`
+
+음식을 직접 적을 때 이름과 중량으로 칼로리와 영양소를 추정합니다. 사진 분석과 다른 요청이고, 결과를 식단으로 저장하지 않습니다.
+
+```json
+{ "foods": [{ "name": "닭가슴살", "grams": 150 }, { "name": "흰쌀밥", "grams": 210 }] }
+```
+
+```json
+{
+  "estimated": true,
+  "foods": [
+    { "name": "닭가슴살", "grams": 150, "kcal": 248, "proteinG": 46.5, "carbsG": 0.0, "fatG": 5.4 },
+    { "name": "흰쌀밥", "grams": 210, "kcal": 315, "proteinG": 5.7, "carbsG": 69.3, "fatG": 0.6 }
+  ]
+}
+```
+
+- 한 번에 1–20개를 보냅니다. `name`은 1–100자, `grams`는 1–9999의 정수입니다. 답은 보낸 순서와 같습니다.
+- 값은 100g이 아니라 **적은 중량 전체**의 것입니다. 음식이 아니거나 무엇인지 알 수 없으면 네 값이 모두 `null`입니다. 이때도 상태는 200이고, 직접 적게 안내합니다.
+- `estimated`는 항상 `true`입니다. 화면에 추정값임을 표시합니다.
+- 식단에는 탄수화물과 지방을 저장하는 칸이 없습니다. 보여 주기만 할 수 있습니다.
+- 같은 이름과 중량은 서버가 저장해 둔 값을 바로 돌려줍니다. 하루 횟수를 쓰지 않고, 한도를 다 썼거나 키가 없어도 받을 수 있습니다. 보통 몇 초 안에 끝나고 서버는 최대 20초를 기다립니다. 앱의 시간 제한은 30초로 둡니다.
+- 입력할 때마다 보내지 말고 이름과 중량을 다 적은 뒤에 보냅니다.
+
+| 상태 | `code` | 뜻 | 앱이 할 일 |
+|---|---|---|---|
+| 503 | `ESTIMATE_NOT_CONFIGURED` | 서버에 API 키가 없음 | 직접 적게 함. 다시 보내도 같음 |
+| 429 | `DAILY_LIMIT_REACHED` | 하루 횟수를 다 씀. `Retry-After`는 자정까지 남은 초 | 직접 적게 함 |
+| 429 | `ESTIMATE_BUSY` | 이미 두 번을 추정하고 있음 | `Retry-After` 초 뒤에 다시 시도 |
+| 503 | `ESTIMATE_UNAVAILABLE` | Claude가 혼잡하거나, 연결되지 않거나, 키가 거절됨. 횟수를 쓰지 않음 | 직접 적게 하고 다시 시도할 수 있게 함 |
+| 502 | `ESTIMATE_FAILED` | 쓸 수 있는 답을 얻지 못함 | 위와 같음 |
+| 504 | `ESTIMATE_TIMEOUT` | 20초 안에 끝나지 않음 | 위와 같음 |
+
 ### 묻고 답하기: `/api/v1/assistant`
 
 기록에 대해 묻고 답을 받습니다. 답은 서버가 Claude API를 불러 만들고, 서버에 동기화된 기록만 봅니다. 질문하기 전에 변경분을 먼저 올리면 방금 적은 기록도 답에 들어갑니다.
@@ -271,11 +305,19 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
   "outputTokens": 9600,
   "costUsd": 0.18,
   "limitUsd": 5,
-  "resetsAt": "2030-01-31T15:00:00.000Z"
+  "resetsAt": "2030-01-31T15:00:00.000Z",
+  "foodEstimates": {
+    "calls": 40,
+    "inputTokens": 26000,
+    "outputTokens": 3200,
+    "costUsd": 0.0042,
+    "callsToday": 3,
+    "dailyLimit": 100
+  }
 }
 ```
 
-`GET /usage`의 `configured`가 `false`면 서버에 API 키가 없는 것이므로 질문 화면 대신 안내를 보여 줍니다. 금액은 달러이고 서버가 토큰 수로 계산한 값이라 실제 청구액과 조금 다를 수 있습니다. 사진 분석은 들어가지 않습니다.
+`GET /usage`의 `configured`가 `false`면 서버에 API 키가 없는 것이므로 질문 화면 대신 안내를 보여 줍니다. 금액은 달러이고 서버가 토큰 수로 계산한 값이라 실제 청구액과 조금 다를 수 있습니다. 사진 분석은 들어가지 않습니다. `foodEstimates`는 영양 추정이 이번 달에 쓴 양이고, 위의 금액과 한도에는 들어가지 않습니다.
 
 | 상태 | `code` | 뜻 | 앱이 할 일 |
 |---|---|---|---|
