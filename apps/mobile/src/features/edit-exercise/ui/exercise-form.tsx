@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BAR_WEIGHT_ROW, BODY_PART_LABELS, BODY_PARTS, EQUIPMENT_LABELS, findSameName, REST_STEP_SECONDS, sameNameNotice, type Exercise } from '@/entities/exercise';
 import { formatClock, formatWeight } from '@/shared/lib';
-import { Button, Stepper, TextField, Txt, ValueRow } from '@/shared/ui';
+import { Button, FormScroll, Stepper, TextField, Txt, ValueRow } from '@/shared/ui';
 
 import { saveExercise, type ExerciseValues } from '../model/edit-exercise';
 
@@ -22,7 +22,7 @@ export function ExerciseForm({ exercise, children, onSaved }: Props) {
   const absChanged = exercise.equipment === 'BODYWEIGHT' && (draft.bodyPart === 'ABS') !== (exercise.bodyPart === 'ABS');
   return (
     <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <FormScroll>
         <TextField label="종목 이름" value={draft.name} maxLength={50} onChange={(text) => set({ name: text })} />
         {same ? <Txt className="mt-2 text-sm text-muted">{sameNameNotice(same)}</Txt> : null}
         <Txt className="mb-2 mt-6 text-muted">부위</Txt>
@@ -44,7 +44,7 @@ export function ExerciseForm({ exercise, children, onSaved }: Props) {
           <ValueRow {...BAR_WEIGHT_ROW} value={draft.barWeightKg ?? 0} open={barOpen} onOpenChange={setBarOpen} onPick={(barWeightKg) => set({ barWeightKg })} />
         ) : null}
         {children}
-      </ScrollView>
+      </FormScroll>
       <View className="px-6 pt-2">
         <Button label="저장" variant="solid" disabled={name === '' || !!same} onPress={() => onSaved(saveExercise(exercise.id, draft))} />
       </View>

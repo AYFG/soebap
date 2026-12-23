@@ -6,7 +6,7 @@ import notifee, {
   TriggerType,
 } from 'react-native-notify-kit';
 
-const CHANNEL = { countdown: 'rest-remaining', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
+const CHANNEL = { countdown: 'rest-remaining', restEnd: 'rest-end', idle: 'idle-reminder', restEndOpen: 'rest-end-open', idleOpen: 'idle-reminder-open' } as const;
 const ID = { countdown: 'rest-countdown', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
 
 const OPEN_APP = { id: 'default' } as const;
@@ -37,6 +37,23 @@ export async function setupNotifications(): Promise<void> {
       id: CHANNEL.idle,
       name: '운동 종료 확인',
       importance: AndroidImportance.HIGH,
+      visibility: AndroidVisibility.PUBLIC,
+      sound: 'default',
+    },
+    // 앱을 보고 있을 때는 소리와 진동만 낸다. HIGH 가 아니면 화면 위를 덮지 않는다.
+    {
+      id: CHANNEL.restEndOpen,
+      name: '휴식 끝 (앱을 보고 있을 때)',
+      importance: AndroidImportance.DEFAULT,
+      visibility: AndroidVisibility.PUBLIC,
+      sound: 'default',
+      vibration: true,
+      vibrationPattern: [300, 200, 300, 200],
+    },
+    {
+      id: CHANNEL.idleOpen,
+      name: '운동 종료 확인 (앱을 보고 있을 때)',
+      importance: AndroidImportance.DEFAULT,
       visibility: AndroidVisibility.PUBLIC,
       sound: 'default',
     },
@@ -75,14 +92,14 @@ export async function showRestCountdown(endsAt: number, next: string): Promise<v
   });
 }
 
-export async function scheduleRestEnd(endsAt: number, next: string): Promise<void> {
+export async function scheduleRestEnd(endsAt: number, next: string, appOpen: boolean): Promise<void> {
   await notifee.createTriggerNotification(
     {
       id: ID.restEnd,
       title: '휴식 끝',
       body: next,
       android: {
-        channelId: CHANNEL.restEnd,
+        channelId: appOpen ? CHANNEL.restEndOpen : CHANNEL.restEnd,
         smallIcon: SMALL_ICON,
         category: AndroidCategory.ALARM,
         visibility: AndroidVisibility.PUBLIC,
@@ -96,14 +113,14 @@ export async function scheduleRestEnd(endsAt: number, next: string): Promise<voi
   );
 }
 
-export async function scheduleIdleReminder(at: number): Promise<void> {
+export async function scheduleIdleReminder(at: number, appOpen: boolean): Promise<void> {
   await notifee.createTriggerNotification(
     {
       id: ID.idle,
       title: '운동이 끝나지 않았습니다',
       body: '30분 동안 입력이 없습니다. 이어서 하거나 운동을 끝내세요.',
       android: {
-        channelId: CHANNEL.idle,
+        channelId: appOpen ? CHANNEL.idleOpen : CHANNEL.idle,
         smallIcon: SMALL_ICON,
         visibility: AndroidVisibility.PUBLIC,
         autoCancel: true,

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import { getPhoto, insertPhotos } from '@/entities/meal-photo';
+import { getPhoto, insertPhotos, listPhotoIds, removeLostPhotos, updatePhoto } from '@/entities/meal-photo';
 import { forgetConnection, getConnection, saveConnection } from '@/entities/server-connection';
 import { analyzePhotos, describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
 import { db, migrateDatabase, schema } from '@/shared/db';
@@ -90,4 +90,12 @@ test('분석 상태를 한 줄로 보여준다', () => {
   expect(describeAnalysis(waiting, { ...state, running: true })).toBe('분석하는 중');
   expect(describeAnalysis({ ...waiting, analysisError: 'ANALYSIS_FAILED' }, state)).toBe('분석하지 못했습니다');
   expect(describeAnalysis({ foods: [], draft: null, analysisError: null }, state)).toBe('음식을 찾지 못했습니다');
+});
+
+test('백업에서 돌아와 파일이 없는 사진은 치우고, 확인할 음식이 있으면 둔다', () => {
+  add('확인함', '분석 전', '음식 있음', '파일 있음');
+  updatePhoto('확인함', { confirmedAt: 1, foods: [] });
+  updatePhoto('음식 있음', { draft: [] });
+  removeLostPhotos((id) => id === '파일 있음');
+  expect(listPhotoIds().sort()).toEqual(['음식 있음', '파일 있음']);
 });

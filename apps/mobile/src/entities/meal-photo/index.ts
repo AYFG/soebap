@@ -4,6 +4,7 @@ export {
   insertPhotos,
   listPendingPhotos,
   listPhotoIds,
+  removeLostPhotos,
   listSavedPhotos,
   nextPhotoToAnalyze,
   pendingPhotosQuery,

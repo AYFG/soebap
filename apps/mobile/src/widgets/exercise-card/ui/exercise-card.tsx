@@ -9,7 +9,7 @@ import { completeSet } from '@/features/complete-set';
 import { TargetSets } from '@/features/adjust-target-sets';
 import { REPS_FORMAT, useSetDraft, weightFormat } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
-import { BigValue, Button, Txt, ValuePicker } from '@/shared/ui';
+import { BigValue, Button, Txt, useKeyboardVisible, ValuePicker } from '@/shared/ui';
 
 import { planSet } from '../model/plan-set';
 
@@ -35,6 +35,8 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
   const { exercise } = item;
   const signed = exercise.equipment === 'BODYWEIGHT';
   const picking = draft.openKey === plan.key ? draft.picking : null;
+  // 키보드가 올라오면 고르는 값만 남겨 글자가 겹치지 않게 한다.
+  const typing = useKeyboardVisible() ? picking : null;
   const muted = onColor ? 'text-rest-done-text' : 'text-muted';
   const isFirstWorkingSet = !plan.isWarmup && plan.index === 0;
   const suggestion = isFirstWorkingSet
@@ -80,29 +82,33 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
       </View>
 
       <View className="flex-1 justify-center">
-        <BigValue
-          text={formatWeight(plan.weightKg, signed)}
-          unit="kg"
-          note={[WEIGHT_BASIS_LABELS[exercise.equipment], plates].filter(Boolean).join(' · ')}
-          label="무게 바꾸기"
-          active={picking === 'weight'}
-          onColor={onColor}
-          onPress={() => {
-            draft.open(plan.key, 'weight');
-            touch();
-          }}
-        />
-        <BigValue
-          text={String(plan.reps)}
-          unit="회"
-          label="횟수 바꾸기"
-          active={picking === 'reps'}
-          onColor={onColor}
-          onPress={() => {
-            draft.open(plan.key, 'reps');
-            touch();
-          }}
-        />
+        {typing === 'reps' ? null : (
+          <BigValue
+            text={formatWeight(plan.weightKg, signed)}
+            unit="kg"
+            note={[WEIGHT_BASIS_LABELS[exercise.equipment], plates].filter(Boolean).join(' · ')}
+            label="무게 바꾸기"
+            active={picking === 'weight'}
+            onColor={onColor}
+            onPress={() => {
+              draft.open(plan.key, 'weight');
+              touch();
+            }}
+          />
+        )}
+        {typing === 'weight' ? null : (
+          <BigValue
+            text={String(plan.reps)}
+            unit="회"
+            label="횟수 바꾸기"
+            active={picking === 'reps'}
+            onColor={onColor}
+            onPress={() => {
+              draft.open(plan.key, 'reps');
+              touch();
+            }}
+          />
+        )}
       </View>
 
       {picking ? (

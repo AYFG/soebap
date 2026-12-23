@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { cardioPace, describeCardio, normalizeCardio } from './cardio';
+import { cardioPace, describeCardio, normalizeCardio, needsDistance } from './cardio';
 
 const v = { durationSeconds: 1800, distanceMeters: 5000, speedLevel: 7, incline: 1.5, resistance: 8 };
 
@@ -20,4 +20,9 @@ test('그 종류에서 쓰지 않는 값과 0 은 비운다', () => {
 
 test('한 줄로 요약한다', () => {
   expect(describeCardio({ kind: 'TREADMILL', ...normalizeCardio('TREADMILL', v) })).toBe('30:00 · 5km · 경사 1.5 · 6:00 /km');
+});
+
+test('거리를 재는 종류는 거리가 없으면 저장하지 않는다', () => {
+  expect([needsDistance('TREADMILL', { distanceMeters: 0 }), needsDistance('CYCLE', { distanceMeters: null })]).toEqual([true, true]);
+  expect([needsDistance('TREADMILL', { distanceMeters: 100 }), needsDistance('STAIR_CLIMBER', { distanceMeters: null })]).toEqual([false, false]);
 });

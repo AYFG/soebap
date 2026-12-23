@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { notificationSettingsQuery } from '@/entities/setting';
 import { activeWorkoutQuery, IDLE_REMIND_MS } from '@/entities/workout';
@@ -17,11 +18,23 @@ import { describeNext } from '@/widgets/exercise-card';
 
 const report = (error: unknown) => console.warn('알림을 예약하지 못했습니다', error);
 
+/** 앱을 보고 있는지. 화면이 꺼지거나 다른 앱으로 가면 false */
+function useAppOpen(): boolean {
+  const [open, setOpen] = useState(() => AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setOpen(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  return open;
+}
+
 /** 진행 중인 운동이 바뀔 때마다 알림과 시스템 알람을 저장된 시각에 맞춘다. */
 export function useWorkoutNotifications(): void {
   const { data: active } = useQuery(activeWorkoutQuery);
   const { data: settings } = useQuery(notificationSettingsQuery);
   const drafts = useSetDraft((s) => s.drafts);
+  // 앱을 보고 있으면 화면을 덮지 않는 알림으로, 떠나면 덮는 알림으로 다시 예약한다.
+  const appOpen = useAppOpen();
   const loaded = active !== undefined && settings !== undefined;
 
   const restEndsAt = active?.state.restEndsAt ?? null;
@@ -40,12 +53,12 @@ export function useWorkoutNotifications(): void {
     if (!loaded) return;
     if (restEndsAt !== null && restEndsAt <= Date.now()) return;
     const schedule = restEndsAt !== null && settings.restEnd;
-    (schedule ? scheduleRestEnd(restEndsAt, next) : cancelRestEnd()).catch(report);
-  }, [loaded, restEndsAt, next, settings?.restEnd]);
+    (schedule ? scheduleRestEnd(restEndsAt, next, appOpen) : cancelRestEnd()).catch(report);
+  }, [loaded, restEndsAt, next, appOpen, settings?.restEnd]);
 
   useEffect(() => {
     if (!loaded) return;
     const schedule = remindAt !== null && remindAt > Date.now() && settings.idleReminder;
-    (schedule ? scheduleIdleReminder(remindAt) : cancelIdleReminder()).catch(report);
-  }, [loaded, remindAt, settings?.idleReminder]);
+    (schedule ? scheduleIdleReminder(remindAt, appOpen) : cancelIdleReminder()).catch(report);
+  }, [loaded, remindAt, appOpen, settings?.idleReminder]);
 }

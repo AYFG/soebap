@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import { isFastLoss, KCAL_STEP, MIN_KCAL, PROTEIN_STEP, saveGoal, type Activity, type Goal, type Sex } from '@/entities/goal';
 import { formatKg1, formatVolume, localDate } from '@/shared/lib';
-import { BigText, Button, ChoiceRow, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
+import { BigText, Button, ChoiceRow, FormScroll, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
 
 import { completeGoal, draftFrom, suggest, type GoalDraft } from '../model/goal-draft';
 
@@ -44,7 +44,7 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
 
   return (
     <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }} keyboardShouldPersistTaps="handled">
+      <FormScroll>
         <Txt className="text-muted">하루 칼로리</Txt>
         {kcal === null ? (
           <Txt className="mt-2 text-2xl font-semibold">
@@ -83,7 +83,7 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
         <Txt className="mt-3 text-sm text-muted">
           활동량은 운동을 포함합니다. 계산한 값은 추정치이므로 실제 체중 변화를 보고 조정하세요.
         </Txt>
-      </ScrollView>
+      </FormScroll>
       {/* 값을 고르는 동안에는 키보드 위에 '확인'이 보이도록 자리를 비운다. */}
       {open === null ? (
         <View className="px-6 pt-2">
@@ -101,7 +101,8 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
         unit={unit}
         value={draft[field]}
         start={start}
-        format={format}
+        // 태어난 해는 올해까지
+        format={field === 'birthYear' ? { ...format, max: year } : format}
         open={open === field}
         onOpenChange={(o) => setOpen(o ? field : null)}
         onPick={(v) => set({ [field]: v })}

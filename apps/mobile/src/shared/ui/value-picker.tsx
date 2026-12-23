@@ -44,7 +44,7 @@ export function ValuePicker({ label, value, format, onColor, typing, onPick, onC
     return (
       <View>
         <View className="-mx-1 flex-row flex-wrap">
-          {nearbyValues(value, step, min).map((v) => (
+          {nearbyValues(value, step, min, max).map((v) => (
             <View key={v} className="w-1/4 p-1">
               <Button label={show(v)} variant="line" onColor={onColor} className="min-h-[56px]" onPress={() => onPick(v)} />
             </View>

@@ -31,6 +31,8 @@ export async function readForAnalysis(id: string): Promise<Uint8Array<ArrayBuffe
   }
 }
 
+export const hasPhotoFile = (id: string): boolean => fileOf(id).exists;
+
 export function deletePhotoFile(id: string): void {
   const file = fileOf(id);
   if (file.exists) file.delete();

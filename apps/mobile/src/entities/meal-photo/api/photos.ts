@@ -33,6 +33,13 @@ export const getPhoto = (id: string): MealPhoto | null => db.select().from(table
 
 export const listPhotoIds = (): string[] => db.select({ id: table.id }).from(table).all().map((r) => r.id);
 
+/** 백업에는 사진 파일이 없다. 복원해서 파일이 없는 사진을 치우고, 확인할 음식이 남은 것은 둔다. */
+export function removeLostPhotos(hasFile: (id: string) => boolean): void {
+  for (const p of db.select().from(table).all()) {
+    if ((p.confirmedAt !== null || (p.foods === null && p.draft === null)) && !hasFile(p.id)) deletePhoto(p.id);
+  }
+}
+
 export function insertPhotos(photos: readonly MealPhoto[]): void {
   if (photos.length > 0) db.insert(table).values([...photos]).run();
 }

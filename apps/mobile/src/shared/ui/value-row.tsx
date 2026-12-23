@@ -1,6 +1,8 @@
+import { useContext, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Button } from './button';
+import { RevealContext, type ViewRef } from './form-scroll';
 import { Txt } from './text';
 import { ValuePicker, type ValueFormat } from './value-picker';
 
@@ -18,9 +20,11 @@ type ValueRowProps = {
 
 /** 누르면 아래에 고를 값이 펼쳐지는 한 줄 */
 export function ValueRow({ label, unit, value, start, format, open, onOpenChange, onPick }: ValueRowProps) {
+  const row = useRef<ViewRef>(null);
+  const reveal = useContext(RevealContext);
   const text = value === null ? '입력' : `${format.show(value)}${unit}`;
   return (
-    <View className="border-b border-line">
+    <View ref={row} className="border-b border-line" onLayout={() => row.current && reveal(row.current, open)}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label} ${text}`}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   CARDIO_FIELDS,
@@ -7,13 +7,14 @@ import {
   CARDIO_KINDS,
   cardioPace,
   formatKm,
+  needsDistance,
   type Cardio,
   type CardioField,
   type CardioKind,
   type CardioValues,
 } from '@/entities/cardio';
 import { formatClock } from '@/shared/lib';
-import { BigValue, Button, Txt, ValuePicker, type ValueFormat } from '@/shared/ui';
+import { BigValue, Button, Txt, useKeyboardVisible, ValuePicker, type ValueFormat } from '@/shared/ui';
 
 import { prefillCardio, prefillKind, saveCardio } from '../model/log-cardio';
 
@@ -52,6 +53,8 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
   const [values, setValues] = useState<CardioValues>(() => original ?? prefillCardio(date, kind));
   const [linked, setLinked] = useState(initiallyLinked);
   const [picking, setPicking] = useState<CardioField | null>(null);
+  // 키보드가 올라오면 고르는 값만 남겨 글자가 겹치지 않게 한다.
+  const typing = useKeyboardVisible() && picking !== null;
   const { main, extra } = CARDIO_FIELDS[kind];
   const pace = cardioPace(kind, values);
 
@@ -72,31 +75,37 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
 
   return (
     <View className="flex-1 px-6">
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-6 flex-grow-0 px-3" keyboardShouldPersistTaps="handled">
+      <View className="-mx-3 flex-row flex-wrap">
         {CARDIO_KINDS.map((k) => (
           <Button key={k} label={CARDIO_KIND_LABELS[k]} selected={k === kind} onPress={() => changeKind(k)} />
         ))}
-      </ScrollView>
+      </View>
 
       <View className="flex-1 justify-center">
-        <BigValue
-          text={formatClock(values.durationSeconds)}
-          unit=""
-          label="시간 바꾸기"
-          active={picking === 'durationSeconds'}
-          onPress={() => setPicking('durationSeconds')}
-        />
-        <BigValue
-          text={main === 'distanceMeters' ? formatKm(values.distanceMeters ?? 0) : String(values.speedLevel ?? 0)}
-          unit={main === 'distanceMeters' ? 'km' : '단계'}
-          label={`${NAMES[main]} 바꾸기`}
-          active={picking === main}
-          onPress={() => setPicking(main)}
-        />
-        <View className="mt-2 min-h-touch flex-row items-center justify-between">
-          <Txt className="text-xl text-muted">{pace ?? ''}</Txt>
-          {extra ? <Button label={`${NAMES[extra]} ${read(extra)}`} variant="line" onPress={() => setPicking(extra)} /> : null}
-        </View>
+        {typing && picking !== 'durationSeconds' ? null : (
+          <BigValue
+            text={formatClock(values.durationSeconds)}
+            unit=""
+            label="시간 바꾸기"
+            active={picking === 'durationSeconds'}
+            onPress={() => setPicking('durationSeconds')}
+          />
+        )}
+        {typing && picking !== main ? null : (
+          <BigValue
+            text={main === 'distanceMeters' ? formatKm(values.distanceMeters ?? 0) : String(values.speedLevel ?? 0)}
+            unit={main === 'distanceMeters' ? 'km' : '단계'}
+            label={`${NAMES[main]} 바꾸기`}
+            active={picking === main}
+            onPress={() => setPicking(main)}
+          />
+        )}
+        {typing ? null : (
+          <View className="mt-2 min-h-touch flex-row items-center justify-between">
+            <Txt className="text-xl text-muted">{pace ?? ''}</Txt>
+            {extra ? <Button label={`${NAMES[extra]} ${read(extra)}`} variant="line" onPress={() => setPicking(extra)} /> : null}
+          </View>
+        )}
       </View>
 
       {picking ? (
@@ -116,7 +125,8 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
               <Button label="따로 기록" variant="line" selected={!linked} className="flex-1" onPress={() => setLinked(false)} />
             </View>
           ) : null}
-          <Button label="저장" variant="solid" onPress={save} />
+          {needsDistance(kind, values) ? <Txt className="text-muted">거리를 적으면 저장할 수 있습니다.</Txt> : null}
+          <Button label="저장" variant="solid" disabled={needsDistance(kind, values)} onPress={save} />
         </View>
       )}
     </View>

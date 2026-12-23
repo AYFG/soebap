@@ -57,6 +57,12 @@ export function SettingsPage() {
           <Txt className="text-lg text-muted">{connection === undefined ? '' : serverState(connection)}</Txt>
         </Pressable>
         <View className="min-h-[64px] justify-center border-b border-line px-6 py-3">
+          <Txt className="text-lg">기록 백업</Txt>
+          <Txt className="mt-1 text-sm text-muted">
+            휴대폰의 구글 백업이 켜져 있으면 기록과 질문 대화가 구글 계정에 백업되고, 새 휴대폰에서 돌아옵니다. 음식 사진과 서버 연결은 빠집니다.
+          </Txt>
+        </View>
+        <View className="min-h-[64px] justify-center border-b border-line px-6 py-3">
           <View className="flex-row items-center justify-between">
             <Txt className="text-lg">음식 사진</Txt>
             <Txt className="text-lg text-muted">{photos.count === 0 ? '없음' : `${photos.count}장 · ${formatBytes(photos.bytes)}`}</Txt>
