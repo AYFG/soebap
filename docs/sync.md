@@ -488,7 +488,7 @@ QR에는 `soebap://pair?url=https%3A%2F%2Fsoebap.example&code=7K3M9QX2TB`처럼 
 | `kcal` | 정수 0–20000, 선택 | |
 | `proteinG` | 숫자 0–999.9, 선택 | 소수 첫째 자리까지 |
 | `carbsG`, `fatG` | 숫자 0–999.9, 선택 | 탄수화물과 지방. 소수 첫째 자리까지. 모르면 0이 아니라 비움 |
-| `source` | `MANUAL` `AI` `AI_EDITED` | 직접, AI, AI 수정 |
+| `source` | `MANUAL` `AI` `AI_EDITED` | 직접, AI, AI 수정. 칼로리나 단백질을 추정했는지로 정함. 탄수화물·지방만 추정했으면 `MANUAL` |
 
 **`nutrition_saved_food`** 저장한 음식: `name`, `amount`, `kcal`, `proteinG`, `carbsG`, `fatG`. 형식은 음식과 같습니다.
 
