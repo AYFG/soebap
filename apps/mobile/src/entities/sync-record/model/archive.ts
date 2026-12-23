@@ -3,7 +3,8 @@ import { getTableColumns, type Column } from 'drizzle-orm';
 import type { SyncRecord } from '@/shared/api';
 import { SYNC_TABLES } from '@/shared/db';
 
-import { TIME_FIELDS } from './convert';
+import { TIME_FIELDS, type SyncType } from './convert';
+import { LIMITS } from './limits';
 
 const FORMAT = 'soebap-records';
 /** 필드나 종류를 바꾸면 올린다. 이전 번호의 파일은 계속 읽는다. */
@@ -48,21 +49,40 @@ function checkRecord(r: SyncRecord | null): void {
   if (!r || typeof r.type !== 'string') throw new ArchiveError('INVALID', '기록의 종류가 없습니다');
   if (!table) throw new ArchiveError('NEWER', `모르는 종류 ${r.type}`);
   const { id, revision, deleted, data } = r as { id: unknown; revision: unknown; deleted: unknown; data: unknown };
-  if (typeof id !== 'string' || !/^[0-9a-f-]{36}$/.test(id) || !isCount(revision) || typeof deleted !== 'boolean' || typeof data !== 'object' || !data) {
+  if (typeof id !== 'string' || !UUID.test(id) || !isCount(revision) || typeof deleted !== 'boolean' || typeof data !== 'object' || !data) {
     throw new ArchiveError('INVALID', `${r.type} 의 번호`);
   }
   const columns = getTableColumns(table) as Record<string, Column>;
   const values = data as Record<string, unknown>;
   for (const field of Object.keys(values)) if (!(field in columns)) throw new ArchiveError('NEWER', `모르는 값 ${r.type}.${field}`);
   for (const [field, column] of Object.entries(columns)) {
-    if (!SYNC_KEYS.has(field) && !isValid(field, column, values[field] ?? null)) throw new ArchiveError('INVALID', `${r.type}.${field}`);
+    if (!SYNC_KEYS.has(field) && !isValid(r.type, field, column, values[field] ?? null)) throw new ArchiveError('INVALID', `${r.type}.${field}`);
   }
+  if ((values.minReps as number) > (values.maxReps as number)) throw new ArchiveError('INVALID', `${r.type}.minReps`);
 }
 
-function isValid(field: string, column: Column, value: unknown): boolean {
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** 1900년부터 9999년까지만 서버가 받는다. */
+const isYear = (ms: number) => ms >= Date.UTC(1900, 0, 1) && ms < Date.UTC(10_000, 0, 1);
+
+/** 2월 31일처럼 없는 날은 다른 날로 읽히므로 다시 적어 견준다. */
+function isDate(value: string): boolean {
+  const ms = DATE.test(value) ? Date.parse(value) : NaN;
+  return isYear(ms) && new Date(ms).toISOString().startsWith(value);
+}
+
+function isValid(type: SyncType, field: string, column: Column, value: unknown): boolean {
   if (value === null) return !column.notNull;
-  if (TIME_FIELDS.has(field)) return typeof value === 'string' && !Number.isNaN(Date.parse(value));
-  if (field === 'date' || field === 'startDate') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value));
+  if (TIME_FIELDS.has(field)) return typeof value === 'string' && TIME.test(value) && isDate(value.slice(0, 10)) && isYear(Date.parse(value));
+  if (field === 'date' || field === 'startDate') return typeof value === 'string' && isDate(value);
   if (column.enumValues) return column.enumValues.includes(value as string);
-  return typeof value === column.dataType;
+  if (typeof value !== column.dataType) return false;
+  const [min, max] = LIMITS[type][field] ?? [-Infinity, Infinity];
+  if (typeof value === 'number') return value >= min && value <= max && (column.getSQLType() !== 'integer' || Number.isInteger(value));
+  if (typeof value !== 'string') return true;
+  if (field.endsWith('Id')) return UUID.test(value);
+  return value.length <= max && (min === 0 || value.trim() !== '');
 }

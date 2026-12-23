@@ -42,7 +42,7 @@ export const readAllRecords = (): SyncRecord[] =>
   SYNC_TABLES.flatMap(({ type, table }) => (db.select().from(table).orderBy(table.id).all() as unknown as SyncRow[]).map((row) => toRecord(type, row)));
 
 /** 서버가 처리한 revision 까지 올린 것으로 적는다. 그 사이 고친 기록은 revision 이 더 커서 다음에 다시 올라간다. */
-export function markUploaded(applied: readonly { type: string; id: string; revision: number }[], rejected: readonly Rejected[]): void {
+export function markUploaded(applied: readonly { type: string; id: string; revision: number }[], rejected: readonly (Omit<Rejected, 'code'> & { code: string })[]): void {
   transact(() => {
     for (const { type, id, revision } of applied) {
       const table = SYNC_TABLES.find((t) => t.type === type)?.table;

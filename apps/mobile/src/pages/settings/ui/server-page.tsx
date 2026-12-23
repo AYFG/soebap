@@ -66,17 +66,21 @@ type Restore = ReturnType<typeof useRestore>;
 
 function useRestore() {
   const [state, setState] = useState<{ busy: boolean; count: number; message: string | null }>({ busy: false, count: 0, message: null });
-  const start = async () => {
+  const run = async (work: typeof restoreFromServer, done: (count: number) => string | null) => {
     setState({ busy: true, count: 0, message: null });
     try {
-      const count = await restoreFromServer((n) => setState({ busy: true, count: n, message: null }));
-      setState({ busy: false, count, message: `기록 ${count.toLocaleString()}개를 가져왔습니다` });
+      const count = await work((n) => setState({ busy: true, count: n, message: null }));
+      setState({ busy: false, count, message: done(count) });
       void upload({ retryRejected: true });
     } catch (e) {
       setState({ busy: false, count: 0, message: describeError(e) });
     }
   };
-  return { ...state, start: () => void start() };
+  return {
+    ...state,
+    start: () => void run(restoreFromServer, (count) => `기록 ${count.toLocaleString()}개를 가져왔습니다`),
+    skip: () => void run(skipRestore, () => null),
+  };
 }
 
 function ImportChoice({ restore }: { restore: Restore }) {
@@ -85,20 +89,17 @@ function ImportChoice({ restore }: { restore: Restore }) {
     <View className="flex-1 px-6 pb-4">
       <View className="flex-1 justify-center">
         <Txt className="text-3xl font-black">서버에 기록이 있습니다</Txt>
-        <Txt className="mt-3 text-muted">가져오면 이 휴대폰의 기록과 합칩니다. 같은 기록은 더 나중에 고친 것을 남깁니다. 고를 때까지 새 기록을 올리지 않습니다.</Txt>
+        <Txt className="mt-3 text-muted">가져오면 이 휴대폰의 기록과 합칩니다. 같은 기록은 더 나중에 고친 것을 남기고, 이름이 같은 종목과 같은 날의 체중, 목표는 하나로 모읍니다. 고를 때까지 새 기록을 올리지 않습니다.</Txt>
       </View>
       <Txt accessibilityLiveRegion="polite" className="mb-4">
-        {restore.busy ? `${restore.count.toLocaleString()}개 받음` : (restore.message ?? '')}
+        {restore.busy ? `${restore.count.toLocaleString()}개 확인함` : (restore.message ?? '')}
       </Txt>
-      <Button label={restore.busy ? '가져오는 중' : '기록 가져오기'} variant="solid" disabled={restore.busy} onPress={restore.start} />
+      <Button label={restore.busy ? '확인하는 중' : '기록 가져오기'} variant="solid" disabled={restore.busy} onPress={restore.start} />
       <Button
         label="가져오지 않고 올리기만"
         className="mt-2"
         disabled={restore.busy}
-        onPress={() => {
-          skipRestore();
-          void upload({ retryRejected: true });
-        }}
+        onPress={restore.skip}
       />
       <Button label="나중에 고르기" disabled={restore.busy} onPress={() => router.back()} />
     </View>
@@ -186,6 +187,8 @@ function reason({ code, message }: SyncRejection): string {
   if (code === 'PARENT_NOT_FOUND') return '함께 묶인 기록이 서버에 없습니다';
   if (code === 'UNKNOWN_TYPE') return '서버가 이 기록을 모릅니다. 서버를 새 버전으로 바꾸세요.';
   if (code === 'ID_CONFLICT') return '서버의 다른 기록과 번호가 겹칩니다';
+  if (code === 'REQUEST_TOO_LARGE') return '너무 커서 서버가 받지 못합니다';
+  if (code === 'INVALID_REQUEST') return '서버가 읽지 못하는 기록입니다';
   return `값이 빠졌거나 범위를 벗어났습니다 (${message})`;
 }
 

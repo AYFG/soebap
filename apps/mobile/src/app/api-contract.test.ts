@@ -5,6 +5,7 @@ import openapiTS, { astToString, COMMENT_HEADER, type OpenAPI3 } from 'openapi-t
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 
 import { toRecord } from '@/entities/sync-record/model/convert';
+import { LIMITS } from '@/entities/sync-record/model/limits';
 import * as api from '@/shared/api/client';
 import { SYNC_TABLES } from '@/shared/db';
 
@@ -13,7 +14,7 @@ const contract = JSON.parse(readFileSync('../../docs/openapi.json', 'utf8')) as 
   paths: Record<string, Record<string, unknown>>;
   components: { schemas: Record<string, Schema> };
 };
-type Schema = { properties: Record<string, { type?: string | string[]; enum?: (string | null)[]; $ref?: string; description?: string }>; required?: string[] };
+type Schema = { properties: Record<string, { type?: string | string[]; enum?: (string | null)[]; $ref?: string; description?: string; format?: string; minimum?: number; maximum?: number; maxLength?: number }>; required?: string[] };
 
 test('앱의 타입은 지금 계약에서 만든 것이다 (다르면 npm run api:generate)', async () => {
   const generated = COMMENT_HEADER + astToString(await openapiTS(contract as unknown as OpenAPI3));
@@ -36,9 +37,13 @@ test.each(SYNC_TABLES.map((t) => [t.type, t.table] as const))('%s 의 칸은 계
       const sent = toRecord(type, { id: 'x', revision: 1, deleted: false, uploadedRevision: 0, [name]: 1.23456 }).data as Record<string, unknown>;
       expect([name, sent[name]]).toEqual([name, Number((1.23456).toFixed(Number(decimals)))]);
     }
+    // 가져올 파일을 같은 범위로 검사한다. 빈 글자를 막는 것은 계약의 형식에 나오지 않는다.
+    const [min, max] = LIMITS[type][name] ?? [undefined, undefined];
+    if (column.dataType === 'number' && field.format !== 'date-time') expect([name, min, max]).toEqual([name, field.minimum, field.maximum ?? 2_147_483_647]);
+    if (column.dataType === 'string' && field.maxLength) expect([name, max]).toEqual([name, field.maxLength]);
     const kind = { string: ['string'], number: ['integer', 'number'], boolean: ['boolean'] }[column.dataType as 'string'];
     // 시각은 앱에서 숫자로 두고 보낼 때 글자로 바꾼다.
-    const isTime = (field as { format?: string }).format === 'date-time';
+    const isTime = field.format === 'date-time';
     expect([name, isTime ? ['string'] : kind]).toEqual([name, expect.arrayContaining([[field.type].flat()[0]])]);
   }
 });

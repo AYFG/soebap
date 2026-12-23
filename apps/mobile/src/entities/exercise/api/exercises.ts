@@ -2,9 +2,10 @@ import { queryOptions } from '@tanstack/react-query';
 import { asc, eq } from 'drizzle-orm';
 
 import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
+import { nameKey } from '@/shared/lib/name';
 
 import { DEFAULT_EXERCISES } from '../model/default-exercises';
-import { REST_STEP_SECONDS, type BodyPart, type Equipment, type Exercise } from '../model/types';
+import { MAX_REST_SECONDS, REST_STEP_SECONDS, type BodyPart, type Equipment, type Exercise } from '../model/types';
 
 const table = schema.workoutExercise;
 
@@ -40,12 +41,22 @@ export function listExercises(): Exercise[] {
 
 /** 이름이 같으면 서버의 종목별 조회에서 기록이 섞이므로, 숨긴 종목까지 찾아 막는다. */
 export function findSameName(name: string, exceptId?: string): Exercise | undefined {
-  const key = (s: string) => s.trim().normalize('NFC').toLowerCase();
-  return db.select().from(table).all().find((e) => e.id !== exceptId && key(e.name) === key(name));
+  return [...listExercises(), ...listHiddenExercises()].find((e) => e.id !== exceptId && nameKey(e.name) === nameKey(name));
 }
 
-export const listHiddenExercises = (): Exercise[] =>
-  db.select().from(table).where(eq(table.deleted, true)).orderBy(asc(table.name)).all();
+/** 숨긴 종목. 기록을 합치면서 같은 이름의 다른 종목으로 모은 것은 숨긴 것이 아니므로 뺀다. */
+export function listHiddenExercises(): Exercise[] {
+  const all = db.select().from(table).orderBy(asc(table.name), asc(table.id)).all();
+  const names = new Set(all.filter((e) => !e.deleted).map((e) => nameKey(e.name)));
+  const used = new Set(
+    [schema.workoutRoutineExercise, schema.workoutSessionExercise].flatMap((t) =>
+      db.selectDistinct({ id: t.exerciseId }).from(t).all().map((r) => r.id),
+    ),
+  );
+  const hidden = all.filter((e) => e.deleted);
+  for (const e of hidden) if (used.has(e.id)) names.add(nameKey(e.name));
+  return hidden.filter((e) => used.has(e.id) || (!names.has(nameKey(e.name)) && names.add(nameKey(e.name))));
+}
 
 export function updateExercise(
   id: string,
@@ -54,10 +65,10 @@ export function updateExercise(
   updateRow(table, id, values);
 }
 
-/** 바뀐 만큼(초)을 돌려준다. 15초 아래로는 내리지 않는다. */
+/** 바뀐 만큼(초)을 돌려준다. 15초와 한 시간 사이에서만 바꾼다. */
 export function adjustRest(id: string, deltaSeconds: number): number {
   const { restSeconds } = getExercise(id);
-  const next = Math.max(REST_STEP_SECONDS, restSeconds + deltaSeconds);
+  const next = Math.min(MAX_REST_SECONDS, Math.max(REST_STEP_SECONDS, restSeconds + deltaSeconds));
   if (next !== restSeconds) updateExercise(id, { restSeconds: next });
   return next - restSeconds;
 }
@@ -65,7 +76,7 @@ export function adjustRest(id: string, deltaSeconds: number): number {
 export const hiddenExercisesQuery = queryOptions({
   queryKey: ['exercises', 'hidden'],
   queryFn: () => listHiddenExercises(),
-  meta: { tables: ['workout_exercise'] },
+  meta: { tables: ['workout_exercise', 'workout_routine_exercise', 'workout_session_exercise'] },
 });
 
 export const exercisesQuery = queryOptions({

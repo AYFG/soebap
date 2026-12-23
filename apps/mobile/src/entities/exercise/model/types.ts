@@ -38,6 +38,8 @@ export const sameNameNotice = (same: Pick<Exercise, 'deleted'>): string =>
   same.deleted ? '숨긴 종목에 같은 이름이 있습니다. 설정의 종목에서 다시 꺼내세요.' : '같은 이름의 종목이 있습니다.';
 
 export const REST_STEP_SECONDS = 15;
+/** 서버가 받는 가장 긴 휴식 */
+export const MAX_REST_SECONDS = 3600;
 
 /** 바 무게를 고르는 줄. 가까운 값에서 고르거나 직접 적는다. */
 export const BAR_WEIGHT_ROW = {

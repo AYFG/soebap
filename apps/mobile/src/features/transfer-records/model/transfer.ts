@@ -1,3 +1,4 @@
+import { getConnection } from '@/entities/server-connection';
 import { mergeRecords, readAllRecords, readArchive, writeArchive, type Archive } from '@/entities/sync-record';
 import { pickText, saveToFolder, shareText } from '@/shared/files';
 import { localDate } from '@/shared/lib';
@@ -17,4 +18,4 @@ export async function pickRecords(): Promise<Archive | null> {
 }
 
 /** 파일의 기록을 이 휴대폰의 기록과 합치고, 새로 들어오거나 바뀐 수를 돌려준다. */
-export const importRecords = ({ records }: Archive): number => mergeRecords(records);
+export const importRecords = ({ records }: Archive): number => mergeRecords(records, { connected: getConnection() !== null });

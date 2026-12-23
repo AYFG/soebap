@@ -1,11 +1,15 @@
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
-import { listExercises, seedExercises } from '@/entities/exercise';
-import { createRoutine } from '@/entities/routine';
-import { getActiveWorkout, listPastSessions } from '@/entities/workout';
+import { createExercise, findSameName, listExercises, listHiddenExercises, seedExercises } from '@/entities/exercise';
+import { createRoutine, getNextRoutineId, listRoutines } from '@/entities/routine';
+import { getActiveWorkout, listPastSessions, updateSession } from '@/entities/workout';
 import { forgetConnection } from '@/entities/server-connection';
 import { ArchiveError, listPending, markUploaded } from '@/entities/sync-record';
 import { addPastWorkout } from '@/features/add-past-workout';
+import { getExerciseHistory } from '@/entities/workout-set';
+import { listBodyWeights } from '@/entities/body-weight';
+import { getGoal } from '@/entities/goal';
+import { listSavedFoods } from '@/entities/meal';
 import { saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { startWorkout } from '@/features/start-workout';
 import { exportRecords, importRecords, pickRecords } from '@/features/transfer-records';
@@ -134,6 +138,26 @@ test('망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아
     [broken((f) => (one(f, 'workout_exercise').data.bodyPart = 'HEAD')), 'INVALID'],
     [broken((f) => (one(f, 'body_weight').revision = 0)), 'INVALID'],
     [broken((f) => f.records.push(f.records[0]!)), 'INVALID'],
+    ...([
+      ['workout_set', 'reps', 8.5],
+      ['workout_set', 'reps', -5],
+      ['workout_set', 'weightKg', 1000],
+      ['workout_set', 'rpe', 6],
+      ['workout_exercise', 'incrementKg', 0],
+      ['workout_exercise', 'name', '  '],
+      ['workout_exercise', 'name', '가'.repeat(101)],
+      ['workout_routine_exercise', 'targetSets', 1_000_000_000],
+      ['workout_routine_exercise', 'minReps', 13],
+      ['workout_routine_exercise', 'exerciseId', 'x'],
+      ['workout_session', 'date', '2030-02-31'],
+      ['workout_session', 'date', '1899-12-31'],
+      ['workout_session', 'startedAt', '2030-02-31T00:00:00.000Z'],
+      ['workout_session', 'startedAt', '2030'],
+      ['nutrition_meal', 'note', 'x'.repeat(1001)],
+      ['nutrition_meal_item', 'amount', 'x'.repeat(51)],
+      ['body_goal', 'birthYear', 1899],
+    ] as const).map(([type, field, value]): [string, 'INVALID'] => [broken((f) => (one(f, type).data[field] = value)), 'INVALID']),
+    [disk.text!.replace(/"weightKg":[\d.]+/, '"weightKg":1e999'), 'INVALID'],
     [broken((f) => (f.version = 2)), 'NEWER'],
     [broken((f) => (one(f, 'body_goal').type = 'body_fat')), 'NEWER'],
     [broken((f) => (one(f, 'body_goal').data.fiberG = 3)), 'NEWER'],
@@ -141,7 +165,7 @@ test('망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아
   for (const [text, reason] of cases) {
     disk.text = text;
     const error = await pickRecords().then(() => null, (e: unknown) => e);
-    expect(error, text.slice(0, 40)).toBeInstanceOf(ArchiveError);
+    expect(error, `${cases.findIndex(([c]) => c === text)}`).toBeInstanceOf(ArchiveError);
     expect((error as ArchiveError).reason).toBe(reason);
   }
   // 값은 맞지만 상위 기록이 없으면 저장하다가 모두 되돌린다.
@@ -152,4 +176,101 @@ test('망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아
   await expect(pull()).rejects.toThrow();
   expect(total()).toBe(seeded);
   expect(before.flat().length).toBeGreaterThan(0);
+});
+
+/** 가져온 뒤 한 번 더 가져와도 그대로인지까지 본다. */
+async function pullTwice() {
+  await pull();
+  const once = rows();
+  expect(await pull()).toBe(0);
+  expect(rows()).toEqual(once);
+}
+
+test('이미 기록한 휴대폰에서 가져오면 이름이 같은 종목은 하나가 되고 기록이 이어진다', async () => {
+  const bench = () => listExercises().find((e) => e.name === '벤치프레스')!;
+  seedExercises();
+  addPastWorkout(createRoutine([bench().id]), '2030-01-01');
+  await exportRecords('APP');
+  const old = bench().id;
+  wipe();
+  seedExercises();
+  addPastWorkout(createRoutine([bench().id]), '2030-01-05');
+  markUploaded(rows().flat().map((r) => ({ type: 'workout_session_exercise', id: r.id, revision: r.revision })), []);
+
+  await pullTwice();
+  expect(listExercises().filter((e) => e.name === '벤치프레스').map((e) => e.id)).toEqual([old]);
+  expect(listExercises()).toHaveLength(35);
+  expect([listHiddenExercises(), findSameName(' 벤치프레스 ')!.id]).toEqual([[], old]);
+  expect(getExerciseHistory(old, '', '2030-02-01').length).toBeGreaterThan(0);
+  expect(new Set(db.select().from(s.workoutSessionExercise).all().map((e) => e.exerciseId))).toEqual(new Set([old]));
+  expect(new Set(listRoutines().flatMap((r) => r.exercises.map((e) => e.exerciseId)))).toEqual(new Set([old]));
+  // 가리키는 종목을 바꾼 운동도 다시 올린다.
+  expect(listPending({ skipRejected: false }).filter((p) => p.type === 'workout_session_exercise')).toHaveLength(2);
+});
+
+test('숨긴 종목은 합쳐도 숨긴 채이고, 이 휴대폰에서 쓰고 있으면 꺼내진다. 기구가 다르면 합치지 않는다', async () => {
+  const make = (name: string, equipment: 'BARBELL' | 'BODYWEIGHT' = 'BARBELL') => createExercise({ name, bodyPart: 'CHEST', equipment });
+  const old = [make('가'), make('나'), make('다')];
+  addPastWorkout(createRoutine(old), '2030-01-01');
+  for (const id of old.slice(0, 2)) updateRow(s.workoutExercise, id, { deleted: true });
+  await exportRecords('APP');
+  wipe();
+  const own = [make('가'), make('나'), make('다', 'BODYWEIGHT')];
+  addPastWorkout(createRoutine(own.slice(1)), '2030-01-02');
+  await pullTwice();
+  expect(listHiddenExercises().map((e) => e.id)).toEqual([old[0]]);
+  expect(listExercises().map((e) => e.id)).toEqual([old[1], old[2], own[2]]);
+});
+
+test('자리가 겹친 루틴은 뒤로 옮겨 차례가 모두 돌아온다', async () => {
+  seedExercises();
+  const [x, y] = listExercises();
+  const [a, b] = [createRoutine([x!.id]), createRoutine([y!.id])];
+  await exportRecords('APP');
+  wipe();
+  seedExercises();
+  const own = createRoutine([listExercises()[2]!.id]);
+  await pullTwice();
+  expect(listRoutines().map((r) => [r.id, r.position])).toEqual([[a, 0], [b, 1], [own, 2]]);
+  const done = [1, 2, 3, 4].map((day) => {
+    const next = getNextRoutineId()!;
+    addPastWorkout(next, `2030-01-0${day}`);
+    return next;
+  });
+  expect(done).toEqual([a, b, own, a]);
+});
+
+test('같은 날의 체중과 목표, 이름이 같은 메뉴는 나중에 만든 것 하나만 남는다', async () => {
+  const write = (kg: number) => {
+    saveBodyWeight('2030-01-10', kg, null);
+    insertRow(s.bodyGoal, { startDate: '2030-01-10', kcal: kg * 30 });
+    insertRow(s.nutritionSavedFood, { name: '김밥', amount: '1인분', kcal: kg, proteinG: null, carbsG: null, fatG: null });
+  };
+  write(70);
+  saveBodyWeight('2030-01-09', 69, null);
+  await exportRecords('APP');
+  wipe();
+  write(72);
+  await pullTwice();
+  expect(listBodyWeights('2030-01-01', '2030-01-31').map((w) => w.weightKg)).toEqual([69, 72]);
+  expect([getGoal('2030-01-10')!.kcal, listSavedFoods().map((f) => f.kcal)]).toEqual([2160, [72]]);
+  for (const table of [s.bodyGoal, s.nutritionSavedFood]) expect(db.select().from(table).orderBy(table.id).all().map((r) => r.deleted)).toEqual([true, false]);
+  // 화면에 보이는 것을 지우면 다른 값이 다시 나타나지 않는다.
+  updateRow(s.bodyWeight, listBodyWeights('2030-01-10', '2030-01-10')[0]!.id, { deleted: true });
+  expect(listBodyWeights('2030-01-10', '2030-01-10')).toEqual([]);
+});
+
+test('진행 중이던 운동이 끝난 기록으로 들어오면 지난 기록에 보인다', async () => {
+  seedExercises();
+  startWorkout(createRoutine([listExercises()[0]!.id]));
+  const { session } = getActiveWorkout()!;
+  const before = SYNC_TABLES.map(({ table }) => db.select().from(table).all());
+  updateSession(session.id, { endedAt: session.startedAt! + 1000 });
+  await exportRecords('APP');
+  wipe();
+  SYNC_TABLES.forEach(({ table }, i) => void (before[i]!.length > 0 && db.insert(table).values(before[i] as never).run()));
+  db.insert(s.localWorkoutState).values({ sessionId: session.id, lastInputAt: 0 }).run();
+  await pull();
+  expect(getActiveWorkout()).toBeNull();
+  expect(listPastSessions('2000-01-01', '2100-01-01').map((r) => r.id)).toEqual([session.id]);
 });

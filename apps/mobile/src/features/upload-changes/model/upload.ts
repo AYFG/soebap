@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 import { getConnection, isSyncPaused, setImportStep, setLastUploadedAt, setRevoked } from '@/entities/server-connection';
 import { listPending, markUploaded, readRecords } from '@/entities/sync-record';
-import { ApiError, readSnapshot, uploadChanges } from '@/shared/api';
+import { ApiError, readSnapshot, uploadChanges, type Server, type SyncRecord } from '@/shared/api';
 
 /** 500개까지 보낼 수 있지만, 느린 서버에서도 제한 시간 안에 끝나게 나눈다. */
 const BATCH = 100;
@@ -69,9 +69,35 @@ async function send(retryRejected: boolean): Promise<void> {
 
   const pending = listPending({ skipRejected: !retryRejected });
   for (let i = 0; i < pending.length; i += BATCH) {
-    const { applied, rejected } = await uploadChanges(server, readRecords(pending.slice(i, i + BATCH)));
+    await sendBatch(server, readRecords(pending.slice(i, i + BATCH)), changed);
+    if (changed()) return;
+  }
+}
+
+/** 어느 기록 때문인지 알려 주지 못하고 요청 전체를 거절한 답 */
+const isRefusedWhole = (e: unknown): e is ApiError => e instanceof ApiError && (e.status === 413 || e.code === 'INVALID_REQUEST');
+
+/**
+ * 한 묶음을 보내고 결과를 적는다. 요청 전체가 거절되면 순서대로 반씩 나눠 다시 보내고,
+ * 하나만 남아도 거절되면 그 기록만 거절로 적어 나머지가 막히지 않게 한다.
+ */
+async function sendBatch(server: Server, records: readonly SyncRecord[], changed: () => boolean): Promise<void> {
+  if (records.length === 0) return;
+  try {
+    const { applied, rejected } = await uploadChanges(server, [...records]);
     if (changed()) return;
     markUploaded(applied, rejected);
     setLastUploadedAt(Date.now());
+  } catch (e) {
+    if (!isRefusedWhole(e)) throw e;
+    if (changed()) return;
+    if (records.length === 1) {
+      const { type, id, revision } = records[0]!;
+      markUploaded([], [{ type, id, revision, code: e.status === 413 ? 'REQUEST_TOO_LARGE' : e.code, message: '' }]);
+      return;
+    }
+    const half = Math.ceil(records.length / 2);
+    await sendBatch(server, records.slice(0, half), changed);
+    if (!changed()) await sendBatch(server, records.slice(half), changed);
   }
 }

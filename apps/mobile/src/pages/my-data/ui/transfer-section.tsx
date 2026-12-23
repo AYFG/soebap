@@ -61,7 +61,7 @@ export function TransferSection() {
       <Status text={busy === 'EXPORT' ? '내보내는 중' : exported} />
 
       <Txt className="pt-10 text-xl font-semibold">가져오기</Txt>
-      <Txt className="mt-2 text-muted">내보낸 파일의 기록을 이 휴대폰의 기록과 합칩니다. 같은 기록은 더 나중에 고친 것을 남기고, 이 휴대폰에만 있는 기록은 그대로 둡니다.</Txt>
+      <Txt className="mt-2 text-muted">내보낸 파일의 기록을 이 휴대폰의 기록과 합칩니다. 같은 기록은 더 나중에 고친 것을 남기고, 이 휴대폰에만 있는 기록은 그대로 둡니다. 이름이 같은 종목과 자주 먹는 메뉴, 같은 날의 체중과 목표는 하나로 모읍니다.</Txt>
       {archive ? (
         <View className="mt-4">
           <Txt>

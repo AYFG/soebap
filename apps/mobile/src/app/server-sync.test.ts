@@ -1,9 +1,10 @@
 import { eq } from 'drizzle-orm';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
+import { listExercises, listHiddenExercises } from '@/entities/exercise';
 import { listBodyWeights } from '@/entities/body-weight';
 import { forgetConnection, getConnection, saveConnection } from '@/entities/server-connection';
-import { listPending, listRejections } from '@/entities/sync-record';
+import { listPending, listRejections, mergeRecords, readAllRecords } from '@/entities/sync-record';
 import { saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { pairServer } from '@/features/pair-server';
 import { restoreFromServer, skipRestore } from '@/features/restore-data';
@@ -23,6 +24,8 @@ const server = {
   down: false,
   /** 응답하기 직전에 휴대폰에서 일어나는 일 */
   during: null as null | (() => void),
+  /** 요청 전체를 거절하게 하는 기록과 그 답 */
+  poison: new Map<string, number>(),
 };
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -45,6 +48,8 @@ async function answer(input: string, init: RequestInit): Promise<Response> {
   }
   const changes = body.changes as SyncRecord[];
   server.sent.push(changes);
+  const poison = changes.map((c) => server.poison.get(c.id)).find(Boolean);
+  if (poison) return json({ code: { 400: 'INVALID_REQUEST', 413: 'REQUEST_TOO_LARGE' }[poison] }, poison);
   const [applied, rejected]: [unknown[], unknown[]] = [[], []];
   for (const change of changes) {
     const { type, id, revision } = change;
@@ -91,7 +96,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   wipe();
   await forgetConnection();
-  Object.assign(server, { records: new Map(), token: '', reject: new Set(), sent: [], down: false, during: null });
+  Object.assign(server, { records: new Map(), token: '', reject: new Set(), sent: [], down: false, during: null, poison: new Map() });
 });
 
 test('연결하면 상위 데이터부터 정해진 형식으로 올린다', async () => {
@@ -253,8 +258,119 @@ test('가져오지 않기를 고르면 휴대폰의 기록만 올린다', async 
   saveBodyWeight('2030-02-01', 69, null);
   await pairServer(LINK, '새 휴대폰');
   await upload({ retryRejected: true });
-  skipRestore();
+  await skipRestore(() => {});
   await upload({ retryRejected: true });
   expect(server.sent.at(-1)!.map((r) => r.type)).toEqual(['body_weight']);
   expect(rows().flat()).toHaveLength(1);
+});
+
+const uploaded = () => [...server.records.values()];
+const kgOnServer = () => uploaded().filter((r) => r.type === 'body_weight').map((r) => [r.revision, (r.data as { weightKg: number }).weightKg]);
+
+test('백업에서 돌아와 revision 이 서버와 같거나 작아도 내용이 다르면 휴대폰의 값을 올린다', async () => {
+  for (const restore of [restoreFromServer, skipRestore]) {
+    wipe();
+    await forgetConnection();
+    server.records.clear();
+    saveBodyWeight('2030-01-10', 72, null);
+    const backup = db.select().from(schema.bodyWeight).get()!;
+    await pairServer(LINK, '이전 휴대폰');
+    await upload({ retryRejected: true });
+    saveBodyWeight('2030-01-10', 71, null);
+    if (restore === skipRestore) saveBodyWeight('2030-01-10', 70, null);
+    await upload({ retryRejected: true });
+
+    wipe();
+    db.insert(schema.bodyWeight).values(backup).run();
+    saveBodyWeight('2030-01-10', 75, null);
+    await pairServer(LINK, '새 휴대폰');
+    await upload({ retryRejected: true });
+    await restore(() => {});
+    const revision = restore === skipRestore ? 4 : 3;
+    expect(listBodyWeights('2030-01-01', '2030-01-31')).toMatchObject([{ weightKg: 75, revision }]);
+    await upload({ retryRejected: true });
+    expect(kgOnServer()).toEqual([[revision, 75]]);
+    expect(listPending({ skipRejected: false })).toEqual([]);
+  }
+});
+
+test('가져오지 않기를 고르면 고치지 않은 기록은 서버의 revision 을 이어받아, 다음에 고친 값이 올라간다', async () => {
+  saveBodyWeight('2030-01-10', 72, null);
+  const backup = db.select().from(schema.bodyWeight).get()!;
+  await pairServer(LINK, '이전 휴대폰');
+  await upload({ retryRejected: true });
+  for (const kg of [71, 72]) saveBodyWeight('2030-01-10', kg, null);
+  await upload({ retryRejected: true });
+  wipe();
+  db.insert(schema.bodyWeight).values(backup).run();
+  await pairServer(LINK, '새 휴대폰');
+  await upload({ retryRejected: true });
+  await skipRestore(() => {});
+  expect(listPending({ skipRejected: false })).toEqual([]);
+  saveBodyWeight('2030-01-10', 69, null);
+  await upload({ retryRejected: true });
+  expect(kgOnServer()).toEqual([[4, 69]]);
+});
+
+test('가져오지 않기를 고르고 서버를 확인하지 못하면 고르기 전 그대로다', async () => {
+  saveBodyWeight('2030-01-10', 72, null);
+  await pairServer(LINK, '이전 휴대폰');
+  await upload({ retryRejected: true });
+  await pairServer(LINK, '새 휴대폰');
+  await upload({ retryRejected: true });
+  server.down = true;
+  await expect(skipRestore(() => {})).rejects.toMatchObject({ code: 'NETWORK' });
+  expect(getConnection()?.importStep).toBe('ASK');
+});
+
+test('기본 종목을 이미 올린 뒤 파일을 가져와도 다음 휴대폰에서 두 벌이 되지 않는다', async () => {
+  exercise('벤치프레스');
+  exercise('딥스');
+  const file = readAllRecords();
+  wipe();
+  exercise('벤치프레스');
+  exercise('딥스');
+  await pairServer(LINK, '내 휴대폰');
+  await upload({ retryRejected: true });
+  mergeRecords(file, { connected: true });
+  expect([listExercises().map((e) => e.id), listHiddenExercises()]).toEqual([file.map((r) => r.id), []]);
+  await upload({ retryRejected: true });
+  expect([uploaded().length, uploaded().filter((r) => !r.deleted).map((r) => r.id).sort()]).toEqual([4, file.map((r) => r.id).sort()]);
+
+  wipe();
+  exercise('벤치프레스');
+  exercise('딥스');
+  await pairServer(LINK, '다음 휴대폰');
+  await restoreFromServer(() => {});
+  expect([listExercises().map((e) => e.id), listHiddenExercises()]).toEqual([file.map((r) => r.id), []]);
+  expect(listPending({ skipRejected: false })).toEqual([]);
+});
+
+test('묶음 전체가 거절되면 반씩 나눠 보내고, 원인인 기록만 거절로 적고 나머지를 올린다', async () => {
+  const ids = Array.from({ length: 10 }, (_, i) => exercise(`종목 ${i}`));
+  const [big, odd] = [ids[3]!, ids[7]!];
+  server.poison = new Map([[big, 413], [odd, 400]]);
+  await pairServer(LINK, '내 휴대폰');
+  await upload({ retryRejected: true });
+  expect(error()).toBeNull();
+  expect(uploaded().map((r) => r.id)).toEqual(ids.filter((id) => id !== big && id !== odd));
+  expect(listRejections().map((r) => [r.id, r.code])).toEqual([[big, 'REQUEST_TOO_LARGE'], [odd, 'INVALID_REQUEST']]);
+  expect(listPending({ skipRejected: true })).toEqual([]);
+  // 고치기 전에는 다시 보내지 않고, 고치면 올라간다.
+  const sent = server.sent.length;
+  await upload({ retryRejected: false });
+  expect(server.sent).toHaveLength(sent);
+  server.poison.clear();
+  updateRow(schema.workoutExercise, big, { name: '짧은 이름' });
+  await upload({ retryRejected: false });
+  expect(listRejections().map((r) => r.id)).toEqual([odd]);
+});
+
+test('나눠 보내는 사이에 서버가 꺼지면 거절로 적지 않고 남겨 둔다', async () => {
+  const ids = Array.from({ length: 4 }, (_, i) => exercise(`종목 ${i}`));
+  server.poison.set(ids[3]!, 413);
+  server.during = () => void (server.down = true);
+  await pairServer(LINK, '내 휴대폰');
+  await upload({ retryRejected: true });
+  expect([error(), listRejections(), listPending({ skipRejected: false }).map((p) => p.id)]).toEqual(['NETWORK', [], ids.slice(2)]);
 });
