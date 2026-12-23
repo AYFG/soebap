@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { BackHandler, View } from 'react-native';
 
 import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entities/cardio';
 import {
@@ -11,16 +12,29 @@ import {
   reopenSession,
   workoutSummaryQuery,
 } from '@/entities/workout';
+import { resumeWithExercises } from '@/features/add-exercises';
 import { undoFinalSet } from '@/features/complete-set';
 import { restoreDraft } from '@/features/edit-set';
 import { formatClock, formatVolume } from '@/shared/lib';
-import { BigText, Button, Screen, Txt } from '@/shared/ui';
+import { BigText, Button, Screen, showUndo, Txt } from '@/shared/ui';
+import { ExercisePicker } from '@/widgets/exercise-picker';
 
 export function WorkoutSummaryPage({ id }: { id: string }) {
   const router = useRouter();
   const { data: summary } = useQuery(workoutSummaryQuery(id));
   const { data: active } = useQuery(activeWorkoutQuery);
   const { data: cardio = [] } = useQuery(sessionCardioQuery(id));
+  const [adding, setAdding] = useState(false);
+
+  useEffect(() => {
+    if (!adding) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setAdding(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [adding]);
+
   if (!summary) return <Screen>{null}</Screen>;
 
   // 마지막 세트를 완료해 저절로 끝났으면 그 세트를 되돌리고, 아니면 그대로 이어서 한다.
@@ -39,6 +53,26 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
     }
     router.replace('/workout');
   };
+
+  if (adding) {
+    return (
+      <Screen>
+        <ExercisePicker
+          title="종목 추가"
+          excludeIds={exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId)}
+          onCancel={() => setAdding(false)}
+          onDone={(exerciseIds) => {
+            const undo = resumeWithExercises(id, exerciseIds);
+            if (!undo) return setAdding(false);
+            router.replace('/workout');
+            showUndo(`종목 ${exerciseIds.length}개 추가함`, () => {
+              if (undo()) router.replace({ pathname: '/summary/[id]', params: { id } });
+            });
+          }}
+        />
+      </Screen>
+    );
+  }
 
   return (
     <Screen>
@@ -70,6 +104,11 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
       </View>
       <View className="gap-2 px-6">
         <Button label="확인" variant="solid" onPress={() => router.dismissTo('/')} />
+        {active === null ? (
+          <View className="-mx-3 items-start">
+            <Button label="종목 추가하고 이어서 하기" onPress={() => setAdding(true)} />
+          </View>
+        ) : null}
         <View className="-mx-3 flex-row justify-between">
           <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { sessionId: id } })} />
           {active === null ? <Button label={endedBySet ? '마지막 세트 되돌리기' : '이어서 하기'} onPress={resume} /> : null}

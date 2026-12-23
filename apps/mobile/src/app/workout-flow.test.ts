@@ -14,6 +14,7 @@ import {
 import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, listPastSessions, reopenSession } from '@/entities/workout';
 import { createCardio, getCardio } from '@/entities/cardio';
 import { getExerciseHistory, updateSet } from '@/entities/workout-set';
+import { addExercises, resumeWithExercises } from '@/features/add-exercises';
 import { addPastWorkout } from '@/features/add-past-workout';
 import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
 import { deleteWorkout } from '@/features/delete-workout';
@@ -168,6 +169,84 @@ test('순서, 건너뛰기, 교체는 오늘만 바뀌고 하던 종목은 이�
     '오버헤드프레스',
     '케이블 푸시다운',
   ]);
+});
+
+test('운동 중에 넣은 종목은 고른 순서대로 맨 뒤에 붙고 루틴은 그대로다', () => {
+  const routine = makeRoutine('벤치프레스', '오버헤드프레스');
+  const id = startWorkout(routine, T0);
+  const names = () => getActiveWorkout()!.exercises.map((e) => e.exercise.name);
+  // 바꾼 종목이 자리를 함께 써도 새 종목은 그 뒤로 간다
+  swapExercise(current(), exerciseId('딥스'), T0);
+  lift(T0 + MIN);
+  const rest = getActiveWorkout()!.state.restEndsAt;
+
+  const undo = addExercises(id, [exerciseId('스쿼트'), exerciseId('랫풀다운')], T0 + MIN);
+  expect(names().slice(-2)).toEqual(['스쿼트', '랫풀다운']);
+  expect(getActiveWorkout()!.exercises.at(-1)).toMatchObject({ status: 'ACTIVE', targetSets: 3, minReps: 8, maxReps: 12 });
+  expect(current().exercise.name).toBe('딥스');
+  expect(listRoutines().find((r) => r.id === routine)!.exercises).toHaveLength(2);
+
+  // 되돌려도 다른 종목의 휴식은 이어진다
+  undo();
+  expect(names()).not.toContain('스쿼트');
+  expect(getActiveWorkout()!.state.restEndsAt).toBe(rest);
+});
+
+test('넣은 종목의 세트를 하고 되돌리면 그 세트와 휴식도 지운다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  const undo = addExercises(id, [exerciseId('스쿼트')], T0 + MIN);
+  lift(T0 + 2 * MIN);
+  // 루틴의 마지막 세트를 해도 넣은 종목이 남아 끝나지 않는다
+  expect(current().exercise.name).toBe('스쿼트');
+  lift(T0 + 4 * MIN);
+  undo();
+  expect(getActiveWorkout()!.state.restEndsAt).toBeNull();
+  expect(getSummary(id)!.setCount).toBe(2);
+  expect(currentExercise(getActiveWorkout()!.exercises)).toBeUndefined();
+});
+
+test('끝난 운동에 종목을 넣으면 이어서 하고, 되돌리면 원래 시각으로 다시 끝난다', () => {
+  const routine = makeRoutine('벤치프레스');
+  const id = startWorkout(routine, T0);
+  lift(T0 + MIN);
+  lift(T0 + 3 * MIN);
+  expect(getActiveWorkout()).toBeNull();
+
+  const undo = resumeWithExercises(id, [exerciseId('스쿼트')], T0 + 5 * MIN)!;
+  expect(getActiveWorkout()!).toMatchObject({ session: { id, endedAt: null }, state: { ordered: true } });
+  expect(current().exercise.name).toBe('스쿼트');
+  expect(undo()).toBe(true);
+  expect(getActiveWorkout()).toBeNull();
+  expect(getSummary(id)).toMatchObject({ durationSeconds: 3 * 60, setCount: 2 });
+  expect(getWorkout(id)!.exercises).toHaveLength(1);
+
+  resumeWithExercises(id, [exerciseId('스쿼트')], T0 + 6 * MIN);
+  lift(T0 + 7 * MIN);
+  lift(T0 + 9 * MIN);
+  expect(lift(T0 + 11 * MIN)).toEqual({ kind: 'FINISHED', sessionId: id });
+  expect(getSummary(id)).toMatchObject({ durationSeconds: 11 * 60, setCount: 5 });
+});
+
+test('종목을 넣고 다시 연 뒤 원래 종목의 세트를 했으면, 되돌려도 운동은 이어진다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  finishWorkout(T0 + MIN);
+  const undo = resumeWithExercises(id, [exerciseId('스쿼트')], T0 + 2 * MIN)!;
+  lift(T0 + 3 * MIN);
+  expect(undo()).toBe(false);
+  expect(getActiveWorkout()!.session.id).toBe(id);
+  expect(getSummary(id)!.setCount).toBe(2);
+});
+
+test('다른 운동을 하고 있으면 끝난 운동에 종목을 넣지 않는다', () => {
+  const routine = makeRoutine('벤치프레스');
+  const id = startWorkout(routine, T0);
+  lift(T0);
+  finishWorkout(T0 + MIN);
+  startWorkout(routine, T0 + 2 * MIN);
+  expect(resumeWithExercises(id, [exerciseId('스쿼트')], T0 + 3 * MIN)).toBeNull();
+  expect(getWorkout(id)!.exercises).toHaveLength(1);
 });
 
 test('종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸다', () => {

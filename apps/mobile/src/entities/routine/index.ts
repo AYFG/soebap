@@ -4,6 +4,7 @@ export {
   deleteRoutine,
   getNextRoutineId,
   listRoutines,
+  NEW_EXERCISE_TARGET,
   reorderRoutineExercises,
   routinesQuery,
   setRoutineExerciseDeleted,

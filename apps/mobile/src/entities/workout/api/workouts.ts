@@ -185,7 +185,7 @@ export const workoutSummaryQuery = (id: string) =>
   });
 
 /** 운동을 끝낸다. 한 세트도 하지 않았으면 기록으로 남기지 않는다. 남겼으면 true. */
-export function closeSession(workout: ActiveWorkout, endedAt: number, autoEnded = false): boolean {
+export function closeSession(workout: ActiveWorkout, endedAt: number | null, autoEnded = false): boolean {
   const { id } = workout.session;
   const kept = workout.exercises.some((e) => e.sets.length + e.warmups.length > 0);
   transact(() => {

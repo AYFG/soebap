@@ -10,6 +10,7 @@ import {
   type ActiveWorkout,
   type SessionExercise,
 } from '@/entities/workout';
+import { addExercises } from '@/features/add-exercises';
 import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
 import { confirmOrder } from '@/features/reorder-exercises';
@@ -20,7 +21,7 @@ import { ExerciseOrder } from '@/widgets/exercise-order';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 import { WorkoutTimerBar } from '@/widgets/workout-timer-bar';
 
-type Overlay = { kind: 'ORDER' } | { kind: 'SWAP'; item: SessionExercise } | null;
+type Overlay = { kind: 'ORDER' } | { kind: 'ADD' } | { kind: 'SWAP'; item: SessionExercise } | null;
 
 export function ActiveWorkoutPage() {
   const router = useRouter();
@@ -43,7 +44,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const startedAt = session.startedAt ?? state.lastInputAt;
   const rest = useRestPhase(state);
   const current = currentExercise(active.exercises);
-  const closeOverlay = useCallback(() => setOverlay((o) => (o?.kind === 'SWAP' && state.ordered ? { kind: 'ORDER' } : null)), [state.ordered]);
+  const closeOverlay = useCallback(() => setOverlay((o) => (o && o.kind !== 'ORDER' && state.ordered ? { kind: 'ORDER' } : null)), [state.ordered]);
 
   useEffect(() => {
     if (!overlay) return;
@@ -66,6 +67,8 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     });
   };
 
+  const excludeIds = active.exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId);
+
   if (overlay?.kind === 'SWAP') {
     const { item } = overlay;
     return (
@@ -73,11 +76,27 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         <ExercisePicker
           title={`${item.exercise.name} 바꾸기`}
           single
-          excludeIds={active.exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId)}
+          excludeIds={excludeIds}
           onCancel={closeOverlay}
           onDone={([exerciseId]) => {
             if (exerciseId) showUndo(`${item.exercise.name} 바꿈`, swapExercise(item, exerciseId));
             setOverlay(null);
+          }}
+        />
+      </Screen>
+    );
+  }
+
+  if (overlay?.kind === 'ADD') {
+    return (
+      <Screen>
+        <ExercisePicker
+          title="종목 추가"
+          excludeIds={excludeIds}
+          onCancel={closeOverlay}
+          onDone={(exerciseIds) => {
+            showUndo(`종목 ${exerciseIds.length}개 추가함`, addExercises(session.id, exerciseIds));
+            closeOverlay();
           }}
         />
       </Screen>
@@ -90,6 +109,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
       onSwap={(item) => setOverlay({ kind: 'SWAP', item })}
       footer={
         <View className="items-start px-3 pt-4">
+          <Button label="종목 추가" onPress={() => setOverlay({ kind: 'ADD' })} />
           <Button label="운동 끝내기" onPress={finish} />
         </View>
       }

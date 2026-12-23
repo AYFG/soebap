@@ -11,7 +11,8 @@ const { workoutRoutine, workoutRoutineExercise, workoutSession, workoutExercise 
 export type RoutineExercise = typeof workoutRoutineExercise.$inferSelect & { exercise: Exercise };
 export type Routine = typeof workoutRoutine.$inferSelect & { exercises: RoutineExercise[] };
 
-const NEW_ROUTINE_EXERCISE = { targetSets: 3, minReps: 8, maxReps: 12 };
+/** 새로 넣은 종목의 기본 목표 */
+export const NEW_EXERCISE_TARGET = { targetSets: 3, minReps: 8, maxReps: 12 };
 
 function listRoutineExercises(routineId: string): RoutineExercise[] {
   return db
@@ -90,7 +91,7 @@ export function deleteRoutine(id: string): () => void {
 function insertRoutineExercises(routineId: string, exerciseIds: readonly string[]): void {
   let position = Math.max(-1, ...listRoutineExercises(routineId).map((e) => e.position));
   for (const e of sortByBodyPart(exerciseIds.map(getExercise))) {
-    insertRow(workoutRoutineExercise, { ...NEW_ROUTINE_EXERCISE, routineId, exerciseId: e.id, position: ++position });
+    insertRow(workoutRoutineExercise, { ...NEW_EXERCISE_TARGET, routineId, exerciseId: e.id, position: ++position });
   }
 }
 
