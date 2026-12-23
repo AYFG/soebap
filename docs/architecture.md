@@ -31,12 +31,12 @@ apps/mobile/
 
 | 레이어 | 슬라이스 |
 |---|---|
-| pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `routines` `settings` |
+| pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `ask` `routines` `settings` |
 | widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` |
-| features: 운동 | `start-workout` `complete-set` `edit-set` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
+| features: 운동 | `start-workout` `complete-set` `edit-set` `add-exercises` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
 | features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo` `confirm-meal-photo` `reuse-meal` `log-body-weight` |
-| features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` |
-| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` |
+| features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` `ask-question` |
+| entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` `question` |
 
 - 레이어 규칙은 Steiger로 검사합니다.
 - 세트 완료와 휴식 타이머처럼 서로 이어지는 기능은 `exercise-card` 위젯에서 연결합니다.
