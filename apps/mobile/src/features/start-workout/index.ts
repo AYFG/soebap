@@ -1,1 +1,1 @@
-export { startWorkout } from './model/start-workout';
+export { startFreeWorkout, startWorkout } from './model/start-workout';

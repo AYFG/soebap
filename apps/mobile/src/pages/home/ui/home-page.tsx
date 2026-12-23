@@ -58,7 +58,7 @@ export function HomePage() {
         />
       ) : (
         <View className="flex-1 justify-center px-6">
-          <Txt className="text-3xl font-black">{active ? '운동 중' : '루틴이 없습니다'}</Txt>
+          <Txt className="text-3xl font-black">{!active ? '루틴이 없습니다' : activeRoutineId ? '운동 중' : '자유 운동'}</Txt>
         </View>
       )}
       <View className="px-6">
@@ -79,6 +79,7 @@ export function HomePage() {
         <View className="-mx-3 mt-2 flex-row justify-between">
           <Button label="식단" onPress={() => router.push('/meals')} />
           <Button label="체중" onPress={() => router.push('/body-weight')} />
+          {active ? null : <Button label="자유 운동" onPress={() => router.push('/free-workout')} />}
           {active ? null : <Button label="유산소" onPress={() => router.push('/cardio')} />}
         </View>
       </View>

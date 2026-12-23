@@ -15,7 +15,7 @@ import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_
 import { createCardio, getCardio } from '@/entities/cardio';
 import { getExerciseHistory, updateSet } from '@/entities/workout-set';
 import { addExercises, resumeWithExercises } from '@/features/add-exercises';
-import { addPastWorkout } from '@/features/add-past-workout';
+import { addPastFreeWorkout, addPastWorkout } from '@/features/add-past-workout';
 import { changeTargetSets, resumeWithSet } from '@/features/adjust-target-sets/model/target-sets';
 import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
 import { deleteWorkout } from '@/features/delete-workout';
@@ -23,7 +23,7 @@ import { adjustRestTimer, endRest, restPhase } from '@/features/control-rest-tim
 import { finishAbandonedWorkout, finishWorkout } from '@/features/finish-workout';
 import { confirmOrder, reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
-import { startWorkout } from '@/features/start-workout';
+import { startFreeWorkout, startWorkout } from '@/features/start-workout';
 import { swapExercise } from '@/features/swap-exercise';
 import { restoreDraft, setKey, useSetDraft } from '@/features/edit-set/model/draft';
 import { describeNext, planSet } from '@/widgets/exercise-card/model/plan-set';
@@ -104,6 +104,47 @@ test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', (
   deleteRoutine(b);
   run(c, 6);
   expect(getNextRoutineId()).toBe(a);
+});
+
+test('자유 운동은 루틴 없이 시작하고, 다음 차례와 루틴 목록을 바꾸지 않는다', () => {
+  const [bench, squat] = [exerciseId('벤치프레스'), exerciseId('스쿼트')];
+  expect(() => startFreeWorkout([])).toThrow();
+  const id = startFreeWorkout([bench, squat], T0);
+  expect(startFreeWorkout([squat], T0)).toBe(id);
+  expect(getActiveWorkout()).toMatchObject({
+    session: { routineId: null },
+    exercises: [bench, squat].map((e) => ({ exerciseId: e, targetSets: 3, minReps: 8, maxReps: 12 })),
+  });
+  lift(T0 + MIN);
+  finishWorkout(T0 + 2 * MIN);
+  expect([listRoutines(), getNextRoutineId()]).toEqual([[], null]);
+  const [a, b] = [makeRoutine('벤치프레스'), makeRoutine('랫풀다운')];
+  // 지금까지 자유 운동만 했으면 첫 루틴이다.
+  expect(getNextRoutineId()).toBe(a);
+  startWorkout(a, T0 + 5 * MIN);
+  expect(planSet(getActiveWorkout()!, current(), getExerciseHistory(bench, getActiveWorkout()!.session.id)).weightKg).toBe(60);
+  lift(T0 + 6 * MIN);
+  finishWorkout(T0 + 7 * MIN);
+  startFreeWorkout([squat], T0 + 8 * MIN);
+  lift(T0 + 9 * MIN);
+  finishAbandonedWorkout(T0 + 9 * MIN + IDLE_FINISH_MS);
+  expect([getNextRoutineId(), getActiveWorkout()]).toEqual([b, null]);
+  // 세트 없이 끝내면 남지 않는다.
+  startFreeWorkout([squat], T0 + 100 * MIN);
+  expect(finishWorkout(T0 + 101 * MIN)?.kept).toBe(false);
+  expect(listPastSessions('2030-01-01', '2030-01-01')).toHaveLength(3);
+});
+
+test('빠뜨린 자유 운동도 앞선 기록으로 채워 추가하고 되돌린다', () => {
+  startFreeWorkout([exerciseId('벤치프레스')], T0);
+  lift(T0 + MIN, { weightKg: 70 });
+  finishWorkout(T0 + 2 * MIN);
+  const undo = addPastFreeWorkout([exerciseId('벤치프레스')], '2030-01-05');
+  const [added] = listPastSessions('2030-01-05', '2030-01-05');
+  expect(added).toMatchObject({ routineId: null, startedAt: null });
+  expect(getWorkout(added!.id)!.exercises[0]!.sets.map((s) => [s.weightKg, s.rpe])).toEqual([[70, null], [70, null], [70, null]]);
+  undo();
+  expect(listPastSessions('2030-01-05', '2030-01-05')).toEqual([]);
 });
 
 test('시작부터 끝까지: 휴식, 되돌리기, 요약', () => {

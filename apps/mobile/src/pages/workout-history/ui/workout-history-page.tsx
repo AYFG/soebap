@@ -5,7 +5,7 @@ import { BackHandler, ScrollView, View } from 'react-native';
 
 import { routinesQuery } from '@/entities/routine';
 import { getLastWorkoutDate, type SessionExercise, type WorkoutSession } from '@/entities/workout';
-import { addPastWorkout } from '@/features/add-past-workout';
+import { addPastFreeWorkout, addPastWorkout } from '@/features/add-past-workout';
 import { addPastExercises, removePastSet, swapPastExercise } from '@/features/edit-past-workout';
 import { SetEditor } from '@/features/edit-set';
 import { formatDate, routineLetter, useToday } from '@/shared/lib';
@@ -17,6 +17,8 @@ import { DayBody } from './day-body';
 import { DayDetail } from './day-detail';
 import { MonthCalendar } from './month-calendar';
 
+const NONE: string[] = [];
+
 export function WorkoutHistoryPage() {
   const router = useRouter();
   const { today } = useToday();
@@ -24,7 +26,7 @@ export function WorkoutHistoryPage() {
   const [month, setMonth] = useState(date.slice(0, 7));
   const [setId, setSetId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
-  const [picking, setPicking] = useState<{ session: WorkoutSession; swap?: SessionExercise } | null>(null);
+  const [picking, setPicking] = useState<{ session: WorkoutSession; swap?: SessionExercise } | 'FREE' | null>(null);
   const { data: day } = useQuery(dayQuery(date));
   const { data: routines } = useQuery(routinesQuery);
 
@@ -47,6 +49,23 @@ export function WorkoutHistoryPage() {
     });
     return () => sub.remove();
   }, [picking]);
+
+  if (picking === 'FREE') {
+    return (
+      <Screen>
+        <ExercisePicker
+          title="자유 운동"
+          excludeIds={NONE}
+          onCancel={() => setPicking(null)}
+          onDone={(ids) => {
+            setPicking(null);
+            setAdding(false);
+            showUndo('자유 운동 추가함', addPastFreeWorkout(ids, date));
+          }}
+        />
+      </Screen>
+    );
+  }
 
   if (picking) {
     const { session, swap } = picking;
@@ -99,6 +118,7 @@ export function WorkoutHistoryPage() {
                     />
                   ) : null,
                 )}
+                <Button label="자유 운동" variant="line" onPress={() => setPicking('FREE')} />
               </View>
             ) : null}
             <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />

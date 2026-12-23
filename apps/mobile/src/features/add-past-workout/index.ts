@@ -1,1 +1,1 @@
-export { addPastWorkout } from './model/add-past-workout';
+export { addPastFreeWorkout, addPastWorkout } from './model/add-past-workout';
