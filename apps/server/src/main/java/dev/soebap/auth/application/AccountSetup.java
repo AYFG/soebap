@@ -23,7 +23,7 @@ import org.springframework.util.StringUtils;
 @Component
 class AccountSetup implements ApplicationRunner {
 
-	static final int MIN_LENGTH = 16;
+	static final int MIN_LENGTH = 12;
 
 	/** bcrypt는 72바이트까지만 쓴다. */
 	static final int MAX_BYTES = 72;
