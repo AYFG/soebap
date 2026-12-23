@@ -6,6 +6,7 @@ import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
   allowBlanks,
+  estimatedCells,
   estimatesItself,
   estimateTarget,
   fillEstimate,
@@ -27,13 +28,15 @@ type EstimateResult = { estimate: Estimate } | { notice: string; retry: boolean 
 
 type Props = {
   initial: Food | null;
+  /** initial 에서 추정한 값 */
+  estimated?: readonly Nutrient[];
   submitLabel: string;
   /** 음식 값 아래에 둘 것 */
   children?: ReactNode;
   /** 이름과 중량으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
   onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
-  /** source 는 추정한 값을 넣었을 때만 준다. */
-  onSubmit: (food: Food, source: MealItem['source'] | null) => void;
+  /** source 는 추정한 값을 넣었을 때만 준다. estimated 는 저장할 값 가운데 추정한 것 */
+  onSubmit: (food: Food, source: MealItem['source'] | null, estimated: Nutrient[]) => void;
 };
 
 const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
@@ -51,7 +54,7 @@ const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
 const SETTLE_MS = 1000;
 
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
-export function FoodForm({ initial, submitLabel, children, onEstimate, onSubmit }: Props) {
+export function FoodForm({ initial, estimated = [], submitLabel, children, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial));
   const [toMenu, setToMenu] = useState(false);
   const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate) =>
@@ -66,7 +69,7 @@ export function FoodForm({ initial, submitLabel, children, onEstimate, onSubmit 
   const submit = () => {
     if (!food) return;
     if (toMenu) saveFood(food);
-    onSubmit(food, sourceOf(draft));
+    onSubmit(food, sourceOf(draft), estimatedCells(draft, estimated));
   };
 
   return (

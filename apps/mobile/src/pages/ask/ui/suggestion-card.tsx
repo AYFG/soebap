@@ -7,11 +7,14 @@ import { findAddedAt, logSuggestion, SlotPicker, type SuggestionRef } from '@/fe
 import { formatDate, useToday } from '@/shared/lib';
 import { Button, showUndo, Txt } from '@/shared/ui';
 
+import { describeEstimated } from '../model/estimated';
+
 /** 답과 함께 온 식단 제안. 눌러야 기록하고, 기록한 뒤에는 다시 누를 수 없다. */
 export function SuggestionCard({ target, suggestion }: { target: SuggestionRef; suggestion: MealSuggestion }) {
   const router = useRouter();
   const { today } = useToday();
   const { date, slot, foods, state } = suggestion;
+  const estimated = describeEstimated(foods);
   const place = `${date === today ? '오늘' : formatDate(date)}${slot ? ` ${MEAL_SLOT_LABELS[slot]}` : ''}`;
   return (
     <View className="mt-4 border border-line px-4 py-3">
@@ -23,11 +26,12 @@ export function SuggestionCard({ target, suggestion }: { target: SuggestionRef; 
             {describeFood(f)}
             {f.kcal === null ? ' · 칼로리 모름' : ''}
             {f.amountGuessed ? ' · 중량은 짐작' : ''}
+            {estimated.noteOf(f)}
           </Txt>
         </View>
       ))}
       {foods.length > 1 ? <Txt className="mt-3 text-sm text-muted">{`합계 ${describeNutrition(sumFoods(foods)) || '모름'}`}</Txt> : null}
-      {foods.some((f) => f.source !== 'MANUAL' && f.kcal !== null) ? <Txt className="mt-1 text-sm text-muted">칼로리와 영양소는 추정한 값입니다.</Txt> : null}
+      {estimated.all ? <Txt className="mt-1 text-sm text-muted">칼로리와 영양소는 추정한 값입니다.</Txt> : null}
       {state === null ? (
         <>
           {slot === null ? (

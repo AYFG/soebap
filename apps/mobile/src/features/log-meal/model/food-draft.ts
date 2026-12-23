@@ -142,6 +142,10 @@ export function sourceOf(draft: FoodDraft): Exclude<MealItem['source'], 'MANUAL'
   return NUTRIENTS.every((key) => draft[key].by === 'ESTIMATE') ? 'AI' : 'AI_EDITED';
 }
 
+/** 저장할 때 추정한 값인 칸. before 는 화면을 열 때 추정한 값이던 칸이고, 직접 적은 칸은 빠진다. */
+export const estimatedCells = (draft: FoodDraft, before: readonly Nutrient[]): Nutrient[] =>
+  NUTRIENTS.filter((key) => !isBlank(draft[key]) && (draft[key].by === 'ESTIMATE' || (draft[key].by === 'SAVED' && before.includes(key))));
+
 export const isEstimated = (draft: FoodDraft): boolean => NUTRIENTS.some((key) => draft[key].by === 'ESTIMATE');
 
 /** 저장할 양. 중량을 적었으면 '200g', 쓸 수 없는 중량이면 null */

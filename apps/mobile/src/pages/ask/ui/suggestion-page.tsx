@@ -10,6 +10,7 @@ import { editedSource, FoodForm, FoodList, MealPlace } from '@/features/log-meal
 import { formatDate, useToday } from '@/shared/lib';
 import { Header, Screen } from '@/shared/ui';
 
+import { describeEstimated, estimatedOf } from '../model/estimated';
 import { AddButtons } from './suggestion-card';
 
 /** 식단 제안을 고친다. 고친 것은 바로 적어 두어, 넣지 않고 나가도 카드에 남는다. */
@@ -40,6 +41,7 @@ export function SuggestionPage({ question: questionId, index: rawIndex }: { ques
   }
 
   const { date, slot, foods } = suggestion;
+  const estimated = describeEstimated(foods);
   const change = (next: SuggestedFood[]) => updateSuggestion(questionId, index, { foods: next });
 
   if (editing !== null) {
@@ -49,14 +51,15 @@ export function SuggestionPage({ question: questionId, index: rawIndex }: { ques
         <Header title={original ? '음식 고치기' : '음식 추가'} onBack={() => setEditing(null)} />
         <FoodForm
           initial={original}
+          estimated={original ? estimatedOf(original) : []}
           onEstimate={estimateFood}
           submitLabel={original ? '고치기' : '추가'}
-          onSubmit={(food, estimated) => {
+          onSubmit={(food, source, stillEstimated) => {
             if (original) {
               const amountGuessed = original.amountGuessed && food.amount === original.amount;
-              change(foods.map((f) => (f === original ? { ...food, source: editedSource(original, food, estimated), amountGuessed } : f)));
+              change(foods.map((f) => (f === original ? { ...food, source: editedSource(original, food, source), amountGuessed, estimated: stillEstimated } : f)));
             } else {
-              change([...foods, { ...food, source: estimated ?? 'MANUAL', amountGuessed: false }]);
+              change([...foods, { ...food, source: source ?? 'MANUAL', amountGuessed: false, estimated: stillEstimated }]);
             }
             setEditing(null);
           }}
@@ -72,7 +75,8 @@ export function SuggestionPage({ question: questionId, index: rawIndex }: { ques
         <MealPlace value={{ date, slot }} today={today} onChange={(place) => updateSuggestion(questionId, index, place)} />
         <FoodList
           foods={foods}
-          note={(f) => (f.amountGuessed ? ' · 중량은 짐작' : '')}
+          estimated={estimated.all}
+          note={(f) => (f.amountGuessed ? ' · 중량은 짐작' : '') + estimated.noteOf(f)}
           onEdit={setEditing}
           onRemove={(i) => change(foods.filter((_, j) => j !== i))}
         />

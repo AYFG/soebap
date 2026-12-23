@@ -251,8 +251,11 @@ export const localSyncRejection = sqliteTable('local_sync_rejection', {
   message: text('message').notNull(),
 });
 
-/** 제안한 음식. amountGuessed 는 말하지 않아 짐작한 중량 */
-export type SuggestedFood = Omit<PhotoFood, 'unsure'> & { amountGuessed: boolean };
+/**
+ * 제안한 음식. amountGuessed 는 말하지 않아 짐작한 중량
+ * estimated 는 추정한 값. 직접 말하거나 적은 값은 빠진다. 이것을 적기 전에 받은 제안에는 없다.
+ */
+export type SuggestedFood = Omit<PhotoFood, 'unsure'> & { amountGuessed: boolean; estimated?: ('kcal' | 'proteinG' | 'carbsG' | 'fatG')[] };
 
 /** 답과 함께 온 식단 제안. 고친 값도 여기에 적는다. */
 export type MealSuggestion = {

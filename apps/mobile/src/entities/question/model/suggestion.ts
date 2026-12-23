@@ -8,15 +8,25 @@ type Received = NonNullable<Answered['mealSuggestions']>[number];
 export const fromAnswer = ({ mealSuggestions }: Answered): MealSuggestion[] | null =>
   mealSuggestions?.map(({ date, slot, foods }) => ({ date, slot: slot ?? null, foods: foods.map(toFood), state: null, itemIds: [] })) ?? null;
 
-function toFood({ name, grams, gramsEstimated, kcal, proteinG, carbsG, fatG }: Received['foods'][number]): SuggestedFood {
+const NUTRIENTS = ['kcal', 'proteinG', 'carbsG', 'fatG'] as const;
+
+function toFood({ name, grams, gramsEstimated, statedValues, ...values }: Received['foods'][number]): SuggestedFood {
+  const estimated = NUTRIENTS.filter((key) => values[key] != null && !statedValues.includes(key));
   return {
     name,
     amount: `${grams}g`,
-    kcal: kcal ?? null,
-    proteinG: proteinG ?? null,
-    carbsG: carbsG ?? null,
-    fatG: fatG ?? null,
-    source: 'AI',
+    kcal: values.kcal ?? null,
+    proteinG: values.proteinG ?? null,
+    carbsG: values.carbsG ?? null,
+    fatG: values.fatG ?? null,
+    source: sourceOf(statedValues, estimated),
     amountGuessed: gramsEstimated,
+    estimated,
   };
+}
+
+/** 말한 값은 음식 입력 화면에 직접 적은 값과 같게 본다. 말한 값이 없으면 추정하지 못했어도 AI 다. */
+function sourceOf(stated: readonly string[], estimated: readonly string[]): SuggestedFood['source'] {
+  if (stated.length === 0) return 'AI';
+  return estimated.includes('kcal') || estimated.includes('proteinG') ? 'AI_EDITED' : 'MANUAL';
 }

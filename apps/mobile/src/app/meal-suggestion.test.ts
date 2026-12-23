@@ -7,8 +7,10 @@ import { ask, resumeQuestion, useAskState } from '@/features/ask-question';
 import type { Question as Answered } from '@/shared/api';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
+import { estimatedCells, fillEstimate, setGrams, setNutrient, startDraft } from '../features/log-meal/model/food-draft';
 import { editedSource, removeFood } from '../features/log-meal/model/log-meal';
 import { findAddedAt, logSuggestion } from '../features/log-meal/model/log-suggestion';
+import { describeEstimated } from '../pages/ask/model/estimated';
 
 type Suggested = NonNullable<Answered['mealSuggestions']>[number];
 
@@ -124,4 +126,41 @@ test('앱이 꺼졌다 켜져 찾은 답에도 제안이 있다', async () => {
   db.insert(schema.localQuestion).values({ id: 'q', conversationId: 'c', question: '먹었어', askedAt: 1 }).run();
   await resumeQuestion('q');
   expect(getQuestion('q')!.mealSuggestions).toMatchObject([{ date: DATE, slot: 'LUNCH', state: null }]);
+});
+
+test('직접 말한 값에는 추정 표시를 붙이지 않고, 출처도 직접 적은 값과 같게 정한다', async () => {
+  const unknown = { ...rice, kcal: null, proteinG: null, carbsG: null, fatG: null };
+  const id = await receive([
+    {
+      ...lunch,
+      foods: [
+        rice,
+        { ...rice, statedValues: ['kcal'] },
+        { ...rice, statedValues: ['kcal', 'proteinG'] },
+        { ...unknown, kcal: 200, statedValues: ['kcal'] },
+        { ...rice, statedValues: ['kcal', 'proteinG', 'carbsG', 'fatG'] },
+      ],
+    },
+  ]);
+  const { foods } = getQuestion(id)!.mealSuggestions![0]!;
+  expect(foods.map((f) => f.source)).toEqual(['AI', 'AI_EDITED', 'MANUAL', 'MANUAL', 'MANUAL']);
+  const { all, noteOf } = describeEstimated(foods);
+  expect([all, ...foods.map(noteOf)]).toEqual([false, ' · 추정: 칼로리, 단백질, 탄수화물, 지방', ' · 추정: 단백질, 탄수화물, 지방', ' · 추정: 탄수화물, 지방', '', '']);
+  // 모두 추정했으면 한 번만 적고, 추정한 값이 없으면 적지 않는다
+  expect([describeEstimated([foods[0]!]).all, describeEstimated([foods[0]!]).noteOf(foods[0]!)]).toEqual([true, '']);
+  expect(describeEstimated([foods[4]!]).all).toBe(false);
+  // 이 구분을 적기 전에 받은 제안
+  expect(describeEstimated([{ ...foods[0]!, estimated: undefined }]).all).toBe(true);
+  logSuggestion(at(id), { replace: false });
+  expect(listMealItems(findMeal(DATE, 'LUNCH')!.id).map((i) => i.source)).toEqual(['AI', 'AI_EDITED', 'MANUAL', 'MANUAL', 'MANUAL']);
+});
+
+test('제안을 고치면 직접 적은 칸은 추정한 값에서 빠지고, 다시 추정한 칸은 들어간다', () => {
+  const draft = startDraft({ name: '빵', amount: '100g', kcal: 200, proteinG: 5, carbsG: null, fatG: 3 });
+  const before = ['proteinG', 'fatG'] as const;
+  expect(estimatedCells(draft, before)).toEqual(['proteinG', 'fatG']);
+  expect(estimatedCells(setGrams(draft, '200'), before)).toEqual(['proteinG', 'fatG']);
+  expect(estimatedCells(setNutrient(draft, 'proteinG', '7'), before)).toEqual(['fatG']);
+  const filled = fillEstimate(draft, { name: '빵', grams: 100 }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1 });
+  expect(estimatedCells(filled, before)).toEqual(['proteinG', 'carbsG', 'fatG']);
 });

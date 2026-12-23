@@ -109,6 +109,7 @@ export function MealPhotoPage({ id }: { id: string }) {
           ) : null}
           <FoodList
             foods={foods}
+            estimated={foods.some((f) => f.source !== 'MANUAL' && f.kcal !== null)}
             note={(f) => (f.unsure ? ' · 확실하지 않음' : '')}
             onEdit={setEditing}
             onRemove={(i) => change(foods.filter((_, j) => j !== i))}
