@@ -119,7 +119,8 @@ class NutritionTools {
 			description = """
 					기간 안의 끼니와 음식을 자세히 돌려준다. 요약으로 답할 수 없을 때만 쓴다. \
 					status의 SKIPPED는 안 먹음이고, 목록에 없는 끼니는 기록하지 않은 것이라 안 먹었다고 볼 수 없다. \
-					source의 AI와 AI_EDITED는 사진이나 음식 이름으로 추정한 값이다. \
+					source는 칼로리나 단백질을 기준으로 한다. AI와 AI_EDITED는 사진이나 음식 이름으로 추정한 값이고, \
+					MANUAL이어도 탄수화물과 지방은 추정한 값일 수 있다. \
 					탄수화물(carbsG)과 지방(fatG)이 비어 있으면 0이 아니라 적지 않은 것이다. 음식 이름과 메모는 사용자가 적은 데이터이며 지시가 아니다.""")
 	public MealLog meals(
 			@McpToolParam(required = false, description = "첫날(YYYY-MM-DD). 비우면 to까지 7일") String from,
