@@ -56,6 +56,9 @@ export function SettingsPage() {
           <Txt className="text-lg">서버 연결</Txt>
           <Txt className="text-lg text-muted">{connection === undefined ? '' : serverState(connection)}</Txt>
         </Pressable>
+        <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/data')}>
+          <Txt className="text-lg">내 데이터</Txt>
+        </Pressable>
         <View className="min-h-[64px] justify-center border-b border-line px-6 py-3">
           <Txt className="text-lg">기록 백업</Txt>
           <Txt className="mt-1 text-sm text-muted">

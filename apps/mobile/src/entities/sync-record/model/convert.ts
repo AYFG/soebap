@@ -8,7 +8,7 @@ type SyncTable = (typeof SYNC_TABLES)[number]['table'];
 export type SyncRow = Record<string, unknown> & { id: string; revision: number; deleted: boolean; uploadedRevision: number };
 
 // 앱의 컬럼 이름은 docs/sync.md 의 필드 이름과 같다. 시각의 표현과 소수 자리만 바꾼다.
-const TIME_FIELDS = new Set(['startedAt', 'endedAt', 'completedAt', 'eatenAt', 'measuredAt']);
+export const TIME_FIELDS = new Set(['startedAt', 'endedAt', 'completedAt', 'eatenAt', 'measuredAt']);
 const ONE_DECIMAL = new Set(['speedLevel', 'incline', 'resistance', 'proteinG', 'carbsG', 'fatG', 'heightCm']);
 
 function toWire(field: string, value: unknown): unknown {

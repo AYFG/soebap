@@ -1,6 +1,7 @@
 export {
   conversationQuery,
   conversationsQuery,
+  deleteQuestions,
   getQuestion,
   insertQuestion,
   listConversations,

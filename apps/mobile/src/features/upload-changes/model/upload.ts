@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import { getConnection, setImportStep, setLastUploadedAt, setRevoked } from '@/entities/server-connection';
+import { getConnection, isSyncPaused, setImportStep, setLastUploadedAt, setRevoked } from '@/entities/server-connection';
 import { listPending, markUploaded, readRecords } from '@/entities/sync-record';
 import { ApiError, readSnapshot, uploadChanges } from '@/shared/api';
 
@@ -53,10 +53,10 @@ async function run(retryRejected: boolean): Promise<void> {
 
 async function send(retryRejected: boolean): Promise<void> {
   const connection = getConnection();
-  if (!connection || connection.revoked) return;
+  if (!connection || connection.revoked || isSyncPaused()) return;
   const { server } = connection;
-  // 올리는 사이에 연결을 끊거나 다른 서버로 바꾸면 그 결과를 적지 않는다.
-  const changed = () => getConnection()?.server.token !== server.token;
+  // 올리는 사이에 연결을 끊거나 다른 서버로 바꾸거나 서버의 기록을 지우면 그 결과를 적지 않는다.
+  const changed = () => isSyncPaused() || getConnection()?.server.token !== server.token;
 
   if (connection.importStep === 'CHECK') {
     const { items } = await readSnapshot(server, { limit: 1 });

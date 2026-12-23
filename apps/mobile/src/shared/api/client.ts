@@ -29,7 +29,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method: 'GET' | 'POST';
+  method: 'GET' | 'POST' | 'DELETE';
   token?: string;
   /** JSON 으로 보낼 값 */
   body?: unknown;
@@ -60,7 +60,7 @@ async function request<T>(url: string, init: RequestOptions): Promise<T> {
     clearTimeout(timer);
   }
   const body = parse(text);
-  if (response.ok && body) return body as T;
+  if (response.status === 204 || (response.ok && body)) return body as T;
   const retryAfter = Number(response.headers.get('Retry-After'));
   throw new ApiError((body as Schemas['Problem'] | null)?.code ?? 'UNKNOWN', response.status, retryAfter > 0 ? retryAfter : null);
 }
@@ -92,6 +92,13 @@ export const askQuestion = ({ url, token }: Server, body: Schemas['AskQuestion']
 
 export const readConversation = ({ url, token }: Server, id: string): Promise<Schemas['ConversationDetail']> =>
   request(`${url}/api/v1/assistant/conversations/${id}`, { method: 'GET', token });
+
+/** 대화 하나의 질문과 답을 지운다. 이미 없어도 성공이다. */
+export const eraseConversation = ({ url, token }: Server, id: string): Promise<void> =>
+  request(`${url}/api/v1/assistant/conversations/${id}`, { method: 'DELETE', token });
+
+/** 서버의 내 기록과 이 휴대폰의 등록을 모두 지운다. */
+export const eraseMyData = ({ url, token }: Server): Promise<void> => request(`${url}/api/v1/my-data`, { method: 'DELETE', token });
 
 export const readAssistantUsage = ({ url, token }: Server): Promise<AssistantUsage> =>
   request(`${url}/api/v1/assistant/usage`, { method: 'GET', token });

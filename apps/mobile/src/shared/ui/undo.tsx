@@ -15,7 +15,8 @@ const useUndo = create<{ current: Undo | null }>(() => ({ current: null }));
 /** 확인 창 대신, 한 일을 알리고 되돌릴 수 있게 한다. */
 export const showUndo = (message: string, undo: () => void) => useUndo.setState({ current: { message, undo } });
 
-const dismiss = () => useUndo.setState({ current: null });
+/** 되돌릴 기록이 없어졌을 때 되돌리기 줄을 치운다. */
+export const dismissUndo = () => useUndo.setState({ current: null });
 
 /** 화면을 덮지 않고 아래에 자리를 차지해 입력 버튼을 가리지 않는다. */
 export function UndoBar() {
@@ -23,7 +24,7 @@ export function UndoBar() {
   const insets = useSafeAreaInsets();
   useEffect(() => {
     if (!current) return;
-    const timer = setTimeout(dismiss, VISIBLE_MS);
+    const timer = setTimeout(dismissUndo, VISIBLE_MS);
     return () => clearTimeout(timer);
   }, [current]);
   if (!current) return null;
@@ -37,7 +38,7 @@ export function UndoBar() {
       <Button
         label="되돌리기"
         onPress={() => {
-          dismiss();
+          dismissUndo();
           current.undo();
         }}
       />

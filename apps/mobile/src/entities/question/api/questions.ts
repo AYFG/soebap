@@ -38,6 +38,9 @@ export function updateQuestion(id: string, values: Partial<Pick<Question, 'answe
   db.update(table).set(values).where(eq(table.id, id)).run();
 }
 
+export const deleteQuestions = (conversationId: string): void =>
+  void db.delete(table).where(eq(table.conversationId, conversationId)).run();
+
 export const conversationsQuery = queryOptions({
   queryKey: ['conversations'],
   queryFn: () => listConversations(),

@@ -14,8 +14,10 @@ const CHECKS = 35;
 
 type Prepare = () => Promise<unknown>;
 
-/** runningId: 답을 기다리는 질문. 한 번에 하나만 묻는다. */
-export const useAskState = create<{ runningId: string | null }>(() => ({ runningId: null }));
+/** runningId: 답을 기다리는 질문. 한 번에 하나만 묻는다. deleting: 대화를 지우는 중이라 묻지 않는다. */
+export const useAskState = create<{ runningId: string | null; deleting: boolean }>(() => ({ runningId: null, deleting: false }));
+
+const isBusy = () => useAskState.getState().runningId !== null || useAskState.getState().deleting;
 
 /**
  * 질문을 적고 서버에 보낸다. 답은 뒤에서 기다리므로 화면을 옮겨도 된다.
@@ -24,7 +26,7 @@ export const useAskState = create<{ runningId: string | null }>(() => ({ running
  */
 export function ask(text: string, conversationId: string | null, prepare: Prepare): string | null {
   const question = text.trim();
-  if (question === '' || question.length > MAX_QUESTION_LENGTH || useAskState.getState().runningId) return null;
+  if (question === '' || question.length > MAX_QUESTION_LENGTH || isBusy()) return null;
   const row = insertQuestion(question, conversationId);
   void run(row, (server) => send(server, row, prepare));
   return row.conversationId;
@@ -45,7 +47,7 @@ export function resumeQuestion(id: string): Promise<void> {
 }
 
 async function run({ id }: Question, getAnswer: (server: Server) => Promise<string>): Promise<void> {
-  if (useAskState.getState().runningId) return;
+  if (isBusy()) return;
   useAskState.setState({ runningId: id });
   const server = getConnection()?.server;
   try {
@@ -86,7 +88,7 @@ async function findAnswer(server: Server, { id, conversationId }: Question): Pro
   throw new ApiError('ASSISTANT_TIMEOUT', 0, null);
 }
 
-function checkRevoked(e: unknown, server: Server): void {
+export function checkRevoked(e: unknown, server: Server): void {
   if (e instanceof ApiError && e.code === 'UNAUTHORIZED' && getConnection()?.server.token === server.token) setRevoked();
 }
 

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { conversationQuery, type Question } from '@/entities/question';
-import { canRetry, describeAskError, resumeQuestion } from '@/features/ask-question';
+import { describeEraseError } from '@/entities/server-connection';
+import { canRetry, deleteConversation, describeAskError, resumeQuestion } from '@/features/ask-question';
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 import { useAsk } from '../model/use-ask';
@@ -17,17 +18,48 @@ export function ConversationPage({ id }: { id: string }) {
   const asking = useAsk();
   const { state, runningId } = asking;
   const last = questions.at(-1);
+  const [removal, setRemoval] = useState<{ busy: boolean; error: string | null } | null>(null);
+
+  const remove = async () => {
+    setRemoval({ busy: true, error: null });
+    try {
+      await deleteConversation(id);
+      router.back();
+    } catch (e) {
+      setRemoval({ busy: false, error: describeEraseError(e) });
+    }
+  };
 
   // 답을 기다리다 앱이 꺼졌으면 서버가 만들어 둔 답을 찾는다.
   const lostId = questions.find((q) => q.answer === null && q.error === null && q.id !== runningId)?.id;
   const connected = state.kind !== 'LOADING' && state.kind !== 'NOT_CONNECTED';
+  // 답을 기다리는 대화를 지우면 늦게 온 답이 서버에 새 대화로 남을 수 있다.
+  const waiting = asking.connected && questions.some((q) => q.answer === null && q.error === null);
   useEffect(() => {
     if (lostId && connected && runningId === null) void resumeQuestion(lostId);
   }, [lostId, connected, runningId]);
 
   return (
     <Screen>
-      <Header title="질문" onBack={() => router.back()} />
+      <Header
+        title="질문"
+        onBack={() => router.back()}
+        right={questions.length > 0 ? <Button label="지우기" disabled={waiting || removal !== null} onPress={() => setRemoval({ busy: false, error: null })} /> : undefined}
+      />
+      {removal ? (
+        <View className="border-b border-line px-6 pb-4 pt-2">
+          <Txt accessibilityLiveRegion="polite">
+            {removal.error ??
+              (asking.connected
+                ? '이 대화를 휴대폰과 서버에서 지울까요? 되돌릴 수 없고, 이번 달 사용 금액은 줄지 않습니다.'
+                : '이 대화를 휴대폰에서 지울까요? 되돌릴 수 없습니다. 서버에 연결하지 않아 서버에 있는 대화는 남습니다.')}
+          </Txt>
+          <View className="mt-3 flex-row gap-2">
+            <Button label="취소" variant="line" className="flex-1" disabled={removal.busy} onPress={() => setRemoval(null)} />
+            <Button label={removal.busy ? '지우는 중' : '대화 지우기'} variant="line" className="flex-1" disabled={removal.busy || waiting} onPress={() => void remove()} />
+          </View>
+        </View>
+      ) : null}
       <ScrollView
         ref={scroll}
         className="flex-1"

@@ -2,7 +2,10 @@ export {
   connectionQuery,
   forgetConnection,
   getConnection,
+  isSyncPaused,
+  pauseSync,
   saveConnection,
+  setEraseAsked,
   setImportStep,
   setLastUploadedAt,
   setRevoked,
@@ -10,4 +13,4 @@ export {
   type ImportStep,
 } from './api/connection';
 export { normalizeCode, normalizeServerUrl, parsePairLink, type PairLink } from './model/link';
-export { describeError } from './model/message';
+export { describeEraseError, describeError } from './model/message';

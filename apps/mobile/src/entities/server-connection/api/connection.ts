@@ -10,6 +10,7 @@ const SECRET = 'server';
 const LAST_UPLOADED_AT = 'serverLastUploadedAt';
 const REVOKED = 'serverRevoked';
 const IMPORT = 'serverImport';
+const ERASE = 'serverErase';
 
 /**
  * 등록한 뒤 서버의 기록을 가져올지 정하는 단계. 정하기 전에는 올리지 않는다.
@@ -23,6 +24,8 @@ export type Connection = {
   /** 다른 휴대폰을 등록해 이 휴대폰의 토큰이 중지됨 */
   revoked: boolean;
   importStep: ImportStep | null;
+  /** 서버의 기록을 지우라고 보냈지만 지웠다는 답을 받지 못함 */
+  eraseAsked: boolean;
 };
 
 const read = (key: string): string | null => db.select().from(table).where(eq(table.key, key)).get()?.value ?? null;
@@ -42,6 +45,7 @@ export function getConnection(): Connection | null {
     lastUploadedAt: lastUploadedAt === null ? null : Number(lastUploadedAt),
     revoked: read(REVOKED) !== null,
     importStep: read(IMPORT) as ImportStep | null,
+    eraseAsked: read(ERASE) !== null,
   };
 }
 
@@ -61,11 +65,17 @@ export async function forgetConnection(): Promise<void> {
   refresh();
 }
 
-const clearState = () => db.delete(table).where(inArray(table.key, [LAST_UPLOADED_AT, REVOKED, IMPORT])).run();
+const clearState = () => db.delete(table).where(inArray(table.key, [LAST_UPLOADED_AT, REVOKED, IMPORT, ERASE])).run();
 
 export const setImportStep = (step: ImportStep | null): void => write(IMPORT, step);
 export const setLastUploadedAt = (at: number): void => write(LAST_UPLOADED_AT, String(at));
 export const setRevoked = (): void => write(REVOKED, 'yes');
+export const setEraseAsked = (asked: boolean): void => write(ERASE, asked ? 'yes' : null);
+
+let paused = false;
+/** 서버의 기록을 지우는 동안 올리지 않게 한다. */
+export const pauseSync = (on: boolean): void => void (paused = on);
+export const isSyncPaused = (): boolean => paused;
 
 export const connectionQuery = queryOptions({
   queryKey: ['server-connection'],
