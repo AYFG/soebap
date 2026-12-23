@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import dev.soebap.common.api.ApiException;
 import dev.soebap.common.sync.ErasureLock;
 import dev.soebap.common.sync.RejectionCode;
 import dev.soebap.common.sync.SyncHandler;
@@ -15,7 +14,6 @@ import dev.soebap.device.api.DeviceTokens;
 import dev.soebap.sync.api.SyncStatus;
 
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -48,10 +46,7 @@ public class ChangeUploadService {
 
 	public SyncResult upload(AuthenticatedDevice device, List<SyncChange> changes) {
 		return lock.using(() -> {
-			// 기다리는 사이에 기록을 모두 지웠거나 다른 휴대폰을 등록했으면 받지 않는다. 받으면 지운 기록이 되살아난다.
-			if (!devices.isActive(device.deviceId())) {
-				throw new ApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "연결이 끊긴 휴대폰입니다.");
-			}
+			devices.requireActive(device.deviceId());
 			return upload(device.userId(), changes);
 		});
 	}

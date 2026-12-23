@@ -10,12 +10,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import dev.soebap.assistant.application.AssistantModel.Answer;
 import dev.soebap.assistant.application.AssistantModel.Turn;
+import dev.soebap.assistant.application.MealSuggestion;
 import dev.soebap.assistant.application.Question;
 import dev.soebap.assistant.application.Question.Status;
 import dev.soebap.common.api.ApiException;
 import dev.soebap.common.api.UtcTime;
 import jakarta.validation.constraints.NotNull;
+import tools.jackson.databind.json.JsonMapper;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,19 +32,22 @@ public class QuestionStore {
 	public record Conversation(@NotNull UUID id, @NotNull String title, @NotNull Instant lastAskedAt) {
 	}
 
-	private static final String COLUMNS = "select id, conversation_id, question, status, answer, asked_at from assistant_question ";
+	private static final String COLUMNS = "select id, conversation_id, question, status, answer, asked_at, meal_suggestions from assistant_question ";
 
 	private final JdbcClient jdbc;
 
-	QuestionStore(JdbcClient jdbc) {
+	private final JsonMapper jsonMapper;
+
+	QuestionStore(JdbcClient jdbc, JsonMapper jsonMapper) {
 		this.jdbc = jdbc;
+		this.jsonMapper = jsonMapper;
 	}
 
 	public Optional<Question> find(UUID userId, UUID id) {
 		return jdbc.sql(COLUMNS + "where user_id = :user and id = :id")
 			.param("user", userId)
 			.param("id", id)
-			.query(QuestionStore::question)
+			.query(this::question)
 			.optional();
 	}
 
@@ -87,11 +93,13 @@ public class QuestionStore {
 	}
 
 	/** @param answer 답을 얻지 못했으면 {@code null} */
-	public void finish(UUID id, String answer) {
-		jdbc.sql("update assistant_question set status = :status, answer = :answer where id = :id")
+	public void finish(UUID id, Answer answer) {
+		jdbc.sql("update assistant_question set status = :status, answer = :answer, meal_suggestions = :meals where id = :id")
 			.param("id", id)
 			.param("status", ((answer != null) ? Status.ANSWERED : Status.FAILED).name())
-			.param("answer", answer)
+			.param("answer", (answer != null) ? answer.text() : null)
+			.param("meals", (answer != null && !answer.meals().isEmpty()) ? jsonMapper.writeValueAsString(answer.meals())
+					: null)
 			.update();
 	}
 
@@ -117,7 +125,7 @@ public class QuestionStore {
 		return jdbc.sql(COLUMNS + "where user_id = :user and conversation_id = :conversation order by asked_at, id")
 			.param("user", userId)
 			.param("conversation", conversationId)
-			.query(QuestionStore::question)
+			.query(this::question)
 			.list();
 	}
 
@@ -148,10 +156,12 @@ public class QuestionStore {
 			.update();
 	}
 
-	private static Question question(ResultSet row, int number) throws SQLException {
+	private Question question(ResultSet row, int number) throws SQLException {
+		String meals = row.getString("meal_suggestions");
 		return new Question(row.getObject("id", UUID.class), row.getObject("conversation_id", UUID.class),
 				row.getString("question"), Status.valueOf(row.getString("status")), row.getString("answer"),
-				UtcTime.fromColumn(row.getObject("asked_at", LocalDateTime.class)));
+				UtcTime.fromColumn(row.getObject("asked_at", LocalDateTime.class)),
+				(meals != null) ? List.of(jsonMapper.readValue(meals, MealSuggestion[].class)) : null);
 	}
 
 }

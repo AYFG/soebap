@@ -10,6 +10,7 @@ import dev.soebap.assistant.application.AssistantService.Usage;
 import dev.soebap.assistant.application.Question;
 import dev.soebap.assistant.infra.QuestionStore.Conversation;
 import dev.soebap.common.api.CurrentUser;
+import dev.soebap.device.api.AuthenticatedDevice;
 import dev.soebap.nutrition.api.FoodEstimateUsage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -68,8 +69,8 @@ class AssistantController {
 
 	@Operation(operationId = "askQuestion", summary = "기록에 대해 묻고 답을 받는다. 최대 90초가 걸린다")
 	@PostMapping("/questions")
-	Question ask(@AuthenticationPrincipal CurrentUser user, @Valid @RequestBody AskQuestion body) {
-		return service.ask(user.userId(), body.id(), body.conversationId(), body.question().strip());
+	Question ask(@AuthenticationPrincipal AuthenticatedDevice device, @Valid @RequestBody AskQuestion body) {
+		return service.ask(device, body.id(), body.conversationId(), body.question().strip());
 	}
 
 	@Operation(operationId = "listConversations", summary = "최근 대화 50개")

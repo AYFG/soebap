@@ -217,8 +217,13 @@ class CompatibilityTests {
 		Set<String> types = property.path("type").isArray() ? names(property.path("type"))
 				: new TreeSet<>(Set.of(property.path("type").asString("")));
 		types.remove("null");
+		Set<String> choices = property.path("enum")
+			.valueStream()
+			.filter(JsonNode::isString)
+			.map(JsonNode::stringValue)
+			.collect(Collectors.toCollection(TreeSet::new));
 		return types + property.path("format").asString("") + property.path("$ref").asString("")
-				+ names(property.path("enum")) + property.path("items").path("$ref").asString("");
+				+ choices + property.path("items").path("$ref").asString("");
 	}
 
 	private static Set<String> names(JsonNode array) {

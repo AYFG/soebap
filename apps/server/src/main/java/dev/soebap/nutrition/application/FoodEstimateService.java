@@ -19,6 +19,7 @@ import dev.soebap.common.claude.ClaudePrices;
 import dev.soebap.common.claude.ModelPrice;
 import dev.soebap.common.claude.TokenUsage;
 import dev.soebap.nutrition.api.FoodEstimateUsage;
+import dev.soebap.nutrition.api.FoodEstimates;
 import dev.soebap.nutrition.application.FoodEstimator.Result;
 import dev.soebap.nutrition.application.ModelCallException.Reason;
 import dev.soebap.nutrition.infra.FoodEstimateLog;
@@ -37,7 +38,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @EnableConfigurationProperties(FoodEstimateProperties.class)
-public class FoodEstimateService implements FoodEstimateUsage {
+public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 
 	private static final Logger log = LoggerFactory.getLogger(FoodEstimateService.class);
 
@@ -96,6 +97,23 @@ public class FoodEstimateService implements FoodEstimateUsage {
 		finally {
 			running.release();
 		}
+	}
+
+	@Override
+	public List<Nutrition> estimateIfPossible(UUID userId, List<Food> foods) {
+		List<FoodPortion> portions = foods.stream().map(food -> new FoodPortion(food.name(), food.grams())).toList();
+		Map<FoodPortion, FoodNutrition> found;
+		try {
+			found = estimate(userId, portions);
+		}
+		catch (ApiException ex) {
+			found = Map.of();
+		}
+		Map<FoodPortion, FoodNutrition> known = found;
+		return portions.stream()
+			.map(portion -> known.getOrDefault(portion, FoodNutrition.UNKNOWN))
+			.map(each -> new Nutrition(each.kcal(), each.proteinG(), each.carbsG(), each.fatG()))
+			.toList();
 	}
 
 	private Map<FoodPortion, FoodNutrition> ask(UUID userId, List<FoodPortion> foods) {

@@ -37,8 +37,11 @@ class FoodEstimateController {
 	}
 
 	record EstimatedFood(@NotNull String name, @NotNull Integer grams,
-			@Schema(description = "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다") Integer kcal, BigDecimal proteinG,
-			BigDecimal carbsG, BigDecimal fatG) {
+			@Schema(description = "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null",
+					types = { "integer", "null" }) Integer kcal,
+			@Schema(types = { "number", "null" }) BigDecimal proteinG,
+			@Schema(types = { "number", "null" }) BigDecimal carbsG,
+			@Schema(types = { "number", "null" }) BigDecimal fatG) {
 
 		static EstimatedFood of(FoodToEstimate food, FoodNutrition nutrition) {
 			return new EstimatedFood(food.name(), food.grams(), nutrition.kcal(), nutrition.proteinG(),

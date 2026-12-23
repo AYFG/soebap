@@ -64,6 +64,8 @@ class SyncOpenApiConfiguration {
 			property(schemas, "SnapshotPage", "items").setItems(new Schema<>().$ref(REF + "SyncRecord"));
 			schemas.keySet().removeAll(List.of("SyncChange", "Item", "JsonNode"));
 
+			schemas.values().forEach(SyncOpenApiConfiguration::allowNullInEnums);
+
 			schemas.put("Problem", problemSchema());
 			ApiResponse problem = new ApiResponse().description("오류. code로 구분한다")
 				.content(new Content().addMediaType("application/problem+json",
@@ -129,9 +131,24 @@ class SyncOpenApiConfiguration {
 		});
 	}
 
+	/** 비울 수 있는 필드의 {@code enum}에 {@code null}이 없으면 엄격한 검사기가 빈 값을 거절한다. */
+	private static void allowNullInEnums(Schema<?> schema) {
+		if (schema.getProperties() == null) {
+			return;
+		}
+		schema.getProperties().values().forEach(property -> {
+			if (property.getEnum() != null && property.getTypes() != null && property.getTypes().contains("null")) {
+				property.getEnum().add(null);
+			}
+		});
+	}
+
 	private static Schema problemSchema() {
-		return typed("object")
-			.properties(Map.of("status", typed("integer"), "code", typed("string"), "detail", typed("string")))
+		Map<String, Schema> properties = new LinkedHashMap<>();
+		properties.put("code", typed("string"));
+		properties.put("status", typed("integer"));
+		properties.put("detail", typed("string"));
+		return typed("object").properties(properties)
 			.required(List.of("status", "code"));
 	}
 

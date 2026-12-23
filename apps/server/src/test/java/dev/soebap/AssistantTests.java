@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.sun.net.httpserver.HttpHandler;
 import com.zaxxer.hikari.HikariDataSource;
 import dev.soebap.common.api.UtcTime;
+import dev.soebap.common.sync.ErasureLock;
 import dev.soebap.support.DatabaseConfiguration;
 import dev.soebap.support.FakeClaude;
 import dev.soebap.support.Fixtures;
@@ -63,6 +64,8 @@ class AssistantTests {
 		registry.add("soebap.assistant.base-url", CLAUDE::url);
 		registry.add("soebap.assistant.api-key", () -> "test-only-key");
 		registry.add("soebap.assistant.timeout", () -> "3s");
+		registry.add("soebap.food-estimate.base-url", CLAUDE::url);
+		registry.add("soebap.food-estimate.api-key", () -> "test-only-key");
 	}
 
 	@LocalServerPort
@@ -73,6 +76,9 @@ class AssistantTests {
 
 	@Autowired
 	HikariDataSource dataSource;
+
+	@Autowired
+	ErasureLock erasure;
 
 	private TestClient phone;
 
@@ -91,6 +97,8 @@ class AssistantTests {
 		CLAUDE.reset();
 		jdbc.sql("delete from assistant_question").update();
 		jdbc.sql("delete from assistant_model_call").update();
+		jdbc.sql("delete from nutrition_food_estimate").update();
+		jdbc.sql("delete from nutrition_food_estimate_call").update();
 	}
 
 	@Test
@@ -108,6 +116,8 @@ class AssistantTests {
 		assertThat(question.required("conversationId").stringValue()).isEqualTo(conversation);
 		assertThat(question.required("status").stringValue()).isEqualTo("ANSWERED");
 		assertThat(question.required("answer").stringValue()).isEqualTo("비밀스러운 답입니다.");
+		assertThat(question.propertyNames()).as("제안이 없으면 칸도 없다")
+			.containsExactlyInAnyOrder("id", "conversationId", "question", "status", "answer", "askedAt");
 
 		assertThat(CLAUDE.keys()).containsOnly("Bearer test-only-key");
 		JsonNode first = CLAUDE.requests().getFirst();
@@ -119,7 +129,7 @@ class AssistantTests {
 			.endsWith("비밀스러운 질문");
 		assertThat(first.required("tools").valueStream().map(tool -> tool.required("name").stringValue()))
 			.containsExactly("get_exercise_progress", "get_meals", "get_today_nutrition", "get_weekly_review",
-					"get_weight_trend", "get_workouts");
+					"get_weight_trend", "get_workouts", "suggest_meals");
 		assertThat(first.at("/tools/0/input_schema/type").stringValue()).isEqualTo("object");
 		assertThat(first.at("/tools/0/input_schema/required/0").stringValue()).isEqualTo("exercise");
 		assertThat(first.at("/tools/0/input_schema/properties/exercise/type").stringValue()).isEqualTo("string");
@@ -369,6 +379,77 @@ class AssistantTests {
 		});
 		assertError(ask(newId(), "질문"), 404, "CONVERSATION_NOT_FOUND");
 		assertThat(jdbc.sql("select count(*) from assistant_question").query(Integer.class).single()).isZero();
+	}
+
+	@Test
+	void 모두_지우는_동안_온_질문은_저장하지_않는다() {
+		CompletableFuture<HttpResponse<String>>[] late = new CompletableFuture[1];
+		erasure.erasing(() -> {
+			late[0] = CompletableFuture.supplyAsync(() -> ask(newId(), "늦은 질문"));
+			// 질문이 토큰을 확인하고 잠금 앞에서 기다릴 시간을 준다.
+			assertThat(late[0].copy().completeOnTimeout(null, 700, TimeUnit.MILLISECONDS).join()).isNull();
+			jdbc.sql("delete from device").update();
+		});
+		assertError(late[0].join(), 401, "UNAUTHORIZED");
+		assertThat(jdbc.sql("select count(*) from assistant_question").query(Integer.class).single()).isZero();
+		assertThat(CLAUDE.requests()).isEmpty();
+		token = phone.pair();
+	}
+
+	@Test
+	void 먹은_음식을_말하면_식단을_제안하고_저장하지_않는다() {
+		String today = LocalDate.now(ZONE).toString();
+		String id = newId();
+		CLAUDE.thenTools(FakeClaude.toolUse("toolu_1", "suggest_meals", """
+				{"meals":[{"date":"%s","slot":"LUNCH","foods":[{"name":"닭가슴살","grams":150,"gramsEstimated":false},
+				{"name":"알 수 없는 것","grams":200,"gramsEstimated":true}]},
+				{"date":"2030-01-01","foods":[{"name":"닭가슴살","grams":100,"gramsEstimated":true}]}]}""".formatted(today)
+			.replace("2030-01-01", "2020-01-01"))).thenText("""
+				{"foods":[{"no":1,"known":true,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6},
+				{"no":2,"known":false,"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0},
+				{"no":3,"known":true,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6}]}""").thenText("제안했습니다.");
+		HttpResponse<String> response = ask(id, "점심에 닭가슴살 150g 먹었어");
+		assertThat(json(response).required("mealSuggestions")).isEqualTo(Fixtures.MAPPER.readTree("""
+				[{"date":"%s","slot":"LUNCH","foods":[
+				  {"name":"닭가슴살","grams":150,"gramsEstimated":false,"kcal":180,"proteinG":34.5,"carbsG":0.0,"fatG":3.9},
+				  {"name":"알 수 없는 것","grams":200,"gramsEstimated":true,"kcal":null,"proteinG":null,"carbsG":null,"fatG":null}]},
+				 {"date":"2020-01-01","slot":null,"foods":[
+				  {"name":"닭가슴살","grams":100,"gramsEstimated":true,"kcal":120,"proteinG":23.0,"carbsG":0.0,"fatG":2.6}]}]"""
+			.formatted(today)));
+		assertThat(CLAUDE.requests().getLast().at("/messages/2/content/0/content").stringValue()).contains("34.5");
+
+		assertThat(ask(id, "점심에 닭가슴살 150g 먹었어").body()).as("다시 받아도 같다").isEqualTo(response.body());
+		assertThat(json(phone.get(PATH + "/conversations/" + conversation, token)).at("/questions/0/mealSuggestions"))
+			.isEqualTo(json(response).required("mealSuggestions"));
+		assertThat(jdbc.sql("select count(*) from nutrition_meal").query(Integer.class).single()).isZero();
+	}
+
+	@Test
+	void 잘못된_제안은_이유를_알려_고치게_하고_마지막_제안만_준다() {
+		String food = "{\"name\":\"가상의 죽\",\"grams\":%d,\"gramsEstimated\":true}";
+		String meal = "{\"meals\":[{\"date\":\"%s\",\"slot\":%s,\"foods\":[%s]}]}";
+		CLAUDE
+			.thenTools(FakeClaude.toolUse("t1", "suggest_meals", "{}"),
+					FakeClaude.toolUse("t2", "suggest_meals", meal.formatted("2999-01-01", "\"LUNCH\"", food.formatted(1))),
+					FakeClaude.toolUse("t3", "suggest_meals", meal.formatted("어제", "\"LUNCH\"", food.formatted(1))),
+					FakeClaude.toolUse("t4", "suggest_meals", meal.formatted("2020-01-01", "\"BRUNCH\"", food.formatted(1))),
+					FakeClaude.toolUse("t5", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"", food.formatted(0))),
+					FakeClaude.toolUse("t6", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"", "")),
+					FakeClaude.toolUse("t7", "suggest_meals", meal.formatted("2020-01-01", "\"LUNCH\"",
+							String.join(",", java.util.Collections.nCopies(21, food.formatted(1))))))
+			.thenTools(FakeClaude.toolUse("t8", "suggest_meals", meal.formatted("2020-01-01", "null", food.formatted(300))))
+			.thenError(529, "overloaded_error")
+			.thenTools(FakeClaude.toolUse("t9", "suggest_meals", meal.formatted("2020-01-01", "null", food.formatted(400))))
+			.thenError(529, "overloaded_error")
+			.thenText("제안했습니다.");
+		JsonNode question = json(ask(newId(), "죽 먹었어"));
+		assertThat(CLAUDE.requests().get(1).at("/messages/2/content")).hasSize(7)
+			.allSatisfy(result -> assertThat(result.required("is_error").booleanValue()).isTrue());
+		// 영양을 추정하지 못해도 제안은 한다.
+		JsonNode suggested = question.at("/mealSuggestions/0/foods/0");
+		assertThat(question.required("mealSuggestions")).hasSize(1);
+		assertThat(suggested.required("grams").intValue()).isEqualTo(400);
+		assertThat(suggested.required("kcal").isNull()).isTrue();
 	}
 
 	@Test

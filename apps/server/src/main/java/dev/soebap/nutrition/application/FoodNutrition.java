@@ -12,7 +12,7 @@ public record FoodNutrition(Integer kcal, BigDecimal proteinG, BigDecimal carbsG
 	/** 앱이 음식 하나에 저장할 수 있는 범위 */
 	private static final int MAX_KCAL = 20_000;
 
-	private static final BigDecimal MAX_PROTEIN = new BigDecimal("999.9");
+	private static final BigDecimal MAX_NUTRIENT = new BigDecimal("999.9");
 
 	private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
@@ -21,7 +21,8 @@ public record FoodNutrition(Integer kcal, BigDecimal proteinG, BigDecimal carbsG
 		FoodNutrition scaled = new FoodNutrition(scale(per100g.kcal(), grams, 0).intValueExact(),
 				scale(per100g.proteinG(), grams, 1), scale(per100g.carbsG(), grams, 1),
 				scale(per100g.fatG(), grams, 1));
-		boolean storable = scaled.kcal <= MAX_KCAL && scaled.proteinG.compareTo(MAX_PROTEIN) <= 0;
+		boolean storable = scaled.kcal <= MAX_KCAL && scaled.proteinG.compareTo(MAX_NUTRIENT) <= 0
+				&& scaled.carbsG.compareTo(MAX_NUTRIENT) <= 0 && scaled.fatG.compareTo(MAX_NUTRIENT) <= 0;
 		return storable ? scaled : UNKNOWN;
 	}
 

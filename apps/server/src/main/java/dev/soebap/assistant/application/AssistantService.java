@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.concurrent.Semaphore;
 
 import dev.soebap.assistant.application.AssistantException.Reason;
+import dev.soebap.assistant.application.AssistantModel.Answer;
 import dev.soebap.assistant.application.AssistantModel.Turn;
 import dev.soebap.assistant.application.Question.Status;
 import dev.soebap.assistant.infra.ModelCallLog;
@@ -22,6 +23,9 @@ import dev.soebap.common.api.ApiException;
 import dev.soebap.common.api.TooManyAttemptsException;
 import dev.soebap.common.claude.ClaudePrices;
 import dev.soebap.common.claude.ModelPrice;
+import dev.soebap.common.sync.ErasureLock;
+import dev.soebap.device.api.AuthenticatedDevice;
+import dev.soebap.device.api.DeviceTokens;
 import dev.soebap.nutrition.api.FoodEstimateUsage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -62,6 +66,10 @@ public class AssistantService {
 
 	private final FoodEstimateUsage foodEstimates;
 
+	private final DeviceTokens devices;
+
+	private final ErasureLock erasure;
+
 	private final Clock clock;
 
 	private final ZoneId zone;
@@ -69,20 +77,24 @@ public class AssistantService {
 	private final Semaphore running;
 
 	AssistantService(AssistantModel model, QuestionStore questions, ModelCallLog calls, AssistantProperties properties,
-			ClaudePrices prices, FoodEstimateUsage foodEstimates, Clock clock, @Value("${soebap.time-zone}") ZoneId zone) {
+			ClaudePrices prices, FoodEstimateUsage foodEstimates, DeviceTokens devices, ErasureLock erasure, Clock clock,
+			@Value("${soebap.time-zone}") ZoneId zone) {
 		this.model = model;
 		this.questions = questions;
 		this.calls = calls;
 		this.properties = properties;
 		this.price = prices.of(properties.model());
 		this.foodEstimates = foodEstimates;
+		this.devices = devices;
+		this.erasure = erasure;
 		this.clock = clock;
 		this.zone = zone;
 		this.running = new Semaphore(properties.maxConcurrent());
 	}
 
 	/** 같은 {@code id}로 다시 보내면, 이미 답한 질문은 저장한 답을 돌려주고 실패한 질문은 다시 시도한다. */
-	public Question ask(UUID userId, UUID id, UUID conversationId, String text) {
+	public Question ask(AuthenticatedDevice device, UUID id, UUID conversationId, String text) {
+		UUID userId = device.userId();
 		Question existing = questions.find(userId, id).orElse(null);
 		if (existing != null && existing.status() == Status.ANSWERED) {
 			return existing;
@@ -97,7 +109,13 @@ public class AssistantService {
 		try {
 			Instant now = clock.instant();
 			// 답하다 서버가 꺼진 질문은 제한 시간이 지난 뒤에 다시 시도할 수 있다.
-			questions.start(userId, id, conversationId, text, now, now.minus(properties.timeout().multipliedBy(2)));
+			Instant abandonedBefore = now.minus(properties.timeout().multipliedBy(2));
+			// 답을 기다리는 동안은 잠그지 않는다. 그사이 기록을 모두 지우면 이 질문도 지워져 답이 남지 않는다.
+			erasure.using(() -> {
+				devices.requireActive(device.deviceId());
+				questions.start(userId, id, conversationId, text, now, abandonedBefore);
+				return null;
+			});
 			return answer(userId, id, conversationId, text, LocalDate.ofInstant(now, zone));
 		}
 		finally {
@@ -106,10 +124,10 @@ public class AssistantService {
 	}
 
 	private Question answer(UUID userId, UUID id, UUID conversationId, String text, LocalDate today) {
-		String answer = null;
+		Answer answer = null;
 		try {
 			List<Turn> history = questions.answered(userId, conversationId, MAX_HISTORY, zone);
-			answer = model.answer(history, today, text, (outcome, usage) -> calls.add(userId, id, clock.instant(),
+			answer = model.answer(userId, history, today, text, (outcome, usage) -> calls.add(userId, id, clock.instant(),
 					properties.model(), outcome, usage, (usage != null) ? price.cost(usage) : null));
 		}
 		catch (AssistantException ex) {
