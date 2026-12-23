@@ -90,6 +90,45 @@
         }
       }
     },
+    "/api/v1/food-estimates" : {
+      "post" : {
+        "tags" : [ "food-estimate-controller" ],
+        "summary" : "음식 이름과 중량으로 영양을 추정한다. 같은 음식과 중량은 저장해 둔 값을 준다",
+        "operationId" : "estimateFoods",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EstimateFoods"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FoodEstimates"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/devices/pair" : {
       "post" : {
         "tags" : [ "device-pairing-controller" ],
@@ -220,7 +259,7 @@
     "/api/v1/assistant/usage" : {
       "get" : {
         "tags" : [ "assistant-controller" ],
-        "summary" : "이번 달 사용량과 한도",
+        "summary" : "이번 달 사용량과 한도. 음식의 영양 추정 사용량도 함께 준다",
         "operationId" : "getAssistantUsage",
         "responses" : {
           "200" : {
@@ -429,6 +468,82 @@
         },
         "required" : [ "foods" ]
       },
+      "EstimateFoods" : {
+        "type" : "object",
+        "properties" : {
+          "foods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/FoodToEstimate"
+            },
+            "maxItems" : 20,
+            "minItems" : 1
+          }
+        },
+        "required" : [ "foods" ]
+      },
+      "FoodToEstimate" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "먹는 상태의 중량(g)",
+            "maximum" : 9999,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "grams", "name" ]
+      },
+      "EstimatedFood" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다"
+          },
+          "proteinG" : {
+            "type" : "number"
+          },
+          "carbsG" : {
+            "type" : "number"
+          },
+          "fatG" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "grams", "name" ]
+      },
+      "FoodEstimates" : {
+        "type" : "object",
+        "properties" : {
+          "estimated" : {
+            "type" : "boolean",
+            "description" : "항상 true. 실제로 잰 값이 아니라 추정값이다"
+          },
+          "foods" : {
+            "type" : "array",
+            "description" : "물은 순서와 같다",
+            "items" : {
+              "$ref" : "#/components/schemas/EstimatedFood"
+            }
+          }
+        },
+        "required" : [ "estimated", "foods" ]
+      },
       "PairRequest" : {
         "type" : "object",
         "properties" : {
@@ -557,9 +672,45 @@
             "type" : "string",
             "format" : "date-time",
             "description" : "다음 달이 시작하는 시각"
+          },
+          "foodEstimates" : {
+            "$ref" : "#/components/schemas/FoodEstimateUsage",
+            "description" : "음식의 영양 추정. 위의 합계와 한도에는 들어가지 않는다"
           }
         },
-        "required" : [ "configured", "costUsd", "inputTokens", "limitUsd", "month", "outputTokens", "questions", "resetsAt" ]
+        "required" : [ "configured", "costUsd", "foodEstimates", "inputTokens", "limitUsd", "month", "outputTokens", "questions", "resetsAt" ]
+      },
+      "FoodEstimateUsage" : {
+        "type" : "object",
+        "properties" : {
+          "calls" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "이번 달에 Claude를 부른 횟수. 저장해 둔 값을 쓴 것은 뺀다"
+          },
+          "inputTokens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "outputTokens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "costUsd" : {
+            "type" : "number"
+          },
+          "callsToday" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "오늘 부른 횟수"
+          },
+          "dailyLimit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "하루에 부를 수 있는 횟수"
+          }
+        },
+        "required" : [ "calls", "callsToday", "costUsd", "dailyLimit", "inputTokens", "outputTokens" ]
       },
       "Conversation" : {
         "type" : "object",
@@ -1336,11 +1487,11 @@
       "Problem" : {
         "type" : "object",
         "properties" : {
-          "status" : {
-            "type" : "integer"
-          },
           "detail" : {
             "type" : "string"
+          },
+          "status" : {
+            "type" : "integer"
           },
           "code" : {
             "type" : "string"

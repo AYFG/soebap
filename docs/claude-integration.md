@@ -65,7 +65,7 @@ claude.ai를 열지 않고 앱 안에서 묻습니다. claude.ai 연결(MCP)은 
 | 설정 | 기본값 | 뜻 |
 |---|---|---|
 | `SOEBAP_CLAUDE_API_KEY` | 없음 | 사진 분석과 같은 키. 없으면 이 기능만 꺼짐 |
-| `SOEBAP_ASSISTANT_MODEL` | `claude-sonnet-5-6` | `claude-opus-5-6`, `claude-haiku-5-5`로 바꿀 수 있음. 다른 모델은 `soebap.assistant.prices`에 가격을 추가 |
+| `SOEBAP_ASSISTANT_MODEL` | `claude-sonnet-5-6` | `claude-opus-5-6`, `claude-haiku-5-5`로 바꿀 수 있음. 다른 모델은 `soebap.claude.prices`에 가격을 추가 |
 | `SOEBAP_ASSISTANT_EFFORT` | `medium` | 생각하는 정도. `low`로 낮추면 싸고 빠름 |
 | `SOEBAP_ASSISTANT_MONTHLY_LIMIT_USD` | `5` | 한 달에 이 기능이 쓸 수 있는 금액(달러). `0`이면 모두 거절 |
 
@@ -93,6 +93,42 @@ from assistant_model_call
 where called_at >= '2030-01-01'
 group by model, outcome;
 ```
+
+## 영양 추정
+
+음식을 직접 적을 때 이름과 중량(g)으로 칼로리, 단백질, 탄수화물, 지방을 추정합니다. 여러 음식을 한 번에 물을 수 있습니다.
+
+```text
+휴대폰: 이름과 중량 입력 → 요청
+서버:   저장해 둔 값 확인 → 없는 것만 Claude API 호출 → 범위 확인 → 중량에 맞춰 계산 → 저장 → 결과 반환
+휴대폰: 추정값으로 표시 → 사용자가 확인·수정 → 저장 → 동기화
+```
+
+- Claude에는 100g의 값을 묻고, 중량을 곱하는 계산은 서버가 합니다. 계산이 틀리지 않고, 100g에 900kcal를 넘는 것처럼 있을 수 없는 답을 걸러냅니다.
+- 답은 구조화된 출력으로 숫자만 받습니다. 음식이 아니거나 알 수 없는 이름은 값을 비웁니다.
+- 이름, 중량, 모델이 같으면 `nutrition_food_estimate`에 저장해 둔 값을 돌려줍니다. 누가 물었는지는 함께 남기지 않습니다. 모델을 바꾸면 새로 추정합니다. 저장한 값이 이상하면 그 줄을 지우면 다시 추정합니다.
+- 음식 이름은 Anthropic API로 전송되고 로그에는 남기지 않습니다. 이름 안의 글은 지시가 아니라 데이터로 다루도록 프롬프트에 명시합니다.
+- 서버는 실패한 호출을 스스로 다시 시도하지 않습니다. 동시에 두 번까지, 한 번에 최대 20초를 씁니다.
+- 요청과 응답의 형식, 오류별로 앱이 할 일은 [동기화 문서](sync.md#영양-추정-post-apiv1food-estimates)에 있습니다.
+
+| 설정 | 기본값 | 뜻 |
+|---|---|---|
+| `SOEBAP_CLAUDE_API_KEY` | 없음 | 사진 분석과 같은 키. 없으면 새로 추정하지 못하고, 저장해 둔 값만 돌려줌 |
+| `SOEBAP_FOOD_ESTIMATE_MODEL` | `claude-haiku-5-5` | 다른 모델은 `soebap.claude.prices`에 가격이 있어야 함 |
+| `SOEBAP_FOOD_ESTIMATE_DAILY_LIMIT` | `100` | 하루에 Claude를 부르는 횟수. `0`이면 새로 추정하지 않음 |
+
+2026-12-23에 실제로 두 번 불러 쟀습니다. 음식 하나는 $0.00011(입력 853, 출력 55토큰)에 3.2초, 음식 10개를 한 번에 물으면 $0.00034에 2.3초가 걸렸습니다. 하나씩 하루 100번을 모두 써도 한 달에 약 0.34달러입니다. 저장해 둔 값은 요금 없이 바로 나옵니다.
+
+| 음식 | 추정값 |
+|---|---|
+| 닭가슴살 150g | 180kcal, 단백질 34.5g |
+| 흰쌀밥 210g | 315kcal, 단백질 5.5g |
+| 김치찌개 300g | 180kcal, 단백질 10.5g |
+| 삼겹살 구이 200g | 660kcal, 단백질 36.0g |
+
+국물이 있거나 조리 전후의 중량이 크게 다른 음식은 오차가 큽니다. 같은 라면을 끓이기 전 120g으로 물으면 564kcal, 끓인 뒤 550g으로 물으면 330kcal였습니다.
+
+호출마다 `nutrition_food_estimate_call`에 날짜, 모델, 결과, 토큰 수, 금액을 남깁니다. 이번 달 합계는 묻고 답하기의 사용량(`GET /api/v1/assistant/usage`)에 `foodEstimates`로 함께 나오고, 그 기능의 월 한도에는 들어가지 않습니다.
 
 ## 음식 사진 분석
 
