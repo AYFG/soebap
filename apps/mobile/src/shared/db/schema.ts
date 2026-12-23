@@ -238,3 +238,14 @@ export const localSyncRejection = sqliteTable('local_sync_rejection', {
   code: text('code').notNull(),
   message: text('message').notNull(),
 });
+
+/** 앱에서 묻고 받은 답. 답도 오류도 없으면 아직 답을 받지 못한 질문이다. */
+export const localQuestion = sqliteTable('local_question', {
+  id: text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull(),
+  question: text('question').notNull(),
+  answer: text('answer'),
+  /** 답을 받지 못한 까닭. ApiError 의 code */
+  error: text('error'),
+  askedAt: integer('asked_at').notNull(),
+});

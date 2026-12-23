@@ -55,6 +55,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 기록에 대해 묻고 답을 받는다. 최대 90초가 걸린다 */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sync/snapshot": {
         parameters: {
             query?: never;
@@ -64,6 +81,57 @@ export interface paths {
         };
         /** 전체 기록을 나눠서 받는다 */
         get: operations["readSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 이번 달 사용량과 한도 */
+        get: operations["getAssistantUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 최근 대화 50개 */
+        get: operations["listConversations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 대화 하나의 질문과 답. 오래된 것부터 */
+        get: operations["getConversation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -119,9 +187,70 @@ export interface components {
             deviceId: string;
             deviceToken: string;
         };
+        AskQuestion: {
+            /**
+             * Format: uuid
+             * @description 앱이 만든다. 같은 질문을 다시 보낼 때는 같은 값을 쓴다
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description 앱이 만든다. 이어서 물을 때는 앞선 질문과 같은 값을 쓴다
+             */
+            conversationId: string;
+            question: string;
+        };
+        Question: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            conversationId: string;
+            question: string;
+            /** @enum {string} */
+            status: "RUNNING" | "ANSWERED" | "FAILED";
+            /** @description ANSWERED일 때만 있다. 마크다운이 아닌 일반 글 */
+            answer?: string | null;
+            /** Format: date-time */
+            askedAt: string;
+        };
         SnapshotPage: {
             items: components["schemas"]["SyncRecord"][];
             nextCursor: string | null;
+        };
+        AssistantUsage: {
+            /** @description 서버에 API 키가 있는지 */
+            configured: boolean;
+            /** @example 2030-01 */
+            month: string;
+            /** Format: int64 */
+            questions: number;
+            /**
+             * Format: int64
+             * @description 캐시에 쓰고 읽은 것까지 더한 값
+             */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            costUsd: number;
+            limitUsd: number;
+            /**
+             * Format: date-time
+             * @description 다음 달이 시작하는 시각
+             */
+            resetsAt: string;
+        };
+        Conversation: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            lastAskedAt: string;
+        };
+        ConversationList: {
+            conversations: components["schemas"]["Conversation"][];
+        };
+        ConversationDetail: {
+            questions: components["schemas"]["Question"][];
         };
         WorkoutExerciseData: {
             name: string;
@@ -421,9 +550,9 @@ export interface components {
         /** @description type에 따라 data의 모양이 다르다 */
         SyncRecord: components["schemas"]["WorkoutExerciseRecord"] | components["schemas"]["WorkoutRoutineRecord"] | components["schemas"]["WorkoutRoutineExerciseRecord"] | components["schemas"]["WorkoutSessionRecord"] | components["schemas"]["WorkoutSessionExerciseRecord"] | components["schemas"]["WorkoutSetRecord"] | components["schemas"]["WorkoutCardioRecord"] | components["schemas"]["NutritionMealRecord"] | components["schemas"]["NutritionMealItemRecord"] | components["schemas"]["NutritionSavedFoodRecord"] | components["schemas"]["BodyWeightRecord"] | components["schemas"]["BodyGoalRecord"];
         Problem: {
-            code: string;
             status: number;
             detail?: string;
+            code: string;
         };
     };
     responses: never;
@@ -533,6 +662,39 @@ export interface operations {
             };
         };
     };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskQuestion"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     readSnapshot: {
         parameters: {
             query?: {
@@ -552,6 +714,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SnapshotPage"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAssistantUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantUsage"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationList"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversationDetail"];
                 };
             };
             /** @description 오류. code로 구분한다 */

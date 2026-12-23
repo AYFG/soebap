@@ -4,6 +4,7 @@ type Schemas = components['schemas'];
 export type SyncRecord = Schemas['SyncRecord'];
 export type AnalyzedFood = Schemas['AnalyzedFood'];
 export type Rejected = Schemas['Rejected'];
+export type AssistantUsage = Schemas['AssistantUsage'];
 
 /** 등록한 서버. url 은 끝에 / 가 없다. */
 export type Server = { url: string; token: string };
@@ -11,6 +12,8 @@ export type Server = { url: string; token: string };
 const TIMEOUT_MS = 30_000;
 /** 서버가 최대 30초를 기다리므로 더 길게 둔다. */
 const ANALYSIS_TIMEOUT_MS = 40_000;
+/** 서버가 최대 90초를 쓴다. */
+const QUESTION_TIMEOUT_MS = 100_000;
 
 /** 서버와 주고받지 못함. 서버에 닿지 않으면 code 는 NETWORK, 답이 늦으면 TIMEOUT 이고 status 는 0 */
 export class ApiError extends Error {
@@ -78,6 +81,15 @@ export const uploadChanges = ({ url, token }: Server, changes: SyncRecord[]): Pr
 
 export const analyzeMealPhoto = ({ url, token }: Server, jpeg: Uint8Array<ArrayBuffer>): Promise<Schemas['MealAnalysis']> =>
   request(`${url}/api/v1/meal-analyses`, { method: 'POST', token, jpeg, timeoutMs: ANALYSIS_TIMEOUT_MS });
+
+export const askQuestion = ({ url, token }: Server, body: Schemas['AskQuestion']): Promise<Schemas['Question']> =>
+  request(`${url}/api/v1/assistant/questions`, { method: 'POST', token, body, timeoutMs: QUESTION_TIMEOUT_MS });
+
+export const readConversation = ({ url, token }: Server, id: string): Promise<Schemas['ConversationDetail']> =>
+  request(`${url}/api/v1/assistant/conversations/${id}`, { method: 'GET', token });
+
+export const readAssistantUsage = ({ url, token }: Server): Promise<AssistantUsage> =>
+  request(`${url}/api/v1/assistant/usage`, { method: 'GET', token });
 
 export function readSnapshot(
   { url, token }: Server,

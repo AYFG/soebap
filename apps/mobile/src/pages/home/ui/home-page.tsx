@@ -45,6 +45,7 @@ export function HomePage() {
           <View className="flex-row">
             <Button label="지난 기록" onPress={() => router.push('/history')} />
             <Button label="성장" onPress={() => router.push('/progress')} />
+            <Button label="질문" onPress={() => router.push('/ask')} />
           </View>
         }
         right={<Button label="설정" onPress={() => router.push('/settings')} />}
