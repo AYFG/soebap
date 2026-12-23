@@ -11,7 +11,9 @@ import {
   lastCompletedSet,
   reopenSession,
   workoutSummaryQuery,
+  type SessionExercise,
 } from '@/entities/workout';
+import { resumeWithSet } from '@/features/adjust-target-sets';
 import { resumeWithExercises } from '@/features/add-exercises';
 import { undoFinalSet } from '@/features/complete-set';
 import { restoreDraft } from '@/features/edit-set';
@@ -52,6 +54,15 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
       return;
     }
     router.replace('/workout');
+  };
+
+  const oneMore = (item: SessionExercise) => {
+    const undo = resumeWithSet(id, item);
+    if (!undo) return;
+    router.replace('/workout');
+    showUndo(`${item.exercise.name} ${item.sets.length + 1}세트로 늘림`, () => {
+      if (undo()) router.replace({ pathname: '/summary/[id]', params: { id } });
+    });
   };
 
   if (adding) {
@@ -106,6 +117,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
         <Button label="확인" variant="solid" onPress={() => router.dismissTo('/')} />
         {active === null ? (
           <View className="-mx-3 items-start">
+            {endedBySet && lastOwner ? <Button label={`${lastOwner.exercise.name} 한 세트 더`} onPress={() => oneMore(lastOwner)} /> : null}
             <Button label="종목 추가하고 이어서 하기" onPress={() => setAdding(true)} />
           </View>
         ) : null}

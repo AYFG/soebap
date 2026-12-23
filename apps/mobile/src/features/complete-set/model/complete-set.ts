@@ -23,7 +23,9 @@ export function completeSet(set: NewSet, now = Date.now()): CompleteResult {
     const exercise = active?.exercises.find((e) => e.id === set.sessionExerciseId);
     if (!active || !exercise) return { kind: 'IGNORED' };
     const last = lastCompletedSet(active.exercises);
-    if (last?.completedAt && now - last.completedAt < DOUBLE_TAP_MS) return { kind: 'IGNORED' };
+    // 기기 시각을 뒤로 돌리면 간격이 음수다. 그때는 막지 않는다.
+    const since = last?.completedAt ? now - last.completedAt : null;
+    if (since !== null && since >= 0 && since < DOUBLE_TAP_MS) return { kind: 'IGNORED' };
 
     const setId = addSet(set, now);
     const next = getActiveWorkout()!;

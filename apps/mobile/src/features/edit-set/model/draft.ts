@@ -4,11 +4,13 @@ import { listSets, type SetValue, type WorkoutSet } from '@/entities/workout-set
 
 type Field = 'weight' | 'reps';
 
+export type Drafts = Readonly<Record<string, Partial<SetValue>>>;
+
 type DraftStore = {
-  /** 입력 중인 세트. 다른 세트로 넘어가면 key 가 달라져 버려진다. */
-  key: string | null;
-  values: Partial<SetValue>;
-  /** 열려 있는 값 고르기 */
+  /** 세트마다 바꾼 값. 본 세트의 무게를 바꾸고 워밍업을 먼저 해도 남는다. */
+  drafts: Drafts;
+  /** 값 고르기를 연 세트 */
+  openKey: string | null;
   picking: Field | null;
   open: (key: string, field: Field) => void;
   close: () => void;
@@ -16,21 +18,22 @@ type DraftStore = {
 };
 
 export const useSetDraft = create<DraftStore>((set) => ({
-  key: null,
-  values: {},
+  drafts: {},
+  openKey: null,
   picking: null,
-  open: (key, field) => set((s) => ({ key, picking: field, values: s.key === key ? s.values : {} })),
+  open: (openKey, picking) => set({ openKey, picking }),
   close: () => set({ picking: null }),
   set: (key, values, next = null) =>
-    set((s) => ({ key, picking: next, values: s.key === key ? { ...s.values, ...values } : values })),
+    set((s) => ({ openKey: key, picking: next, drafts: { ...s.drafts, [key]: { ...s.drafts[key], ...values } } })),
 }));
 
 /** 세트마다 다른 이름. 같은 종목의 워밍업과 본 세트도 구분한다. */
 export const setKey = (sessionExerciseId: string, isWarmup: boolean, index: number) =>
   `${sessionExerciseId}:${isWarmup ? 'warmup' : 'work'}:${index}`;
 
-/** 되돌린 세트의 무게와 횟수를 입력에 다시 채운다. */
+/** 되돌린 세트의 무게와 횟수를 입력에 다시 채운다. 그 뒤 세트에 적던 값은 버린다. */
 export function restoreDraft(set: WorkoutSet): void {
   const index = listSets(set.sessionExerciseId).filter((s) => s.isWarmup === set.isWarmup).length;
-  useSetDraft.getState().set(setKey(set.sessionExerciseId, set.isWarmup, index), { weightKg: set.weightKg, reps: set.reps });
+  const key = setKey(set.sessionExerciseId, set.isWarmup, index);
+  useSetDraft.setState({ drafts: { [key]: { weightKg: set.weightKg, reps: set.reps } }, openKey: null, picking: null });
 }

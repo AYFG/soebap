@@ -15,6 +15,7 @@ import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
 import { confirmOrder } from '@/features/reorder-exercises';
 import { swapExercise } from '@/features/swap-exercise';
+import { formatClock } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExerciseCard, RestView } from '@/widgets/exercise-card';
 import { ExerciseOrder } from '@/widgets/exercise-order';
@@ -132,7 +133,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     return (
       <Screen>
         <WorkoutTimerBar title={current ? '남은 종목' : '남은 종목 없음'} startedAt={startedAt} />
-        {rest.kind === 'RESTING' ? <Txt className="px-6 pb-2 text-muted">휴식 {rest.remainingSeconds}초 남음</Txt> : null}
+        {rest.kind === 'RESTING' ? <Txt className="px-6 pb-2 text-muted">휴식 {formatClock(rest.remainingSeconds)} 남음</Txt> : null}
         {order}
         <View className="px-6 pt-2">
           {current ? (

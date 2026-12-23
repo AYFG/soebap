@@ -6,6 +6,9 @@ import { useNow } from '@/shared/lib';
 /** 휴식이 끝난 뒤 화면 색이 바뀌어 있는 시간 */
 export const REST_DONE_MS = 10_000;
 
+/** 화면의 시각이 저장한 시각보다 늦을 수 있는 정도 */
+const CLOCK_LAG_MS = 2000;
+
 export type RestPhase =
   | { kind: 'NONE' }
   | { kind: 'RESTING'; remainingSeconds: number; remainingRatio: number }
@@ -16,6 +19,8 @@ type RestState = Pick<WorkoutState, 'restStartedAt' | 'restEndsAt' | 'lastInputA
 /** 저장된 시각만으로 지금 상태를 구한다. 앱이 꺼졌다 켜져도 정확하다. */
 export function restPhase({ restStartedAt, restEndsAt, lastInputAt }: RestState, now: number): RestPhase {
   if (restStartedAt === null || restEndsAt === null) return { kind: 'NONE' };
+  // 기기 시각을 뒤로 돌리면 얼마나 쉬었는지 알 수 없으므로 멈춰 두지 않고 끝낸다.
+  if (restStartedAt - now > CLOCK_LAG_MS) return { kind: 'NONE' };
   // 화면의 시각이 한 박자 늦어도 정한 휴식보다 길게 보이지 않게 한다.
   const remaining = restEndsAt - Math.max(now, restStartedAt);
   if (remaining > 0) {

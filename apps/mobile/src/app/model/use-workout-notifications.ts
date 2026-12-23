@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { notificationSettingsQuery } from '@/entities/setting';
 import { activeWorkoutQuery, IDLE_REMIND_MS } from '@/entities/workout';
 import { getExerciseHistory } from '@/entities/workout-set';
+import { useSetDraft } from '@/features/edit-set';
 import {
   cancelIdleReminder,
   cancelRestCountdown,
@@ -20,10 +21,11 @@ const report = (error: unknown) => console.warn('알림을 예약하지 못했�
 export function useWorkoutNotifications(): void {
   const { data: active } = useQuery(activeWorkoutQuery);
   const { data: settings } = useQuery(notificationSettingsQuery);
+  const drafts = useSetDraft((s) => s.drafts);
   const loaded = active !== undefined && settings !== undefined;
 
   const restEndsAt = active?.state.restEndsAt ?? null;
-  const next = active && restEndsAt ? (describeNext(active, (e) => getExerciseHistory(e.exerciseId, active.session.id)) ?? '') : '';
+  const next = active && restEndsAt ? (describeNext(active, (e) => getExerciseHistory(e.exerciseId, active.session.id), drafts) ?? '') : '';
   const remindAt = active ? active.state.lastInputAt + IDLE_REMIND_MS : null;
 
   useEffect(() => {

@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { View } from 'react-native';
 
-import type { ActiveWorkout, SessionExercise } from '@/entities/workout';
+import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { exerciseHistoryQuery } from '@/entities/workout-set';
+import { addTargetSet, TargetSets } from '@/features/adjust-target-sets';
 import { undoSet } from '@/features/complete-set';
 import { adjustRestTimer, endRest } from '@/features/control-rest-timer';
-import { restoreDraft } from '@/features/edit-set';
+import { restoreDraft, useSetDraft } from '@/features/edit-set';
 import { formatClock } from '@/shared/lib';
 import { BigText, Button, Txt, useBigFontSize } from '@/shared/ui';
 
@@ -26,7 +27,10 @@ const DIGIT_HEIGHT = 0.72;
 
 export function RestView({ active, item, remainingSeconds, remainingRatio }: Props) {
   const { data: history } = useQuery(exerciseHistoryQuery(item.exerciseId, active.session.id));
-  const plan = history && planSet(active, item, history);
+  const drafts = useSetDraft((s) => s.drafts);
+  const plan = history && planSet(active, item, history, drafts);
+  /** 방금 목표 세트를 모두 채운 종목. 한 세트 더 하면 이어서 한다. */
+  const finished = active.exercises.find((e) => e.status === 'ACTIVE' && e.id !== item.id && e.sets.some((s) => s.id === active.state.restSetId) && !isRemaining(e));
   const clock = formatClock(remainingSeconds);
   const size = useBigFontSize(clock, MAX_FONT);
   const lineHeight = Math.round(size * 1.02);
@@ -58,11 +62,15 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           <Txt className="text-muted">다음</Txt>
           <Txt className="text-xl font-semibold">{plan ? describeSet(item, plan) : item.exercise.name}</Txt>
           {plan ? (
-            <Txt className="text-muted">
-              {plan.isWarmup ? '워밍업 ' : ''}
-              {plan.index + 1} / {plan.total} 세트
-            </Txt>
+            <View className="min-h-[48px] flex-row items-center justify-between">
+              <Txt className="flex-1 text-muted">
+                {plan.isWarmup ? '워밍업 ' : ''}
+                {plan.index + 1} / {plan.total} 세트
+              </Txt>
+              {plan.isWarmup ? null : <TargetSets item={item} />}
+            </View>
           ) : null}
+          {finished ? <Button label={`${finished.exercise.name} 한 세트 더`} className="-ml-3 self-start" onPress={() => addTargetSet(finished)} /> : null}
         </View>
       </View>
       <View className="gap-2">

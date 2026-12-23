@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { beforeAll, beforeEach, expect, test } from 'vitest';
+import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 
 import { listExercises, seedExercises, updateExercise } from '@/entities/exercise';
 import {
@@ -16,6 +16,7 @@ import { createCardio, getCardio } from '@/entities/cardio';
 import { getExerciseHistory, updateSet } from '@/entities/workout-set';
 import { addExercises, resumeWithExercises } from '@/features/add-exercises';
 import { addPastWorkout } from '@/features/add-past-workout';
+import { changeTargetSets, resumeWithSet } from '@/features/adjust-target-sets/model/target-sets';
 import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
 import { deleteWorkout } from '@/features/delete-workout';
 import { adjustRestTimer, endRest, restPhase } from '@/features/control-rest-timer';
@@ -24,7 +25,12 @@ import { confirmOrder, reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
 import { startWorkout } from '@/features/start-workout';
 import { swapExercise } from '@/features/swap-exercise';
+import { restoreDraft, setKey, useSetDraft } from '@/features/edit-set/model/draft';
+import { describeNext, planSet } from '@/widgets/exercise-card/model/plan-set';
 import { db, migrateDatabase, schema } from '@/shared/db';
+
+// 화면 부품은 Node 에서 불러올 수 없으므로 값만 쓴다.
+vi.mock('@/features/edit-set', () => import('@/features/edit-set/model/draft'));
 
 const T0 = new Date(2030, 0, 1, 19).getTime();
 const MIN = 60_000;
@@ -333,4 +339,94 @@ test('고칠 때마다 revision 이 1씩 늘고, 지우면 표시만 남는다',
   undoSet(T0 + 1000);
   const row = db.select().from(schema.workoutSet).where(eq(schema.workoutSet.id, restSetId!)).get();
   expect(row).toMatchObject({ revision: 2, deleted: true, uploadedRevision: 0 });
+});
+
+test('오늘 세트를 늘리거나 줄이면 그날 목표만 바뀌고 휴식은 이어진다', () => {
+  const routine = makeRoutine('벤치프레스', '랫풀다운');
+  const id = startWorkout(routine, T0);
+  const bench = current().id;
+  const routineBefore = db.select().from(schema.workoutRoutineExercise).all();
+  lift(T0 + MIN);
+  lift(T0 + 3 * MIN);
+  expect(current().exercise.name).toBe('랫풀다운');
+
+  // 다 채우고 쉬는 중에 더하면 그 종목의 다음 세트로 돌아온다.
+  const rest = getActiveWorkout()!.state;
+  const added = changeTargetSets(bench, 1, T0 + 3 * MIN + 5000)!;
+  expect(added.targetSets).toBe(3);
+  expect(current().id).toBe(bench);
+  expect(getActiveWorkout()!.state).toMatchObject({ restStartedAt: rest.restStartedAt, restEndsAt: rest.restEndsAt, restSetId: rest.restSetId });
+  added.undo();
+  expect(current().exercise.name).toBe('랫풀다운');
+
+  changeTargetSets(bench, 1, T0 + 4 * MIN);
+  lift(T0 + 5 * MIN);
+  expect(undoSet(T0 + 5 * MIN + 1000)).toMatchObject({ setNumber: 3 });
+  expect(current()).toMatchObject({ id: bench, targetSets: 3 });
+  // 한 세트보다 적게 줄이지 않고, 줄이면 건너뜀 없이 다음 종목으로 간다.
+  expect(changeTargetSets(bench, -1, T0 + 6 * MIN)?.targetSets).toBe(2);
+  expect(changeTargetSets(bench, -1, T0 + 6 * MIN)).toBeNull();
+  expect(getWorkout(id)!.exercises[0]).toMatchObject({ status: 'ACTIVE', targetSets: 2 });
+  const row = current().id;
+  expect(changeTargetSets(row, -1, T0 + 6 * MIN)?.targetSets).toBe(1);
+  expect(changeTargetSets(row, -1, T0 + 6 * MIN)).toBeNull();
+  for (let i = 1; i < 100; i++) changeTargetSets(row, 1, T0 + 6 * MIN);
+  expect(current().targetSets).toBe(100);
+  expect(changeTargetSets(row, 1, T0 + 6 * MIN)).toBeNull();
+
+  finishWorkout(T0 + 7 * MIN);
+  expect(getSummary(id)!.setCount).toBe(2);
+  expect(db.select().from(schema.workoutRoutineExercise).all()).toEqual(routineBefore);
+  startWorkout(routine, T0 + 60 * MIN);
+  expect(current().targetSets).toBe(2);
+});
+
+test('마지막 세트로 끝난 운동도 세트를 지우지 않고 한 세트 더 할 수 있다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0 + MIN);
+  lift(T0 + 3 * MIN);
+  const item = getWorkout(id)!.exercises[0]!;
+  const undo = resumeWithSet(id, item, T0 + 4 * MIN)!;
+  expect(current()).toMatchObject({ targetSets: 3, sets: [{ setNumber: 1 }, { setNumber: 2 }] });
+  expect(undo()).toBe(true);
+  expect(getActiveWorkout()).toBeNull();
+  expect(getWorkout(id)).toMatchObject({ session: { endedAt: T0 + 3 * MIN }, exercises: [{ targetSets: 2 }] });
+
+  const later = resumeWithSet(id, item, T0 + 5 * MIN)!;
+  expect(lift(T0 + 6 * MIN)).toEqual({ kind: 'FINISHED', sessionId: id });
+  expect(later()).toBe(false);
+  expect(getSummary(id)).toMatchObject({ setCount: 3, durationSeconds: 6 * 60 });
+});
+
+test('본 세트의 무게를 바꾸면 워밍업의 절반 무게와 휴식 뒤 다음 세트에도 쓴다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  const item = current();
+  const plan = () => planSet(getActiveWorkout()!, current(), [], useSetDraft.getState().drafts);
+  useSetDraft.getState().set(setKey(item.id, false, 0), { weightKg: 62.5, reps: undefined });
+  db.update(schema.localWorkoutState).set({ warmupCounts: { [item.id]: 2 } }).run();
+  expect(plan()).toMatchObject({ isWarmup: true, weightKg: 32.5 });
+  // 워밍업의 값을 따로 고쳐도 본 세트의 무게는 남는다.
+  useSetDraft.getState().set(plan().key, { weightKg: 40 });
+  lift(T0 + MIN, { isWarmup: true, weightKg: 40, rpe: null });
+  expect(plan()).toMatchObject({ isWarmup: true, index: 1, weightKg: 32.5 });
+  lift(T0 + 2 * MIN, { isWarmup: true, weightKg: 32.5, rpe: null });
+  expect(describeNext(getActiveWorkout()!, () => [], useSetDraft.getState().drafts)).toBe('벤치프레스 · 62.5kg × 8');
+
+  lift(T0 + 3 * MIN, { weightKg: 62.5 });
+  useSetDraft.getState().set(plan().key, { weightKg: 70 });
+  restoreDraft(undoSet(T0 + 3 * MIN + 1000)!);
+  expect(plan()).toMatchObject({ index: 0, weightKg: 62.5, reps: 10 });
+  lift(T0 + 5 * MIN, { weightKg: 60 });
+  expect(plan()).toMatchObject({ index: 1, weightKg: 60 });
+  expect(getWorkout(id)!.exercises[0]!.sets).toHaveLength(1);
+});
+
+test('기기 시각을 뒤로 돌려도 세트를 기록하고 휴식에 멈춰 있지 않는다', () => {
+  startWorkout(makeRoutine('벤치프레스', '랫풀다운'), T0);
+  lift(T0 + 30 * MIN);
+  expect(lift(T0 + 30 * MIN + 300)).toEqual({ kind: 'IGNORED' });
+  expect(restPhase(getActiveWorkout()!.state, T0 + 30 * MIN - 200).kind).toBe('RESTING');
+  expect(restPhase(getActiveWorkout()!.state, T0 + 15 * MIN).kind).toBe('NONE');
+  expect(lift(T0 + 15 * MIN)).toEqual({ kind: 'RESTING' });
+  expect(restPhase(getActiveWorkout()!.state, T0 + 15 * MIN).kind).toBe('RESTING');
 });

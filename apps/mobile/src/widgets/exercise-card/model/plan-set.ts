@@ -1,6 +1,6 @@
 import { currentExercise, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { prefillReps, prefillWarmup, prefillWeight, type PastWorkout, type SetValue } from '@/entities/workout-set';
-import { setKey } from '@/features/edit-set';
+import { setKey, type Drafts } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
 
 export type PlannedSet = SetValue & {
@@ -16,26 +16,32 @@ export function planSet(
   { state }: Pick<ActiveWorkout, 'state'>,
   item: SessionExercise,
   history: readonly PastWorkout[],
-  draft: { key: string | null; values: Partial<SetValue> } = { key: null, values: {} },
+  /** 화면에서 바꿔 둔 값 */
+  drafts: Drafts = {},
 ): PlannedSet {
   const { exercise, sets, warmups } = item;
-  const weightKg = prefillWeight(exercise, history, sets);
+  const index = sets.length;
+  const key = setKey(item.id, false, index);
+  const drafted = drafts[key] ?? {};
+  const weightKg = drafted.weightKg ?? prefillWeight(exercise, history, sets);
   const warmupTotal = state.warmupCounts[item.id] ?? history[0]?.warmups.length ?? 0;
 
   if (sets.length === 0 && warmups.length < warmupTotal) {
-    const index = warmups.length;
-    const key = setKey(item.id, true, index);
-    const drafted = draft.key === key ? draft.values : {};
-    return { ...prefillWarmup(exercise, history, index, weightKg), ...drafted, key, isWarmup: true, index, total: warmupTotal };
+    const warmupIndex = warmups.length;
+    const warmupKey = setKey(item.id, true, warmupIndex);
+    return {
+      ...prefillWarmup(exercise, history, warmupIndex, weightKg),
+      ...drafts[warmupKey],
+      key: warmupKey,
+      isWarmup: true,
+      index: warmupIndex,
+      total: warmupTotal,
+    };
   }
 
-  const index = sets.length;
-  const key = setKey(item.id, false, index);
-  const drafted = draft.key === key ? draft.values : {};
-  const weight = drafted.weightKg ?? weightKg;
   return {
-    weightKg: weight,
-    reps: drafted.reps ?? prefillReps(history, weight, index, item.minReps),
+    weightKg,
+    reps: drafted.reps ?? prefillReps(history, weightKg, index, item.minReps),
     key,
     isWarmup: false,
     index,
@@ -49,7 +55,7 @@ export function describeSet(item: SessionExercise, plan: PlannedSet): string {
 }
 
 /** 휴식 뒤에 할 세트. 알림에도 같은 말을 쓴다. */
-export function describeNext(active: ActiveWorkout, historyOf: (item: SessionExercise) => PastWorkout[]): string | null {
+export function describeNext(active: ActiveWorkout, historyOf: (item: SessionExercise) => PastWorkout[], drafts: Drafts): string | null {
   const item = currentExercise(active.exercises);
-  return item ? describeSet(item, planSet(active, item, historyOf(item))) : null;
+  return item ? describeSet(item, planSet(active, item, historyOf(item), drafts)) : null;
 }

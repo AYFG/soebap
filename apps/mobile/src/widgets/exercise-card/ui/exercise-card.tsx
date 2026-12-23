@@ -6,6 +6,7 @@ import { touchState, type ActiveWorkout, type SessionExercise } from '@/entities
 import { exerciseHistoryQuery, type PastWorkout } from '@/entities/workout-set';
 import { suggestWeight } from '@/features/apply-progression';
 import { completeSet } from '@/features/complete-set';
+import { TargetSets } from '@/features/adjust-target-sets';
 import { REPS_FORMAT, useSetDraft, weightFormat } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
 import { BigValue, Button, Txt, ValuePicker } from '@/shared/ui';
@@ -30,10 +31,10 @@ export function ExerciseCard(props: Props) {
 
 function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }: Props & { history: PastWorkout[] }) {
   const draft = useSetDraft();
-  const plan = planSet(active, item, history, draft);
+  const plan = planSet(active, item, history, draft.drafts);
   const { exercise } = item;
   const signed = exercise.equipment === 'BODYWEIGHT';
-  const picking = draft.key === plan.key ? draft.picking : null;
+  const picking = draft.openKey === plan.key ? draft.picking : null;
   const muted = onColor ? 'text-rest-done-text' : 'text-muted';
   const isFirstWorkingSet = !plan.isWarmup && plan.index === 0;
   const suggestion = isFirstWorkingSet
@@ -69,11 +70,14 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
 
   return (
     <View className="flex-1 px-6">
-      <Txt className={muted}>
-        {plan.isWarmup ? '워밍업 ' : ''}
-        {plan.index + 1} / {plan.total} 세트
-        {plan.isWarmup ? '' : ` · 목표 ${item.minReps}–${item.maxReps}회`}
-      </Txt>
+      <View className="min-h-[48px] flex-row items-center justify-between">
+        <Txt className={`flex-1 ${muted}`}>
+          {plan.isWarmup ? '워밍업 ' : ''}
+          {plan.index + 1} / {plan.total} 세트
+          {plan.isWarmup ? '' : ` · 목표 ${item.minReps}–${item.maxReps}회`}
+        </Txt>
+        {plan.isWarmup ? null : <TargetSets item={item} onColor={onColor} />}
+      </View>
 
       <View className="flex-1 justify-center">
         <BigValue
