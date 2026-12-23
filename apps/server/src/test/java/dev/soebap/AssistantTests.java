@@ -405,9 +405,9 @@ class AssistantTests {
 				{"name":"알 수 없는 것","grams":200,"gramsEstimated":true}]},
 				{"date":"2030-01-01","foods":[{"name":"닭가슴살","grams":100,"gramsEstimated":true}]}]}""".formatted(today)
 			.replace("2030-01-01", "2020-01-01"))).thenText("""
-				{"foods":[{"no":1,"known":true,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6},
-				{"no":2,"known":false,"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0},
-				{"no":3,"known":true,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6}]}""").thenText("제안했습니다.");
+				{"foods":[{"no":1,"known":true,"abv":0,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6},
+				{"no":2,"known":false,"abv":0,"kcal":0,"protein_g":0,"carbs_g":0,"fat_g":0},
+				{"no":3,"known":true,"abv":0,"kcal":120,"protein_g":23,"carbs_g":0,"fat_g":2.6}]}""").thenText("제안했습니다.");
 		HttpResponse<String> response = ask(id, "점심에 닭가슴살 150g 먹었어");
 		assertThat(json(response).required("mealSuggestions")).isEqualTo(Fixtures.MAPPER.readTree("""
 				[{"date":"%s","slot":"LUNCH","foods":[
@@ -431,8 +431,8 @@ class AssistantTests {
 				{"name":"가상의 빵","grams":100,"gramsEstimated":true,"kcal":200.4},
 				{"name":"가상의 음료","grams":300,"gramsEstimated":false,"kcal":90,"proteinG":20,"carbsG":1.25,"fatG":0},
 				{"name":"가상의 떡","grams":50,"gramsEstimated":true}]}]}""")).thenText("""
-				{"foods":[{"no":1,"known":true,"kcal":300,"protein_g":9,"carbs_g":50,"fat_g":4},
-				{"no":2,"known":true,"kcal":200,"protein_g":4,"carbs_g":44,"fat_g":1}]}""").thenText("제안했습니다.");
+				{"foods":[{"no":1,"known":true,"abv":0,"kcal":300,"protein_g":9,"carbs_g":50,"fat_g":4},
+				{"no":2,"known":true,"abv":0,"kcal":200,"protein_g":4,"carbs_g":44,"fat_g":1}]}""").thenText("제안했습니다.");
 		assertThat(json(ask(newId(), "200kcal짜리 빵 먹었어")).at("/mealSuggestions/0/foods"))
 			.isEqualTo(Fixtures.MAPPER.readTree("""
 					[{"name":"가상의 빵","grams":100,"gramsEstimated":true,"kcal":200,"proteinG":9.0,"carbsG":50.0,"fatG":4.0,"statedValues":["kcal"]},

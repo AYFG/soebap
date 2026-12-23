@@ -104,7 +104,7 @@ class FoodEstimateTests {
 		assertThat(request.required("model").stringValue()).isEqualTo("claude-haiku-5-5");
 		assertThat(request.at("/output_config/effort").stringValue()).isEqualTo("low");
 		assertThat(request.at("/output_config/format/type").stringValue()).isEqualTo("json_schema");
-		assertThat(request.at("/output_config/format/schema/properties/foods/items/required")).hasSize(6);
+		assertThat(request.at("/output_config/format/schema/properties/foods/items/required")).hasSize(7);
 		assertThat(Fixtures.MAPPER.readTree(request.at("/messages/0/content").stringValue()))
 			.isEqualTo(Fixtures.MAPPER.readTree("""
 					[{"no":1,"name":"가상의 닭가슴살","grams":150},{"no":2,"name":"가상의 돌","grams":10}]"""));
@@ -133,6 +133,21 @@ class FoodEstimateTests {
 		assertThat(mixed.required("foods").valueStream().map(food -> food.required("kcal").intValue()))
 			.containsExactly(248, 330, 330);
 		assertThat(Fixtures.MAPPER.readTree(CLAUDE.requests().get(1).at("/messages/0/content").stringValue())).hasSize(1);
+	}
+
+	@Test
+	void 술의_칼로리는_도수로_계산한다() {
+		CLAUDE.thenText("""
+				{"foods":[{"no":1,"known":true,"abv":16,"kcal":231,"protein_g":0,"carbs_g":0,"fat_g":0},
+				{"no":2,"known":true,"abv":4.5,"kcal":100,"protein_g":0.5,"carbs_g":3.5,"fat_g":0}]}""");
+		JsonNode foods = json(post("""
+				{"foods":[{"name":"가상의 소주","grams":360},{"name":"가상의 맥주","grams":500}]}""")).required("foods");
+		// 16×5.6×3.6 = 322.56, (4.5×5.6 + 4×4)×5 = 206
+		assertThat(foods.valueStream().map(food -> food.required("kcal").intValue())).containsExactly(323, 206);
+
+		CLAUDE.thenText("""
+				{"foods":[{"no":1,"known":true,"abv":101,"kcal":1,"protein_g":0,"carbs_g":0,"fat_g":0}]}""");
+		assertThat(post(one("가상의 술", 100)).statusCode()).isEqualTo(502);
 	}
 
 	@Test
@@ -197,11 +212,11 @@ class FoodEstimateTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", "비밀 음식", "{}", "{\"foods\":[]}", "{\"foods\":[null]}",
-			"{\"foods\":[{\"no\":2,\"known\":true,\"kcal\":1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"kcal\":901,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"kcal\":-1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"kcal\":400,\"protein_g\":50,\"carbs_g\":50,\"fat_g\":50}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"kcal\":400,\"protein_g\":null,\"carbs_g\":1,\"fat_g\":1}]}" })
+			"{\"foods\":[{\"no\":2,\"known\":true,\"abv\":0,\"kcal\":1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":901,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":-1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":400,\"protein_g\":50,\"carbs_g\":50,\"fat_g\":50}]}",
+			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":400,\"protein_g\":null,\"carbs_g\":1,\"fat_g\":1}]}" })
 	void 답이_이상하면_실패로_보고_저장하지_않는다(String answer) {
 		CLAUDE.thenText(answer);
 		assertError(post(one("비밀 음식", 100)), 502, "ESTIMATE_FAILED");
@@ -287,7 +302,7 @@ class FoodEstimateTests {
 
 	/** 100g의 값 */
 	private static String food(int no, boolean known, String kcal, String protein, String carbs, String fat) {
-		return "{\"no\":%d,\"known\":%s,\"kcal\":%s,\"protein_g\":%s,\"carbs_g\":%s,\"fat_g\":%s}".formatted(no, known,
+		return "{\"no\":%d,\"known\":%s,\"abv\":0,\"kcal\":%s,\"protein_g\":%s,\"carbs_g\":%s,\"fat_g\":%s}".formatted(no, known,
 				kcal, protein, carbs, fat);
 	}
 
