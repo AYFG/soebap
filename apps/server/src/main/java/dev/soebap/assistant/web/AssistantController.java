@@ -10,6 +10,7 @@ import dev.soebap.assistant.application.AssistantService.Usage;
 import dev.soebap.assistant.application.Question;
 import dev.soebap.assistant.infra.QuestionStore.Conversation;
 import dev.soebap.common.api.CurrentUser;
+import dev.soebap.nutrition.api.FoodEstimateUsage;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
@@ -45,12 +46,13 @@ class AssistantController {
 			@NotNull @Schema(example = "2030-01") String month, @NotNull Long questions,
 			@NotNull @Schema(description = "캐시에 쓰고 읽은 것까지 더한 값") Long inputTokens, @NotNull Long outputTokens,
 			@NotNull BigDecimal costUsd, @NotNull BigDecimal limitUsd,
-			@NotNull @Schema(description = "다음 달이 시작하는 시각") Instant resetsAt) {
+			@NotNull @Schema(description = "다음 달이 시작하는 시각") Instant resetsAt,
+			@NotNull @Schema(description = "음식의 영양 추정. 위의 합계와 한도에는 들어가지 않는다") FoodEstimateUsage.Total foodEstimates) {
 
 		static AssistantUsage of(Usage usage) {
 			return new AssistantUsage(usage.configured(), usage.month().toString(), usage.total().questions(),
 					usage.total().inputTokens(), usage.total().outputTokens(), usage.total().costUsd(),
-					usage.limitUsd(), usage.resetsAt());
+					usage.limitUsd(), usage.resetsAt(), usage.foodEstimates());
 		}
 
 	}
@@ -79,7 +81,7 @@ class AssistantController {
 		return new ConversationDetail(service.conversation(user.userId(), id));
 	}
 
-	@Operation(operationId = "getAssistantUsage", summary = "이번 달 사용량과 한도")
+	@Operation(operationId = "getAssistantUsage", summary = "이번 달 사용량과 한도. 음식의 영양 추정 사용량도 함께 준다")
 	@GetMapping("/usage")
 	AssistantUsage usage(@AuthenticationPrincipal CurrentUser user) {
 		return AssistantUsage.of(service.usage(user.userId()));

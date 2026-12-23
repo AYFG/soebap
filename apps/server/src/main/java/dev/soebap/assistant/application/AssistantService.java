@@ -20,6 +20,9 @@ import dev.soebap.assistant.infra.QuestionStore;
 import dev.soebap.assistant.infra.QuestionStore.Conversation;
 import dev.soebap.common.api.ApiException;
 import dev.soebap.common.api.TooManyAttemptsException;
+import dev.soebap.common.claude.ClaudePrices;
+import dev.soebap.common.claude.ModelPrice;
+import dev.soebap.nutrition.api.FoodEstimateUsage;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -43,7 +46,8 @@ public class AssistantService {
 
 	private static final Duration BUSY_RETRY = Duration.ofSeconds(10);
 
-	public record Usage(boolean configured, YearMonth month, Total total, BigDecimal limitUsd, Instant resetsAt) {
+	public record Usage(boolean configured, YearMonth month, Total total, BigDecimal limitUsd, Instant resetsAt,
+			FoodEstimateUsage.Total foodEstimates) {
 	}
 
 	private final AssistantModel model;
@@ -54,6 +58,10 @@ public class AssistantService {
 
 	private final AssistantProperties properties;
 
+	private final ModelPrice price;
+
+	private final FoodEstimateUsage foodEstimates;
+
 	private final Clock clock;
 
 	private final ZoneId zone;
@@ -61,11 +69,13 @@ public class AssistantService {
 	private final Semaphore running;
 
 	AssistantService(AssistantModel model, QuestionStore questions, ModelCallLog calls, AssistantProperties properties,
-			Clock clock, @Value("${soebap.time-zone}") ZoneId zone) {
+			ClaudePrices prices, FoodEstimateUsage foodEstimates, Clock clock, @Value("${soebap.time-zone}") ZoneId zone) {
 		this.model = model;
 		this.questions = questions;
 		this.calls = calls;
 		this.properties = properties;
+		this.price = prices.of(properties.model());
+		this.foodEstimates = foodEstimates;
 		this.clock = clock;
 		this.zone = zone;
 		this.running = new Semaphore(properties.maxConcurrent());
@@ -100,7 +110,7 @@ public class AssistantService {
 		try {
 			List<Turn> history = questions.answered(userId, conversationId, MAX_HISTORY, zone);
 			answer = model.answer(history, today, text, (outcome, usage) -> calls.add(userId, id, clock.instant(),
-					properties.model(), outcome, usage, (usage != null) ? properties.price().cost(usage) : null));
+					properties.model(), outcome, usage, (usage != null) ? price.cost(usage) : null));
 		}
 		catch (AssistantException ex) {
 			log.warn("질문에 답하지 못함: {} ({})", ex.reason(), ex.getMessage());
@@ -125,7 +135,7 @@ public class AssistantService {
 		Instant from = month.atDay(1).atStartOfDay(zone).toInstant();
 		Instant until = month.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant();
 		return new Usage(model.isConfigured(), month, calls.total(userId, from, until), properties.monthlyLimitUsd(),
-				until);
+				until, foodEstimates.month(userId, month));
 	}
 
 	public List<Conversation> conversations(UUID userId) {

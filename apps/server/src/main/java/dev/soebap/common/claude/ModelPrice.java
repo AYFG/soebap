@@ -1,4 +1,4 @@
-package dev.soebap.assistant.application;
+package dev.soebap.common.claude;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

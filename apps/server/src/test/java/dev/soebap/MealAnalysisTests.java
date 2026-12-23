@@ -12,9 +12,9 @@ import dev.soebap.nutrition.application.AnalyzedFood;
 import dev.soebap.nutrition.application.AnalyzedFood.Confidence;
 import dev.soebap.nutrition.application.MealPhotoAnalyzer;
 import dev.soebap.nutrition.application.MealPhotoAnalyzer.Result;
-import dev.soebap.nutrition.application.MealPhotoAnalyzer.TokenUsage;
-import dev.soebap.nutrition.application.PhotoAnalysisException;
-import dev.soebap.nutrition.application.PhotoAnalysisException.Reason;
+import dev.soebap.common.claude.TokenUsage;
+import dev.soebap.nutrition.application.ModelCallException;
+import dev.soebap.nutrition.application.ModelCallException.Reason;
 import dev.soebap.support.DatabaseConfiguration;
 import dev.soebap.support.TestClient;
 import org.junit.jupiter.api.BeforeEach;
@@ -132,7 +132,7 @@ class MealAnalysisTests {
 	@CsvSource({ "FAILED, 502, ANALYSIS_FAILED, 1", "TIMED_OUT, 504, ANALYSIS_TIMEOUT, 1",
 			"UNAVAILABLE, 503, ANALYSIS_UNAVAILABLE, 0" })
 	void 실패를_구분하고_시작하지_못한_것은_횟수에서_뺀다(Reason reason, int status, String code, int counted) {
-		given(analyzer.analyze(any())).willThrow(new PhotoAnalysisException(reason, "시험"));
+		given(analyzer.analyze(any())).willThrow(new ModelCallException(reason, "시험"));
 		assertProblem(post(PHOTO), status, code);
 		assertThat(jdbc.sql("select status from nutrition_photo_analysis").query(String.class).single())
 			.isEqualTo(reason.name());
@@ -198,7 +198,7 @@ class MealAnalysisTests {
 
 	private static Result result(String name, Integer kcal) {
 		return new Result(List.of(new AnalyzedFood(name, "1공기", kcal, new BigDecimal("5.5"), Confidence.HIGH)),
-				new TokenUsage(2400, 180));
+				new TokenUsage(2400, 0, 0, 180));
 	}
 
 	private void assertProblem(HttpResponse<String> response, int status, String code) {

@@ -16,7 +16,7 @@ import org.springframework.context.annotation.Import;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** API 키를 넣지 않은 서버. 묻고 답하기만 꺼지고, 꺼졌다는 것을 앱이 알 수 있다. */
+/** API 키를 넣지 않은 서버. Claude를 부르는 기능만 꺼지고, 꺼졌다는 것을 앱이 알 수 있다. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @Import(DatabaseConfiguration.class)
 class AssistantWithoutKeyTests {
@@ -33,6 +33,10 @@ class AssistantWithoutKeyTests {
 				"{\"id\":\"%s\",\"conversationId\":\"%s\",\"question\":\"질문\"}".formatted(UUID.randomUUID(), UUID.randomUUID()));
 		assertThat(response.statusCode()).isEqualTo(503);
 		assertThat(json(response).required("code").stringValue()).isEqualTo("ASSISTANT_NOT_CONFIGURED");
+
+		response = phone.postJson("/api/v1/food-estimates", token, "{\"foods\":[{\"name\":\"음식\",\"grams\":100}]}");
+		assertThat(response.statusCode()).isEqualTo(503);
+		assertThat(json(response).required("code").stringValue()).isEqualTo("ESTIMATE_NOT_CONFIGURED");
 
 		JsonNode usage = json(phone.get("/api/v1/assistant/usage", token));
 		assertThat(usage.required("configured").booleanValue()).isFalse();

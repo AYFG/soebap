@@ -34,7 +34,7 @@ import dev.soebap.assistant.application.AssistantException;
 import dev.soebap.assistant.application.AssistantException.Reason;
 import dev.soebap.assistant.application.AssistantModel;
 import dev.soebap.assistant.application.AssistantProperties;
-import dev.soebap.assistant.application.TokenUsage;
+import dev.soebap.common.claude.TokenUsage;
 import dev.soebap.mcp.api.ReadTools;
 import dev.soebap.mcp.api.ReadTools.ReadTool;
 import dev.soebap.mcp.api.ReadTools.Result;

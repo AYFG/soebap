@@ -12,7 +12,7 @@ import java.util.concurrent.Semaphore;
 import dev.soebap.common.api.ApiException;
 import dev.soebap.common.api.TooManyAttemptsException;
 import dev.soebap.nutrition.application.MealPhotoAnalyzer.Result;
-import dev.soebap.nutrition.application.PhotoAnalysisException.Reason;
+import dev.soebap.nutrition.application.ModelCallException.Reason;
 import dev.soebap.nutrition.infra.PhotoAnalysisLog;
 import dev.soebap.nutrition.infra.PhotoAnalysisLog.Status;
 import jakarta.validation.Validator;
@@ -83,12 +83,12 @@ public class PhotoAnalysisService {
 		try {
 			Result result = analyzer.analyze(jpeg);
 			if (!isValid(result.foods())) {
-				throw new PhotoAnalysisException(Reason.FAILED, "값이 정한 범위를 벗어남", result.usage());
+				throw new ModelCallException(Reason.FAILED, "값이 정한 범위를 벗어남", result.usage());
 			}
 			records.finish(id, Status.SUCCEEDED, result.usage());
 			return result.foods();
 		}
-		catch (PhotoAnalysisException ex) {
+		catch (ModelCallException ex) {
 			log.warn("사진 분석 실패: {} ({})", ex.reason(), ex.getMessage());
 			records.finish(id, Status.valueOf(ex.reason().name()), ex.usage());
 			throw toApiException(ex.reason());

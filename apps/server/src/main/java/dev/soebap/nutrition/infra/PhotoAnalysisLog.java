@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import dev.soebap.common.api.UtcTime;
-import dev.soebap.nutrition.application.MealPhotoAnalyzer.TokenUsage;
+import dev.soebap.common.claude.TokenUsage;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -63,8 +63,8 @@ public class PhotoAnalysisLog {
 				""")
 			.param("id", id)
 			.param("status", status.name())
-			.param("input", (usage != null) ? usage.inputTokens() : null)
-			.param("output", (usage != null) ? usage.outputTokens() : null)
+			.param("input", (usage != null) ? usage.input() : null)
+			.param("output", (usage != null) ? usage.output() : null)
 			.update();
 	}
 

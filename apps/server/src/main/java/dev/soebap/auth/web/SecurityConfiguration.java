@@ -62,7 +62,7 @@ class SecurityConfiguration {
 		return http.securityMatcher("/api/**")
 			.authorizeHttpRequests(requests -> requests.requestMatchers(HttpMethod.POST, "/api/v1/devices/pair")
 				.permitAll()
-				.requestMatchers("/api/v1/sync/**", "/api/v1/meal-analyses", "/api/v1/assistant/**")
+				.requestMatchers("/api/v1/sync/**", "/api/v1/meal-analyses", "/api/v1/food-estimates", "/api/v1/assistant/**")
 				.hasRole("DEVICE")
 				.anyRequest()
 				.denyAll())

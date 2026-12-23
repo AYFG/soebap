@@ -20,9 +20,9 @@ import com.sun.net.httpserver.HttpServer;
 import dev.soebap.nutrition.application.AnalyzedFood;
 import dev.soebap.nutrition.application.AnalyzedFood.Confidence;
 import dev.soebap.nutrition.application.MealPhotoAnalyzer.Result;
-import dev.soebap.nutrition.application.MealPhotoAnalyzer.TokenUsage;
-import dev.soebap.nutrition.application.PhotoAnalysisException;
-import dev.soebap.nutrition.application.PhotoAnalysisException.Reason;
+import dev.soebap.common.claude.TokenUsage;
+import dev.soebap.nutrition.application.ModelCallException;
+import dev.soebap.nutrition.application.ModelCallException.Reason;
 import dev.soebap.nutrition.application.PhotoAnalysisProperties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,7 +81,7 @@ class ClaudeMealPhotoAnalyzerTests {
 				  {"name":" 가상의 밥 ","amount":"1공기","kcal":300,"protein_g":5.55,"confidence":"HIGH"},
 				  {"name":"가상의 국","amount":"1그릇","kcal":120,"protein_g":8,"confidence":"low"}]}""");
 		Result result = analyze();
-		assertThat(result.usage()).isEqualTo(new TokenUsage(2400, 180));
+		assertThat(result.usage()).isEqualTo(new TokenUsage(2400, 0, 0, 180));
 		assertThat(result.foods()).containsExactly(
 				new AnalyzedFood("가상의 밥", "1공기", 300, new BigDecimal("5.6"), Confidence.HIGH),
 				new AnalyzedFood("가상의 국", "1그릇", 120, new BigDecimal("8.0"), Confidence.LOW));
@@ -116,9 +116,9 @@ class ClaudeMealPhotoAnalyzerTests {
 	@ValueSource(strings = { "refusal", "max_tokens", "schema_enforcement_failed", "처음 보는 값" })
 	void 끝까지_답하지_않으면_내용이_그럴듯해도_실패다(String stopReason) {
 		answer = message(stopReason, "{\"foods\":[]}");
-		PhotoAnalysisException failure = failure();
+		ModelCallException failure = failure();
 		assertThat(failure.reason()).isEqualTo(Reason.FAILED);
-		assertThat(failure.usage()).isEqualTo(new TokenUsage(2400, 180));
+		assertThat(failure.usage()).isEqualTo(new TokenUsage(2400, 0, 0, 180));
 	}
 
 	@ParameterizedTest
@@ -127,7 +127,7 @@ class ClaudeMealPhotoAnalyzerTests {
 			"{\"foods\":[{\"name\":\"비밀 음식\",\"amount\":\"1개\",\"kcal\":1,\"protein_g\":1,\"confidence\":\"비밀\"}]}" })
 	void 형식이_다르면_실패하고_내용은_메시지에_남기지_않는다(String text) {
 		answer = message("end_turn", text);
-		PhotoAnalysisException failure = failure();
+		ModelCallException failure = failure();
 		assertThat(failure.reason()).isEqualTo(Reason.FAILED);
 		assertThat(failure.usage()).isNotNull();
 		assertThat(failure).hasMessageNotContaining("비밀").hasNoCause();
@@ -139,7 +139,7 @@ class ClaudeMealPhotoAnalyzerTests {
 	void 오류_상태를_구분하고_스스로_다시_시도하지_않는다(int status, Reason reason) {
 		answer = exchange -> respond(exchange, status,
 				"{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"비밀\"}}");
-		PhotoAnalysisException failure = failure();
+		ModelCallException failure = failure();
 		assertThat(failure.reason()).isEqualTo(reason);
 		assertThat(failure).hasMessageContaining("HTTP " + status).hasMessageNotContaining("비밀");
 		assertThat(bodies).hasSize(1);
@@ -175,7 +175,7 @@ class ClaudeMealPhotoAnalyzerTests {
 
 	@Test
 	void 키가_없으면_부르지_않는다() {
-		PhotoAnalysisException failure = catchThrowableOfType(PhotoAnalysisException.class,
+		ModelCallException failure = catchThrowableOfType(ModelCallException.class,
 				() -> analyzer("").analyze(PHOTO));
 		assertThat(failure.reason()).isEqualTo(Reason.UNAVAILABLE);
 		assertThat(bodies).isEmpty();
@@ -185,8 +185,8 @@ class ClaudeMealPhotoAnalyzerTests {
 		return analyzer("test-only-key").analyze(PHOTO);
 	}
 
-	private PhotoAnalysisException failure() {
-		return catchThrowableOfType(PhotoAnalysisException.class, this::analyze);
+	private ModelCallException failure() {
+		return catchThrowableOfType(ModelCallException.class, this::analyze);
 	}
 
 	private ClaudeMealPhotoAnalyzer analyzer(String key) {

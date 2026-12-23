@@ -1,5 +1,6 @@
 package dev.soebap.assistant.application;
 
+import dev.soebap.common.claude.TokenUsage;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.BiConsumer;

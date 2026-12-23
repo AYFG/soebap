@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-import dev.soebap.assistant.application.TokenUsage;
 import dev.soebap.common.api.UtcTime;
+import dev.soebap.common.claude.TokenUsage;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;

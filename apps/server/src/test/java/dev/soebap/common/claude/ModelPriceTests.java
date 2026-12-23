@@ -1,8 +1,6 @@
-package dev.soebap.assistant.application;
+package dev.soebap.common.claude;
 
 import java.math.BigDecimal;
-import java.net.URI;
-import java.time.Duration;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
@@ -31,11 +29,12 @@ class ModelPriceTests {
 	}
 
 	@Test
-	void 가격을_모르는_모델로는_시작하지_않는다() {
-		assertThatIllegalArgumentException()
-			.isThrownBy(() -> new AssistantProperties("", URI.create("http://127.0.0.1"), "unknown-model", "medium",
-					BigDecimal.ONE, 1, Duration.ofSeconds(1), Map.of("known-model", PLAIN)))
+	void 가격을_모르는_모델은_쓸_수_없다() {
+		ClaudePrices prices = new ClaudePrices(Map.of("known-model", PLAIN));
+		assertThat(prices.of("known-model")).isEqualTo(PLAIN);
+		assertThatIllegalArgumentException().isThrownBy(() -> prices.of("unknown-model"))
 			.withMessageContaining("unknown-model");
+		assertThatIllegalArgumentException().isThrownBy(() -> new ClaudePrices(null).of("known-model"));
 	}
 
 }
