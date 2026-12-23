@@ -32,9 +32,9 @@ apps/mobile/
 | 레이어 | 슬라이스 |
 |---|---|
 | pages | `home` `active-workout` `workout-history` `cardio` `meals` `body-weight` `progress` `ask` `routines` `settings` |
-| widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` |
+| widgets | `next-routine-card` `exercise-card` `exercise-order` `exercise-picker` `workout-timer-bar` `progress-chart` `photo-thumb` |
 | features: 운동 | `start-workout` `complete-set` `edit-set` `add-exercises` `swap-exercise` `skip-exercise` `reorder-exercises` `control-rest-timer` `finish-workout` `apply-progression` `add-past-workout` `delete-workout` |
-| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo` `confirm-meal-photo` `reuse-meal` `log-body-weight` |
+| features: 기록 | `log-cardio` `log-meal` `skip-meal` `queue-meal-photo` `analyze-meal-photo` `confirm-meal-photo` `delete-meal-photo` `estimate-food` `reuse-meal` `log-body-weight` |
 | features: 관리 | `edit-routine` `create-exercise` `set-goal` `pair-server` `upload-changes` `restore-data` `ask-question` |
 | entities | `exercise` `routine` `workout` `workout-set` `cardio` `meal` `meal-photo` `body-weight` `goal` `setting` `server-connection` `sync-record` `question` |
 
