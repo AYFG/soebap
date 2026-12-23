@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { amountLabel, savedFoodsQuery, setSavedFoodDeleted, type Food } from '@/entities/meal';
+import { amountLabel, foodValues, savedFoodsQuery, setSavedFoodDeleted, type Food } from '@/entities/meal';
 import { Button, showUndo, Txt } from '@/shared/ui';
 
 const label = (f: Food) => `${f.name} ${amountLabel(f.amount)}${f.kcal === null ? '' : ` ${f.kcal}kcal`}`;
@@ -26,7 +26,7 @@ export function SavedFoodPicker({ onPick }: { onPick: (food: Food) => void }) {
             accessibilityLabel={removing ? `${f.name} 메뉴에서 빼기` : `${f.name} 기록`}
             variant="line"
             onPress={() => {
-              if (!removing) return onPick({ name: f.name, amount: f.amount, kcal: f.kcal, proteinG: f.proteinG });
+              if (!removing) return onPick(foodValues(f));
               setSavedFoodDeleted(f.id, true);
               showUndo(`${f.name} 메뉴에서 뺌`, () => setSavedFoodDeleted(f.id, false));
             }}

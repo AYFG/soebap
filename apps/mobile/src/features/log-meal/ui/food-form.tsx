@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
-import { amountLabel, saveFood, type Food, type MealItem } from '@/entities/meal';
+import { amountLabel, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
-  describeExtra,
+  allowBlanks,
+  estimatesItself,
   estimateTarget,
   fillEstimate,
   isEstimated,
@@ -27,26 +28,38 @@ type EstimateResult = { estimate: Estimate } | { notice: string; retry: boolean 
 type Props = {
   initial: Food | null;
   submitLabel: string;
-  /** 이름과 중량으로 칼로리와 단백질을 추정한다. 빼면 직접 적기만 한다. */
+  /** 이름과 중량으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
   onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
   /** source 는 추정한 값을 넣었을 때만 준다. */
   onSubmit: (food: Food, source: MealItem['source'] | null) => void;
 };
 
+const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
+  [
+    { key: 'kcal', label: '칼로리 (선택)', unit: 'kcal' },
+    { key: 'proteinG', label: '단백질 (선택)', unit: 'g' },
+  ],
+  [
+    { key: 'carbsG', label: '탄수화물 (선택)', unit: 'g' },
+    { key: 'fatG', label: '지방 (선택)', unit: 'g' },
+  ],
+];
+
 /** 이만큼 더 적지 않으면 입력을 마친 것으로 보고 한 번만 추정한다. */
 const SETTLE_MS = 1000;
 
-/** 음식 이름과 양. 칼로리와 단백질은 몰라도 된다. */
+/** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
 export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial));
   const [toMenu, setToMenu] = useState(false);
-  const { asking, notice, retry } = useEstimate(estimateTarget(draft), onEstimate, (target, estimate) => setDraft((d) => fillEstimate(d, target, estimate)));
+  const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate) =>
+    setDraft((d) => fillEstimate(d, target, estimate)),
+  );
 
   const food = toFood(draft);
   const servings = servingChoices(initial);
   const serving = draft.gramsText.trim() === '' ? draft.serving : null;
-  const extra = describeExtra(draft);
-  const status = asking ? '칼로리와 단백질을 추정하는 중' : isEstimated(draft) ? '추정한 값입니다. 다르면 고치세요.' : notice;
+  const status = asking ? '칼로리와 영양소를 추정하는 중' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice;
 
   const submit = () => {
     if (!food) return;
@@ -82,35 +95,40 @@ export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) 
           </View>
         </View>
         <View>
-          <View className="flex-row gap-6">
-            <View className="flex-1">
-              <TextField
-                label="칼로리 (선택)"
-                unit="kcal"
-                keyboardType="number-pad"
-                maxLength={5}
-                value={draft.kcal.text}
-                onChange={(t) => setDraft((d) => setNutrient(d, 'kcal', t))}
-              />
-            </View>
-            <View className="flex-1">
-              <TextField
-                label="단백질 (선택)"
-                unit="g"
-                keyboardType="decimal-pad"
-                maxLength={5}
-                value={draft.proteinG.text}
-                onChange={(t) => setDraft((d) => setNutrient(d, 'proteinG', t))}
-              />
-            </View>
+          <View className="gap-4">
+            {FIELDS.map((row) => (
+              <View key={row[0]!.key} className="flex-row gap-6">
+                {row.map(({ key, label, unit }) => (
+                  <View key={key} className="flex-1">
+                    <TextField
+                      label={label}
+                      unit={unit}
+                      keyboardType={key === 'kcal' ? 'number-pad' : 'decimal-pad'}
+                      maxLength={5}
+                      value={draft[key].text}
+                      onChange={(t) => setDraft((d) => setNutrient(d, key, t))}
+                    />
+                  </View>
+                ))}
+              </View>
+            ))}
           </View>
           {status ? (
             <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
               {status}
             </Txt>
           ) : null}
-          {extra ? <Txt className="mt-1 text-sm text-muted">{`${extra} (기록에는 남지 않습니다)`}</Txt> : null}
-          {retry ? <Button label="다시 추정" variant="line" className="mt-2 self-start" onPress={retry} /> : null}
+          {ask ? (
+            <Button
+              label="다시 추정"
+              variant="line"
+              className="mt-2 self-start"
+              onPress={() => {
+                setDraft(allowBlanks);
+                ask();
+              }}
+            />
+          ) : null}
         </View>
         <Button
           label="자주 먹는 메뉴에도 넣기"
@@ -129,8 +147,11 @@ export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) 
   );
 }
 
-/** 입력이 끝나면 한 번만 추정한다. 같은 이름과 중량은 다시 시킬 때만 또 묻는다. 기다리는 동안에도 저장할 수 있다. */
-function useEstimate(target: EstimateTarget | null, onEstimate: Props['onEstimate'], onFill: (target: EstimateTarget, estimate: Estimate) => void) {
+/**
+ * 입력이 끝나면 한 번만 추정한다. 같은 이름과 중량은 다시 시킬 때만 또 묻는다. 기다리는 동안에도 저장할 수 있다.
+ * @param auto 시키지 않아도 추정할지. 아니면 ask 를 부를 때만 한다
+ */
+function useEstimate(target: EstimateTarget | null, auto: boolean, onEstimate: Props['onEstimate'], onFill: (target: EstimateTarget, estimate: Estimate) => void) {
   /** 마지막으로 물은 것. failed 가 없으면 답을 기다리는 중 */
   const [state, setState] = useState<{ key: string; failed: { notice: string; retry: boolean } | null } | null>(null);
   const latest = useRef({ onEstimate, onFill });
@@ -148,7 +169,7 @@ function useEstimate(target: EstimateTarget | null, onEstimate: Props['onEstimat
   };
   const askRef = useRef(ask);
 
-  const enabled = !!onEstimate;
+  const enabled = !!onEstimate && auto;
   const name = target?.name;
   const grams = target?.grams;
   const key = target ? `${name}|${grams}` : null;
@@ -159,9 +180,10 @@ function useEstimate(target: EstimateTarget | null, onEstimate: Props['onEstimat
   }, [enabled, key, name, grams]);
 
   const current = state && state.key === key ? state : null;
+  const canAsk = !!onEstimate && target && key && (current ? current.failed?.retry : !auto);
   return {
     asking: current !== null && current.failed === null,
     notice: current?.failed?.notice ?? null,
-    retry: target && key && current?.failed?.retry ? () => void ask(key, target) : null,
+    ask: canAsk ? () => void ask(key, target) : null,
   };
 }

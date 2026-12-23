@@ -130,10 +130,10 @@ export function MealPhotoPage({ id }: { id: string }) {
                 <Button label="빼기" accessibilityLabel={`${f.name} 빼기`} onPress={() => change(foods.filter((_, j) => j !== i))} />
               </View>
             ))}
-            {foods.some((f) => f.source !== 'MANUAL') ? <Txt className="pt-3 text-sm text-muted">칼로리와 단백질은 추정한 값입니다.</Txt> : null}
+            {foods.some((f) => f.source !== 'MANUAL') ? <Txt className="pt-3 text-sm text-muted">칼로리와 영양소는 추정한 값입니다.</Txt> : null}
             <Button label="음식 추가" variant="line" className="mt-3" onPress={() => setEditing('new')} />
           </View>
-          <SavedFoodPicker onPick={({ name, amount, kcal, proteinG }) => add({ name, amount, kcal, proteinG, source: 'MANUAL' })} />
+          <SavedFoodPicker onPick={(food) => add({ ...food, source: 'MANUAL' })} />
         </View>
       </ScrollView>
       <View className="px-6 pt-2">

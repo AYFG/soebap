@@ -25,8 +25,8 @@ export function HomePage() {
   const routines = data.routines.filter((r) => r.exercises.length > 0);
   const pickedId = picked && picked.nextId === data.nextId && routines.some((r) => r.id === picked.id) ? picked.id : null;
   const activeRoutineId = active?.session.routineId;
-  const selectedId =
-    (activeRoutineId && routines.some((r) => r.id === activeRoutineId) ? activeRoutineId : null) ?? pickedId ?? data.nextId;
+  // 진행 중인 운동의 루틴이 없으면 다른 루틴을 하는 것처럼 보이지 않게 비운다.
+  const selectedId = active ? (routines.find((r) => r.id === activeRoutineId)?.id ?? null) : (pickedId ?? data.nextId);
 
   const start = () => {
     if (!selectedId) return;

@@ -2,8 +2,8 @@ import type { schema } from '@/shared/db';
 
 export type Goal = typeof schema.bodyGoal.$inferSelect;
 export type GoalValues = Omit<Goal, 'id' | 'revision' | 'deleted' | 'uploadedRevision' | 'startDate'>;
-export type Sex = Goal['sex'];
-export type Activity = Goal['activity'];
+export type Sex = NonNullable<Goal['sex']>;
+export type Activity = NonNullable<Goal['activity']>;
 
 export const KCAL_STEP = 50;
 export const PROTEIN_STEP = 5;
@@ -15,7 +15,8 @@ const PROTEIN_PER_KG = 1.8;
 
 const roundTo = (value: number, step: number) => Math.round(value / step) * step;
 
-export type KcalInput = Pick<GoalValues, 'sex' | 'heightCm' | 'birthYear' | 'activity' | 'targetWeightKg' | 'weeklyLossKg'> & {
+type BodyInput = Pick<GoalValues, 'sex' | 'heightCm' | 'birthYear' | 'activity' | 'targetWeightKg' | 'weeklyLossKg'>;
+export type KcalInput = { [K in keyof BodyInput]: NonNullable<BodyInput[K]> } & {
   /** 체중 7일 평균 */
   weightKg: number;
   year: number;

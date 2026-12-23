@@ -151,7 +151,25 @@ export interface paths {
         get: operations["getConversation"];
         put?: never;
         post?: never;
-        delete?: never;
+        /** 대화 하나의 질문과 답을 지운다. 이미 없어도 204다 */
+        delete: operations["deleteConversation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/my-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 서버에 있는 내 기록과 질문을 모두 지우고 이 휴대폰의 연결을 끊는다. 되돌릴 수 없다 */
+        delete: operations["eraseMyData"];
         options?: never;
         head?: never;
         patch?: never;
@@ -189,6 +207,8 @@ export interface components {
             /** Format: int32 */
             kcal: number;
             proteinG: number;
+            carbsG: number;
+            fatG: number;
             /** @enum {string} */
             confidence: "HIGH" | "MEDIUM" | "LOW";
         };
@@ -394,7 +414,7 @@ export interface components {
         };
         WorkoutSessionData: {
             /** Format: uuid */
-            routineId: string;
+            routineId?: string | null;
             /** Format: date */
             date: string;
             /** Format: date-time */
@@ -532,6 +552,8 @@ export interface components {
             /** Format: int32 */
             kcal?: number | null;
             proteinG?: number | null;
+            carbsG?: number | null;
+            fatG?: number | null;
             /** @enum {string} */
             source: "MANUAL" | "AI" | "AI_EDITED";
         };
@@ -554,6 +576,8 @@ export interface components {
             /** Format: int32 */
             kcal?: number | null;
             proteinG?: number | null;
+            carbsG?: number | null;
+            fatG?: number | null;
         };
         NutritionSavedFoodRecord: {
             /**
@@ -591,19 +615,19 @@ export interface components {
         BodyGoalData: {
             /** Format: date */
             startDate: string;
-            targetWeightKg: number;
-            weeklyLossKg: number;
+            targetWeightKg?: number | null;
+            weeklyLossKg?: number | null;
             /** Format: int32 */
             kcal: number;
             /** Format: int32 */
-            proteinG: number;
-            /** @enum {string} */
-            sex: "MALE" | "FEMALE";
-            heightCm: number;
+            proteinG?: number | null;
+            /** @enum {string|null} */
+            sex?: "MALE" | "FEMALE" | null;
+            heightCm?: number | null;
             /** Format: int32 */
-            birthYear: number;
-            /** @enum {string} */
-            activity: "LOW" | "NORMAL" | "HIGH";
+            birthYear?: number | null;
+            /** @enum {string|null} */
+            activity?: "LOW" | "NORMAL" | "HIGH" | null;
         };
         BodyGoalRecord: {
             /**
@@ -621,9 +645,9 @@ export interface components {
         /** @description type에 따라 data의 모양이 다르다 */
         SyncRecord: components["schemas"]["WorkoutExerciseRecord"] | components["schemas"]["WorkoutRoutineRecord"] | components["schemas"]["WorkoutRoutineExerciseRecord"] | components["schemas"]["WorkoutSessionRecord"] | components["schemas"]["WorkoutSessionExerciseRecord"] | components["schemas"]["WorkoutSetRecord"] | components["schemas"]["WorkoutCardioRecord"] | components["schemas"]["NutritionMealRecord"] | components["schemas"]["NutritionMealItemRecord"] | components["schemas"]["NutritionSavedFoodRecord"] | components["schemas"]["BodyWeightRecord"] | components["schemas"]["BodyGoalRecord"];
         Problem: {
-            detail?: string;
-            status: number;
             code: string;
+            status: number;
+            detail?: string;
         };
     };
     responses: never;
@@ -908,6 +932,62 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ConversationDetail"];
                 };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    eraseMyData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 오류. code로 구분한다 */
             default: {

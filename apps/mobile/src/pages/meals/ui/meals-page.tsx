@@ -7,6 +7,7 @@ import { goalQuery } from '@/entities/goal';
 import {
   dayMealsQuery,
   describeMeal,
+  describeNutrition,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   missingSlots,
@@ -34,8 +35,6 @@ type Props = {
   slot?: MealSlot;
 };
 
-const round = (g: number) => Math.round(g * 10) / 10;
-
 export function MealsPage({ date, slot: initialSlot }: Props) {
   const router = useRouter();
   const [openedAt] = useState(() => Date.now());
@@ -54,6 +53,8 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const name = MEAL_SLOT_LABELS[slot];
   const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
   const total = sumFoods(meals.flatMap((m) => m.items));
+  const unknownCarbsFat = meals.flatMap((m) => m.items).filter((i) => i.carbsG === null || i.fatG === null).length;
+  const slotTotal = describeNutrition(sumFoods(meal.items));
   const missing = missingSlots(meals, photoSlots);
   /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
   const others = meals.filter((m) => m.slot !== slot && m.status === 'EATEN');
@@ -125,6 +126,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
             <Txt className="py-5 text-lg text-muted">{meal.status === 'SKIPPED' ? '안 먹음' : '기록 없음'}</Txt>
           ) : null}
         </View>
+        {meal.items.length > 1 && slotTotal ? <Txt className="pt-3 text-sm text-muted">{`${name} 합계 ${slotTotal}`}</Txt> : null}
         <Button
           label="음식 추가"
           accessibilityLabel={`${name}에 음식 추가`}
@@ -162,10 +164,14 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         <View className="mt-6 gap-1">
           <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
           <Txt className="text-xl font-semibold">
-            {`${formatVolume(total.kcal)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}kcal`}
+            {`${formatVolume(total.kcal ?? 0)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}kcal`}
           </Txt>
-          <Txt className="text-xl font-semibold">{`단백질 ${round(total.proteinG)}${goal ? ` / ${goal.proteinG}` : ''}g`}</Txt>
-          {total.unknownKcal > 0 ? <Txt className="text-sm text-muted">{`칼로리를 적지 않은 음식 ${total.unknownKcal}개는 뺐습니다.`}</Txt> : null}
+          <Txt className="text-xl font-semibold">{`단백질 ${total.proteinG ?? 0}${goal?.proteinG != null ? ` / ${goal.proteinG}` : ''}g`}</Txt>
+          {total.carbsG !== null || total.fatG !== null ? (
+            <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
+          ) : null}
+          {total.unknown.kcal > 0 ? <Txt className="text-sm text-muted">{`칼로리를 적지 않은 음식 ${total.unknown.kcal}개는 뺐습니다.`}</Txt> : null}
+          {unknownCarbsFat > 0 ? <Txt className="text-sm text-muted">{`탄수화물이나 지방을 적지 않은 음식 ${unknownCarbsFat}개는 그 값을 뺐습니다.`}</Txt> : null}
           <Txt className="text-sm text-muted">
             {missing.length === 0 ? '세 끼가 모두 기록됨' : `기록 없는 끼니: ${missing.map((s) => MEAL_SLOT_LABELS[s]).join(', ')}`}
           </Txt>

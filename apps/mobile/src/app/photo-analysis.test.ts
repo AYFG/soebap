@@ -7,7 +7,7 @@ import { db, migrateDatabase, schema } from '@/shared/db';
 
 vi.mock('@/shared/photos', () => ({ readForAnalysis: async (id: string) => new TextEncoder().encode(id) }));
 
-const FOODS = [{ name: '현미밥', amount: '1공기', kcal: 300, proteinG: 6.5, confidence: 'HIGH' }];
+const FOODS = [{ name: '현미밥', amount: '1공기', kcal: 300, proteinG: 6.5, carbsG: 65, fatG: 0.6, confidence: 'HIGH' }];
 const ok = (foods: unknown = FOODS) => new Response(JSON.stringify({ foods }));
 const fail = (status: number, code: string, retryAfter?: number) =>
   new Response(JSON.stringify({ code, status }), { status, headers: retryAfter ? { 'Retry-After': String(retryAfter) } : {} });

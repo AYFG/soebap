@@ -2,8 +2,10 @@ import {
   createMeal,
   createMealItem,
   findMeal,
+  foodValues,
   getMealItem,
   listMealItems,
+  NUTRIENTS,
   updateMeal,
   updateMealItem,
   type Food,
@@ -56,8 +58,10 @@ export function removeFood(itemId: string): () => void {
 export function editFood(itemId: string, food: Food, estimated: MealItem['source'] | null = null): () => void {
   const before = getMealItem(itemId);
   if (!before) return () => {};
-  const { name, amount, kcal, proteinG, source } = before;
+  const { source } = before;
+  // 바꾼 것이 없으면 출처도 그대로 둔다.
+  if (estimated === null && NUTRIENTS.every((key) => food[key] === before[key]) && food.name === before.name && food.amount === before.amount) return () => {};
   updateMealItem(itemId, { ...food, source: estimated ?? (source === 'AI' ? 'AI_EDITED' : source) });
-  return () => updateMealItem(itemId, { name, amount, kcal, proteinG, source });
+  return () => updateMealItem(itemId, { ...foodValues(before), source });
 }
 

@@ -5,7 +5,13 @@ export type Meal = typeof schema.nutritionMeal.$inferSelect;
 export type MealItem = typeof schema.nutritionMealItem.$inferSelect;
 export type SavedFood = typeof schema.nutritionSavedFood.$inferSelect;
 export type MealSlot = Meal['slot'];
-export type Food = Pick<MealItem, 'name' | 'amount' | 'kcal' | 'proteinG'>;
+export const NUTRIENTS = ['kcal', 'proteinG', 'carbsG', 'fatG'] as const;
+export type Nutrient = (typeof NUTRIENTS)[number];
+type Nutrients = Pick<MealItem, Nutrient>;
+export type Food = Pick<MealItem, 'name' | 'amount'> & Nutrients;
+
+/** 음식의 값만. id 같은 다른 칸은 뺀다. */
+export const foodValues = ({ name, amount, kcal, proteinG, carbsG, fatG }: Food): Food => ({ name, amount, kcal, proteinG, carbsG, fatG });
 
 /** 하루의 끼니 하나. 기록이 없으면 NONE */
 export type DayMeal = { slot: MealSlot; status: Meal['status'] | 'NONE'; items: MealItem[] };
@@ -25,18 +31,26 @@ export function slotAt(ms: number): MealSlot {
   return 'SNACK';
 }
 
-export type Nutrition = { kcal: number; proteinG: number; /** 칼로리를 적지 않은 음식 수 */ unknownKcal: number };
+/** 적힌 값만 더한 합계. 한 음식도 적지 않은 영양소는 0 이 아니라 null */
+export type Nutrition = Nutrients & {
+  /** 값을 적지 않은 음식 수 */
+  unknown: Record<Nutrient, number>;
+};
 
-export function sumFoods(foods: readonly Pick<Food, 'kcal' | 'proteinG'>[]): Nutrition {
-  return foods.reduce<Nutrition>(
-    (sum, f) => ({
-      kcal: sum.kcal + (f.kcal ?? 0),
-      proteinG: sum.proteinG + (f.proteinG ?? 0),
-      unknownKcal: sum.unknownKcal + (f.kcal === null ? 1 : 0),
-    }),
-    { kcal: 0, proteinG: 0, unknownKcal: 0 },
-  );
+export function sumFoods(foods: readonly Nutrients[]): Nutrition {
+  const sum: Nutrition = { kcal: null, proteinG: null, carbsG: null, fatG: null, unknown: { kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 } };
+  for (const food of foods) {
+    for (const key of NUTRIENTS) {
+      const value = food[key];
+      if (value === null) sum.unknown[key] += 1;
+      else sum[key] = round(key, (sum[key] ?? 0) + value);
+    }
+  }
+  return sum;
 }
+
+/** 칼로리는 정수, 나머지는 소수 첫째 자리까지 */
+const round = (key: Nutrient, value: number): number => (key === 'kcal' ? Math.round(value) : Math.round(value * 10) / 10);
 
 /** 아직 기록이 없는 아침, 점심, 저녁. 확인하지 않은 사진이 있는 끼니도 기록이 없는 것으로 본다. */
 export const missingSlots = (meals: readonly DayMeal[], pendingPhotoSlots: readonly (MealSlot | null)[]): MealSlot[] =>
@@ -51,29 +65,31 @@ const servings = (amount: string): number => {
   return (m && Number(m[1])) || 1;
 };
 
-/** 양을 바꾸면 칼로리와 단백질도 같은 비율로 바꾼다. */
-export function changeAmount<T extends Pick<Food, 'amount' | 'kcal' | 'proteinG'>>(food: T, amount: string): T {
+/** 양을 바꾸면 칼로리와 영양소도 같은 비율로 바꾼다. */
+export function changeAmount<T extends Pick<Food, 'amount'> & Nutrients>(food: T, amount: string): T {
   const ratio = servings(amount) / servings(food.amount);
-  return {
-    ...food,
-    amount,
-    kcal: food.kcal === null ? null : Math.round(food.kcal * ratio),
-    proteinG: food.proteinG === null ? null : Math.round(food.proteinG * ratio * 10) / 10,
-  };
+  const scale = (key: Nutrient) => (food[key] === null ? null : round(key, food[key] * ratio));
+  return { ...food, amount, kcal: scale('kcal'), proteinG: scale('proteinG'), carbsG: scale('carbsG'), fatG: scale('fatG') };
 }
 
-const grams = (g: number) => `단백질 ${Math.round(g * 10) / 10}g`;
-
-/** '1인분 · 450kcal · 단백질 20g' */
-export const describeFood = (f: Food): string =>
-  [amountLabel(f.amount), f.kcal === null ? null : `${f.kcal}kcal`, f.proteinG === null ? null : grams(f.proteinG)]
+/** '450kcal · 단백질 20g · 탄수화물 60g · 지방 9g'. 모르는 값은 뺀다. */
+export const describeNutrition = ({ kcal, proteinG, carbsG, fatG }: Nutrients): string =>
+  [
+    kcal === null ? null : `${formatVolume(kcal)}kcal`,
+    proteinG === null ? null : `단백질 ${proteinG}g`,
+    carbsG === null ? null : `탄수화물 ${carbsG}g`,
+    fatG === null ? null : `지방 ${fatG}g`,
+  ]
     .filter(Boolean)
     .join(' · ');
+
+/** '1인분 · 450kcal · 단백질 20g' */
+export const describeFood = (f: Food): string => [amountLabel(f.amount), describeNutrition(f)].filter(Boolean).join(' · ');
 
 /** '김밥, 우유 · 600kcal' */
 export function describeMeal(meal: DayMeal): string {
   if (meal.status === 'NONE') return '기록 없음';
   if (meal.status === 'SKIPPED') return '안 먹음';
   const { kcal } = sumFoods(meal.items);
-  return meal.items.map((i) => i.name).join(', ') + (kcal > 0 ? ` · ${formatVolume(kcal)}kcal` : '');
+  return meal.items.map((i) => i.name).join(', ') + (kcal ? ` · ${formatVolume(kcal)}kcal` : '');
 }

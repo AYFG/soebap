@@ -9,10 +9,10 @@ import { routineLetter } from '@/shared/lib';
 
 const tables = [...WORKOUT_TABLES, ...CARDIO_TABLES, 'workout_routine', 'local_workout_state'];
 
-/** 지금 루틴 순서의 글자. 지운 루틴은 글자가 없다. */
+/** 지금 루틴 순서의 글자. 지운 루틴과 루틴 없이 한 운동은 글자가 없다. */
 function letters() {
   const index = new Map(listRoutines().map((r, i) => [r.id, routineLetter(i)]));
-  return (routineId: string) => index.get(routineId) ?? '운동';
+  return (routineId: string | null) => (routineId === null ? '자유 운동' : (index.get(routineId) ?? '운동'));
 }
 
 /** 날짜마다 달력에 적을 말. 운동은 루틴의 글자, 유산소만 한 날은 '유산소' */

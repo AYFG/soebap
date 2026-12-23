@@ -3,7 +3,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { db, insertRow, schema, updateRow } from '@/shared/db';
 
-import { MEAL_SLOTS, type DayMeal, type Food, type Meal, type MealItem, type MealSlot, type SavedFood } from '../model/meal';
+import { foodValues, MEAL_SLOTS, type DayMeal, type Food, type Meal, type MealItem, type MealSlot, type SavedFood } from '../model/meal';
 
 const { nutritionMeal, nutritionMealItem, nutritionSavedFood } = schema;
 export const MEAL_TABLES = ['nutrition_meal', 'nutrition_meal_item'];
@@ -76,10 +76,11 @@ export function listSavedFoods(): SavedFood[] {
 }
 
 /** 같은 이름이 있으면 그 메뉴의 양과 칼로리를 바꾼다. */
-export function saveFood({ name, amount, kcal, proteinG }: Food): void {
+export function saveFood(food: Food): void {
+  const { name, ...values } = foodValues(food);
   const existing = listSavedFoods().find((f) => f.name === name);
-  if (existing) updateRow(nutritionSavedFood, existing.id, { amount, kcal, proteinG });
-  else insertRow(nutritionSavedFood, { name, amount, kcal, proteinG });
+  if (existing) updateRow(nutritionSavedFood, existing.id, values);
+  else insertRow(nutritionSavedFood, { name, ...values });
 }
 
 export function setSavedFoodDeleted(id: string, deleted: boolean): void {

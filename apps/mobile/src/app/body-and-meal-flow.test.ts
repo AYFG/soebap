@@ -12,7 +12,7 @@ import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-m
 import { db, migrateDatabase, schema } from '@/shared/db';
 
 const DAY = '2030-01-10';
-const rice: Food = { name: '김밥', amount: '1인분', kcal: 480, proteinG: 14 };
+const rice: Food = { name: '김밥', amount: '1인분', kcal: 480, proteinG: 14, carbsG: 70.5, fatG: 12 };
 const meal = (slot: MealSlot, date = DAY) => listDayMeals(date).find((m) => m.slot === slot)!;
 
 beforeAll(() => migrateDatabase());
@@ -79,10 +79,14 @@ test('음식을 적고 지우고 되돌린다', () => {
   restore();
   expect(meal('LUNCH')).toMatchObject({ status: 'EATEN', items: [{ name: '우유', source: 'MANUAL' }] });
 
-  const revert = editFood(meal('LUNCH').items[0]!.id, { ...rice, name: '두유' });
+  const { id, revision } = meal('LUNCH').items[0]!;
+  editFood(id, { ...rice, name: '우유' });
+  expect(meal('LUNCH').items[0]!.revision).toBe(revision);
+  const revert = editFood(id, { ...rice, name: '두유', carbsG: 1, fatG: null });
+  expect(meal('LUNCH').items[0]).toMatchObject({ carbsG: 1, fatG: null });
   expect(meal('LUNCH').items[0]!.name).toBe('두유');
   revert();
-  expect(meal('LUNCH').items[0]!.name).toBe('우유');
+  expect(meal('LUNCH').items[0]).toMatchObject({ ...rice, name: '우유' });
 });
 
 test('안 먹음에 음식을 적으면 먹은 것이 되고, 되돌리면 안 먹음으로 돌아간다', () => {

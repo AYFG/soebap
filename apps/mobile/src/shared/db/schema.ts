@@ -58,9 +58,8 @@ export const workoutSession = sqliteTable(
   'workout_session',
   {
     ...syncColumns,
-    routineId: text('routine_id')
-      .notNull()
-      .references(() => workoutRoutine.id),
+    /** 루틴 없이 한 운동이면 null */
+    routineId: text('routine_id').references(() => workoutRoutine.id),
     startedAt: integer('started_at'),
     endedAt: integer('ended_at'),
     autoEnded: integer('auto_ended', { mode: 'boolean' }).notNull().default(false),
@@ -139,14 +138,16 @@ export const bodyWeight = sqliteTable(
 export const bodyGoal = sqliteTable('body_goal', {
   ...syncColumns,
   startDate: text('start_date').notNull(),
-  targetWeightKg: real('target_weight_kg').notNull(),
-  weeklyLossKg: real('weekly_loss_kg').notNull(),
   kcal: integer('kcal').notNull(),
-  proteinG: integer('protein_g').notNull(),
-  sex: text('sex', { enum: SEXES }).notNull(),
-  heightCm: real('height_cm').notNull(),
-  birthYear: integer('birth_year').notNull(),
-  activity: text('activity', { enum: ACTIVITIES }).notNull(),
+  // 나머지는 칼로리만 정한 목표에서 비어 있다.
+  targetWeightKg: real('target_weight_kg'),
+  /** 늘리는 목표면 음수 */
+  weeklyLossKg: real('weekly_loss_kg'),
+  proteinG: integer('protein_g'),
+  sex: text('sex', { enum: SEXES }),
+  heightCm: real('height_cm'),
+  birthYear: integer('birth_year'),
+  activity: text('activity', { enum: ACTIVITIES }),
 });
 
 export const nutritionMeal = sqliteTable(
@@ -173,6 +174,8 @@ export const nutritionMealItem = sqliteTable(
     amount: text('amount').notNull(),
     kcal: integer('kcal'),
     proteinG: real('protein_g'),
+    carbsG: real('carbs_g'),
+    fatG: real('fat_g'),
     source: text('source', { enum: FOOD_SOURCES }).notNull(),
   },
   (t) => [index('nutrition_meal_item_meal_idx').on(t.mealId)],
@@ -184,6 +187,8 @@ export const nutritionSavedFood = sqliteTable('nutrition_saved_food', {
   amount: text('amount').notNull(),
   kcal: integer('kcal'),
   proteinG: real('protein_g'),
+  carbsG: real('carbs_g'),
+  fatG: real('fat_g'),
 });
 
 // 아래 local_ 테이블은 이 휴대폰에만 있고 동기화하지 않는다.
@@ -212,13 +217,13 @@ export const localSetting = sqliteTable('local_setting', {
   value: text('value').notNull(),
 });
 
-/** 서버가 사진에서 찾은 음식 */
-export type AnalyzedFood = { name: string; amount: string; kcal: number; proteinG: number; confidence: 'HIGH' | 'MEDIUM' | 'LOW' };
+/** 서버가 사진에서 찾은 음식. 탄수화물과 지방은 그 값을 주기 전에 분석한 사진이면 없다. */
+export type AnalyzedFood = { name: string; amount: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; confidence: 'HIGH' | 'MEDIUM' | 'LOW' };
+
+/** 사진 확인 화면에서 고친 음식. unsure 는 분석이 자신 없어 한 음식 */
+export type PhotoFood = { name: string; amount: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; source: (typeof FOOD_SOURCES)[number]; unsure?: boolean };
 
 /** 음식 사진. 파일은 앱의 문서 폴더에 있고, 확인하기 전에는 기록으로 치지 않는다. */
-/** 사진 확인 화면에서 고친 음식. unsure 는 분석이 자신 없어 한 음식 */
-export type PhotoFood = { name: string; amount: string; kcal: number | null; proteinG: number | null; source: (typeof FOOD_SOURCES)[number]; unsure?: boolean };
-
 export const localMealPhoto = sqliteTable('local_meal_photo', {
   id: text('id').primaryKey(),
   date: text('date').notNull(),

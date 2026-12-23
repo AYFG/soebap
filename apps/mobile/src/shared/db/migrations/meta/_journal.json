@@ -50,6 +50,20 @@
       "when": 1798029187396,
       "tag": "0006_photo_items",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1798031281136,
+      "tag": "0007_carbs_fat",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1798032016968,
+      "tag": "0008_optional_routine_and_goal",
+      "breakpoints": true
     }
   ]
 }

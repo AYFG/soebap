@@ -40,7 +40,7 @@ export function BodyWeightPage({ date }: { date?: string }) {
           <Txt className="text-lg text-muted">
             {data?.averageKg == null ? '최근 7일 기록 없음' : `7일 평균 ${formatKg1(data.averageKg)}kg`}
           </Txt>
-          {goal ? <Txt className="text-lg text-muted">{`목표 ${formatKg1(goal.targetWeightKg)}kg`}</Txt> : null}
+          {goal?.targetWeightKg != null ? <Txt className="text-lg text-muted">{`목표 ${formatKg1(goal.targetWeightKg)}kg`}</Txt> : null}
         </View>
       </BodyWeightForm>
     </Screen>
