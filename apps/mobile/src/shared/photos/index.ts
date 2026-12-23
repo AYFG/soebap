@@ -31,6 +31,26 @@ export async function readForAnalysis(id: string): Promise<Uint8Array<ArrayBuffe
   }
 }
 
+export function deletePhotoFile(id: string): void {
+  const file = fileOf(id);
+  if (file.exists) file.delete();
+}
+
+/** 휴대폰에 둔 음식 사진의 수와 크기 */
+export function measurePhotos(): { count: number; bytes: number } {
+  const dir = folder();
+  const files = dir.exists ? dir.list().filter((f): f is File => f instanceof File) : [];
+  return { count: files.length, bytes: files.reduce((sum, f) => sum + (f.size ?? 0), 0) };
+}
+
+/** 카메라와 앨범이 임시 폴더에 남긴 원본. 앱의 문서 폴더에 복사해 두었으므로 필요 없다. */
+export function removeTemporaryPhotos(): void {
+  for (const name of ['Camera', 'ImagePicker']) {
+    const dir = new Directory(Paths.cache, name);
+    if (dir.exists) dir.delete();
+  }
+}
+
 /** 목록에서 지운 사진의 파일을 치운다. 되돌릴 수 있도록 지울 때 바로 없애지 않고 앱을 열 때 정리한다. */
 export function removeUnusedPhotos(usedIds: ReadonlySet<string>): void {
   const dir = folder();

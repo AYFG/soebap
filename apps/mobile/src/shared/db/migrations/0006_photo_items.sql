@@ -1,0 +1,1 @@
+ALTER TABLE `local_meal_photo` ADD `item_ids` text;

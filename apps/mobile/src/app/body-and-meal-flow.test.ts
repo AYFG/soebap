@@ -3,11 +3,11 @@ import { beforeAll, beforeEach, expect, test } from 'vitest';
 import { getBodyWeight, getBodyWeightAverage, listBodyWeights } from '@/entities/body-weight';
 import { getGoal, saveGoal, type GoalValues } from '@/entities/goal';
 import { findMeal, listDayMeals, listSavedFoods, saveFood, type Food, type MealSlot } from '@/entities/meal';
-import { getPhoto, insertPhotos, listPendingPhotos, photoFoods, saveAnalysis, updatePhoto } from '@/entities/meal-photo';
+import { getPhoto, deletePhoto, insertPhotos, listPendingPhotos, listSavedPhotos, photoFoods, saveAnalysis, updatePhoto } from '@/entities/meal-photo';
 import { getHabitualSkips } from '@/entities/setting';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { removeBodyWeight, saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
-import { editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
+import { addFoods, editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
 import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-meal';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -128,23 +128,40 @@ test('자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 �
 });
 
 test('사진은 확인해야 기록이 되고, 되돌리면 다시 확인할 사진이 된다', () => {
-  const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, analysisError: null };
+  const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
   insertPhotos([photo]);
   expect(meal('DINNER').status).toBe('NONE');
-  const undo = confirmPhoto(photo, [{ ...rice, source: 'AI' }], (f) => recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  const undo = confirmPhoto(photo, [{ ...rice, source: 'AI' }], (f) => addFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
   expect([listPendingPhotos().length, meal('DINNER').status, meal('DINNER').items[0]?.source]).toEqual([0, 'EATEN', 'AI']);
   undo();
   expect([listPendingPhotos().length, meal('DINNER').status]).toEqual([1, 'NONE']);
 });
 
 test('확인하다 만 사진은 고친 목록이 남고, 늦게 온 분석은 뒤에 더한다', () => {
-  insertPhotos([{ id: 'p2', date: DAY, slot: 'DINNER', takenAt: 7, confirmedAt: null, foods: null, draft: null, analysisError: null }]);
+  insertPhotos([{ id: 'p2', date: DAY, slot: 'DINNER', takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null }]);
   updatePhoto('p2', { draft: [{ ...rice, source: 'MANUAL' }] });
   saveAnalysis('p2', [{ name: '우유', amount: '200g', kcal: 130, proteinG: 6, confidence: 'LOW' }]);
   const photo = getPhoto('p2')!;
   expect(photoFoods(photo).map((f) => [f.name, f.source, !!f.unsure])).toEqual([['김밥', 'MANUAL', false], ['우유', 'AI', true]]);
-  const undo = confirmPhoto(photo, photoFoods(photo), (f) => recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  const undo = confirmPhoto(photo, photoFoods(photo), (f) => addFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
   expect(meal('DINNER').items).toHaveLength(2);
   undo();
   expect(photoFoods(getPhoto('p2')!)).toHaveLength(2);
+});
+
+test('확인한 사진은 기록한 음식과 이어지고, 사진을 지워도 음식은 남는다', () => {
+  const photo = { id: 'p3', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
+  const confirm = () => confirmPhoto(photo, [{ ...rice, source: 'MANUAL' }], (f) => addFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  insertPhotos([photo]);
+  recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 1 }, [{ ...rice, name: '우유' }]);
+  expect(listSavedPhotos(DAY)).toEqual([]);
+  const undo = confirm();
+  expect(listSavedPhotos(DAY)[0]?.itemIds).toEqual([meal('DINNER').items.find((i) => i.name === '김밥')!.id]);
+  undo();
+  expect([listSavedPhotos(DAY).length, getPhoto('p3')?.itemIds]).toEqual([0, null]);
+
+  confirm();
+  deletePhoto('p3');
+  expect(listSavedPhotos(DAY)).toEqual([]);
+  expect(meal('DINNER').items.map((i) => i.name)).toEqual(['우유', '김밥']);
 });

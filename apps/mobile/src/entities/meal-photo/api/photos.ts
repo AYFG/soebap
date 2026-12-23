@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull } from 'drizzle-orm';
 
 import type { AnalyzedFood } from '@/shared/api';
 import { db, schema } from '@/shared/db';
@@ -43,6 +43,29 @@ export function saveAnalysis(id: string, foods: AnalyzedFood[]): void {
 export function deletePhoto(id: string): void {
   db.delete(table).where(eq(table.id, id)).run();
 }
+
+/** 그날 확인을 마친 사진. 찍은 순서 */
+export const listSavedPhotos = (date: string): MealPhoto[] =>
+  db
+    .select()
+    .from(table)
+    .where(and(eq(table.date, date), isNotNull(table.confirmedAt)))
+    .orderBy(asc(table.takenAt), asc(table.id))
+    .all();
+
+export const savedPhotosQuery = (date: string) =>
+  queryOptions({
+    queryKey: ['meal-photos', 'saved', date],
+    queryFn: () => listSavedPhotos(date),
+    meta: { tables: ['local_meal_photo'] },
+  });
+
+export const savedPhotoQuery = (id: string) =>
+  queryOptions({
+    queryKey: ['meal-photos', 'one', id],
+    queryFn: () => getPhoto(id),
+    meta: { tables: ['local_meal_photo'] },
+  });
 
 export const pendingPhotosQuery = queryOptions({
   queryKey: ['meal-photos', 'pending'],

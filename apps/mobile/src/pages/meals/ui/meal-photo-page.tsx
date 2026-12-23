@@ -8,7 +8,7 @@ import { pendingPhotosQuery, photoFoods, updatePhoto, type PhotoFood } from '@/e
 import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
-import { FoodForm, recordFoods } from '@/features/log-meal';
+import { addFoods, FoodForm } from '@/features/log-meal';
 import { discardPhoto } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { formatDate } from '@/shared/lib';
@@ -76,7 +76,7 @@ export function MealPhotoPage({ id }: { id: string }) {
   const { slot, date, takenAt } = photo;
   const save = () => {
     if (!slot) return;
-    const undo = confirmPhoto(photo, foods, (f) => recordFoods({ date, slot, eatenAt: takenAt }, f));
+    const undo = confirmPhoto(photo, foods, (f) => addFoods({ date, slot, eatenAt: takenAt }, f));
     router.back();
     showUndo('사진 확인함', undo);
   };

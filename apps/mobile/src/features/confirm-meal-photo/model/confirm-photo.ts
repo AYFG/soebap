@@ -1,15 +1,17 @@
 import { updatePhoto, type MealPhoto, type PhotoFood } from '@/entities/meal-photo';
 import { transact } from '@/shared/db';
 
-/** 사진의 음식을 기록하고 '확인할 사진'에서 뺀다. record 는 기록하고 되돌리는 함수를 돌려주는 함수다. */
-export function confirmPhoto(photo: MealPhoto, foods: readonly PhotoFood[], record: (foods: readonly Omit<PhotoFood, 'unsure'>[]) => () => void, now = Date.now()): () => void {
+type Recorded = { itemIds: string[]; undo: () => void };
+
+/** 사진의 음식을 기록하고 '확인할 사진'에서 뺀다. 기록한 음식은 record 가 돌려준 id 로 사진에 이어 둔다. */
+export function confirmPhoto(photo: MealPhoto, foods: readonly PhotoFood[], record: (foods: readonly Omit<PhotoFood, 'unsure'>[]) => Recorded, now = Date.now()): () => void {
   return transact(() => {
-    const undoRecord = record(foods.map(({ unsure: _, ...f }) => f));
-    updatePhoto(photo.id, { confirmedAt: now });
+    const { itemIds, undo } = record(foods.map(({ unsure: _, ...f }) => f));
+    updatePhoto(photo.id, { confirmedAt: now, itemIds });
     return () =>
       transact(() => {
-        undoRecord();
-        updatePhoto(photo.id, { confirmedAt: null });
+        undo();
+        updatePhoto(photo.id, { confirmedAt: null, itemIds: null });
       });
   });
 }

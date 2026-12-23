@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { MAIN_SLOTS, MEAL_SLOT_LABELS } from '@/entities/meal';
@@ -12,7 +13,8 @@ import {
   type NotificationSetting,
 } from '@/entities/setting';
 import { setHabitualSkip } from '@/features/skip-meal';
-import { localDate } from '@/shared/lib';
+import { formatBytes, localDate } from '@/shared/lib';
+import { measurePhotos } from '@/shared/photos';
 import { openNotificationSettings, useNotificationsBlocked } from '@/shared/notifications';
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 
@@ -34,6 +36,7 @@ export function SettingsPage() {
   const router = useRouter();
   const { data: settings } = useQuery(notificationSettingsQuery);
   const { data: skips } = useQuery(habitualSkipsQuery);
+  const [photos] = useState(measurePhotos);
   const blocked = useNotificationsBlocked();
   const { data: connection } = useQuery(connectionQuery);
   return (
@@ -50,6 +53,13 @@ export function SettingsPage() {
           <Txt className="text-lg">서버 연결</Txt>
           <Txt className="text-lg text-muted">{connection === undefined ? '' : serverState(connection)}</Txt>
         </Pressable>
+        <View className="min-h-[64px] justify-center border-b border-line px-6 py-3">
+          <View className="flex-row items-center justify-between">
+            <Txt className="text-lg">음식 사진</Txt>
+            <Txt className="text-lg text-muted">{photos.count === 0 ? '없음' : `${photos.count}장 · ${formatBytes(photos.bytes)}`}</Txt>
+          </View>
+          <Txt className="mt-1 text-sm text-muted">이 휴대폰의 쇠밥 안에만 있습니다. 앱을 지우면 함께 지워집니다.</Txt>
+        </View>
         <Txt className="px-6 pt-8 text-muted">늘 거르는 끼니</Txt>
         <Txt className="px-6 pb-3 pt-1 text-sm text-muted">고른 끼니는 매일 &apos;안 먹음&apos;으로 시작합니다. 먹은 날은 그대로 기록하면 바뀝니다.</Txt>
         <View className="flex-row gap-2 border-b border-line px-6 pb-4">

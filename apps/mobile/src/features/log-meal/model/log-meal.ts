@@ -14,19 +14,25 @@ import { transact } from '@/shared/db';
 
 type Target = { date: string; slot: MealSlot; /** 먹은 시각. 모르면 null */ eatenAt: number | null };
 
+type NewFood = Food & { source?: MealItem['source'] };
+
 /** 끼니에 음식을 더하고, 되돌리는 함수를 돌려준다. '안 먹음'이었으면 먹은 것으로 바꾼다. */
-export function recordFoods({ date, slot, eatenAt }: Target, foods: readonly (Food & { source?: MealItem['source'] })[]): () => void {
+export const recordFoods = (target: Target, foods: readonly NewFood[]): (() => void) => addFoods(target, foods).undo;
+
+/** recordFoods 와 같고, 더한 음식의 id 도 돌려준다. */
+export function addFoods({ date, slot, eatenAt }: Target, foods: readonly NewFood[]): { itemIds: string[]; undo: () => void } {
   return transact(() => {
     const before = findMeal(date, slot);
     const mealId = before?.id ?? createMeal({ date, slot, status: 'EATEN', eatenAt });
     if (before?.status === 'SKIPPED') updateMeal(mealId, { status: 'EATEN', eatenAt });
     const itemIds = foods.map((f) => createMealItem(mealId, f));
-    return () =>
+    const undo = () =>
       transact(() => {
         for (const id of itemIds) updateMealItem(id, { deleted: true });
         if (listMealItems(mealId).length > 0) return;
         updateMeal(mealId, before?.status === 'SKIPPED' ? { status: 'SKIPPED', eatenAt: null } : { deleted: true });
       });
+    return { itemIds, undo };
   });
 }
 

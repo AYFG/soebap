@@ -6,7 +6,6 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { goalQuery } from '@/entities/goal';
 import {
   dayMealsQuery,
-  describeFood,
   describeMeal,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
@@ -17,13 +16,16 @@ import {
   type Food,
   type MealSlot,
 } from '@/entities/meal';
-import { pendingPhotosQuery } from '@/entities/meal-photo';
+import { pendingPhotosQuery, savedPhotosQuery, type MealPhoto } from '@/entities/meal-photo';
 import { recordFoods } from '@/features/log-meal';
 import { pickFromAlbum, queuePhotos } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { skipMeal, unskipMeal } from '@/features/skip-meal';
 import { formatDate, formatVolume, localDate } from '@/shared/lib';
 import { BigText, Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
+import { PhotoThumb } from '@/widgets/photo-thumb';
+
+import { FoodRow } from './food-row';
 
 type Props = {
   /** 빼면 오늘 */
@@ -44,6 +46,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const { data: meals } = useQuery(dayMealsQuery(day));
   const { data: goal } = useQuery(goalQuery(day));
   const { data: pending = [] } = useQuery(pendingPhotosQuery);
+  const { data: saved = [] } = useQuery(savedPhotosQuery(day));
 
   const meal = meals?.find((m) => m.slot === slot);
   if (!meals || !meal) return <Screen>{null}</Screen>;
@@ -54,6 +57,11 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const missing = missingSlots(meals, photoSlots);
   /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
   const others = meals.filter((m) => m.slot !== slot && m.status === 'EATEN');
+
+  const photos = saved.filter((p) => p.slot === slot);
+  const foodsOf = (photo: MealPhoto) => meal.items.filter((i) => photo.itemIds?.includes(i.id));
+  /** 사진 없이 적은 음식 */
+  const unlinked = meal.items.filter((i) => !photos.some((p) => p.itemIds?.includes(i.id)));
 
   const record = (food: Food) =>
     showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, [food]));
@@ -93,20 +101,25 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         </View>
 
         <View className="mt-4 border-t border-line">
-          {meal.items.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name} ${describeFood(item)}, 고치기`}
-              onPress={() => router.push({ pathname: '/meals/food', params: { id: item.id } })}
-              className="min-h-[64px] flex-row items-center border-b border-line active:opacity-60"
-            >
-              <View className="flex-1">
-                <Txt className="text-lg font-semibold">{item.name}</Txt>
-                <Txt className="text-sm text-muted">{describeFood(item)}</Txt>
+          {photos.map((p) => (
+            <View key={p.id} className="flex-row">
+              <View className="border-b border-line pr-4">
+                <PhotoThumb photo={p} />
               </View>
-              <Txt className="pl-4">고치기</Txt>
-            </Pressable>
+              <View className="flex-1">
+                {foodsOf(p).map((item) => (
+                  <FoodRow key={item.id} item={item} />
+                ))}
+                {foodsOf(p).length === 0 ? (
+                  <View className="flex-1 justify-center border-b border-line">
+                    <Txt className="text-sm text-muted">음식과 이어지지 않은 사진</Txt>
+                  </View>
+                ) : null}
+              </View>
+            </View>
+          ))}
+          {unlinked.map((item) => (
+            <FoodRow key={item.id} item={item} />
           ))}
           {meal.items.length === 0 ? (
             <Txt className="py-5 text-lg text-muted">{meal.status === 'SKIPPED' ? '안 먹음' : '기록 없음'}</Txt>

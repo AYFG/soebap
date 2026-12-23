@@ -16,7 +16,7 @@ let answers: (() => Response)[] = [];
 let sent: string[] = [];
 
 const add = (...ids: string[]) =>
-  insertPhotos(ids.map((id) => ({ id, date: '2030-01-10', slot: null, takenAt: null, confirmedAt: null, foods: null, draft: null, analysisError: null })));
+  insertPhotos(ids.map((id) => ({ id, date: '2030-01-10', slot: null, takenAt: null, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null })));
 const connect = () => saveConnection({ url: 'https://soebap.example', token: 't' });
 
 beforeAll(async () => {

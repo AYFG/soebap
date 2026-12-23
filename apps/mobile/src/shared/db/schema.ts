@@ -231,6 +231,8 @@ export const localMealPhoto = sqliteTable('local_meal_photo', {
   foods: text('foods', { mode: 'json' }).$type<AnalyzedFood[]>(),
   /** 확인 화면에서 고쳤지만 아직 저장하지 않은 목록. 손대지 않았으면 비운다. */
   draft: text('draft', { mode: 'json' }).$type<PhotoFood[]>(),
+  /** 이 사진에서 기록한 음식(nutrition_meal_item). 확인하기 전이거나 이어 두기 전에 확인한 사진이면 비운다. */
+  itemIds: text('item_ids', { mode: 'json' }).$type<string[]>(),
   /** 분석하지 못한 까닭. 있으면 사용자가 다시 시킬 때까지 보내지 않는다. */
   analysisError: text('analysis_error'),
 });
