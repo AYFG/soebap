@@ -17,6 +17,21 @@
       "expected": 2500
     },
     {
+      "name": "한 주에 0.25kg씩 늘린다",
+      "input": { "sex": "MALE", "heightCm": 175, "birthYear": 1995, "activity": "NORMAL", "weightKg": 70, "targetWeightKg": 75, "weeklyLossKg": -0.25, "year": 2030 },
+      "expected": 2650
+    },
+    {
+      "name": "늘리기로 했지만 목표가 지금보다 낮으면 더하지 않는다",
+      "input": { "sex": "MALE", "heightCm": 175, "birthYear": 1995, "activity": "NORMAL", "weightKg": 70, "targetWeightKg": 65, "weeklyLossKg": -0.25, "year": 2030 },
+      "expected": 2350
+    },
+    {
+      "name": "줄이기로 했지만 목표가 지금보다 높으면 빼지 않는다",
+      "input": { "sex": "MALE", "heightCm": 175, "birthYear": 1995, "activity": "NORMAL", "weightKg": 70, "targetWeightKg": 75, "weeklyLossKg": 0.5, "year": 2030 },
+      "expected": 2350
+    },
+    {
       "name": "남성은 1500kcal 아래로 내려가지 않는다",
       "input": { "sex": "MALE", "heightCm": 165, "birthYear": 1970, "activity": "LOW", "weightKg": 65, "targetWeightKg": 55, "weeklyLossKg": 1, "year": 2030 },
       "expected": 1500
