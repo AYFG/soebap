@@ -7,7 +7,7 @@ import { routinesQuery } from '@/entities/routine';
 import { getLastWorkoutDate } from '@/entities/workout';
 import { addPastWorkout } from '@/features/add-past-workout';
 import { SetEditor } from '@/features/edit-set';
-import { formatDate, localDate, routineLetter } from '@/shared/lib';
+import { formatDate, routineLetter, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 
 import { dayQuery } from '../api/history';
@@ -17,7 +17,7 @@ import { MonthCalendar } from './month-calendar';
 
 export function WorkoutHistoryPage() {
   const router = useRouter();
-  const [today] = useState(() => localDate(Date.now()));
+  const { today } = useToday();
   const [date, setDate] = useState(() => getLastWorkoutDate() ?? today);
   const [month, setMonth] = useState(date.slice(0, 7));
   const [setId, setSetId] = useState<string | null>(null);
@@ -52,11 +52,11 @@ export function WorkoutHistoryPage() {
             </View>
             {adding && day.workouts.length === 0 ? (
               <View className="flex-row flex-wrap gap-2 px-6 pt-2">
-                {routines?.routines.map((r, i) =>
+                {routines?.routines.map((r) =>
                   r.exercises.length > 0 ? (
                     <Button
                       key={r.id}
-                      label={`${routineLetter(i)} ${r.name}`}
+                      label={`${routineLetter(r.position)} ${r.name}`}
                       variant="line"
                       onPress={() => {
                         setAdding(false);

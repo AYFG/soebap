@@ -1,18 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import { bodyWeightQuery } from '@/entities/body-weight';
 import { goalQuery } from '@/entities/goal';
 import { BodyWeightForm, removeBodyWeight } from '@/features/log-body-weight';
-import { formatDate, formatKg1, localDate } from '@/shared/lib';
+import { formatDate, formatKg1, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 
 /** 체중을 적는다. date 를 빼면 오늘 */
 export function BodyWeightPage({ date }: { date?: string }) {
   const router = useRouter();
-  const [today] = useState(() => localDate(Date.now()));
+  const { today } = useToday();
   const day = date ?? today;
   const { data } = useQuery(bodyWeightQuery(day));
   const { data: goal } = useQuery(goalQuery(day));

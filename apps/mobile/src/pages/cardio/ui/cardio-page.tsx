@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { getCardio } from '@/entities/cardio';
-import { getDaySessionId } from '@/entities/workout';
+import { getDaySessionId, getWorkout } from '@/entities/workout';
 import { CardioForm, deleteCardio } from '@/features/log-cardio';
-import { formatDate, localDate } from '@/shared/lib';
+import { formatDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
 
 type Props = {
@@ -18,10 +18,12 @@ type Props = {
 
 export function CardioPage({ id, date, sessionId }: Props) {
   const router = useRouter();
-  const [today] = useState(() => localDate(Date.now()));
+  const { today } = useToday();
   const [original] = useState(() => (id ? getCardio(id) : null));
-  const day = original?.date ?? date ?? today;
-  const [daySessionId] = useState(() => original?.sessionId ?? sessionId ?? getDaySessionId(day));
+  // 운동을 끝낸 뒤 자정이 지났어도 그 운동과 같은 날에 적는다.
+  const [sessionDate] = useState(() => (sessionId ? getWorkout(sessionId)?.session.date : undefined));
+  const day = original?.date ?? date ?? sessionDate ?? today;
+  const daySessionId = useMemo(() => original?.sessionId ?? sessionId ?? getDaySessionId(day), [original, sessionId, day]);
 
   const leave = (message: string, undo: () => void) => {
     router.back();

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
 import { estimateFood } from '@/features/estimate-food';
 import { editFood, FoodForm, recordFoods, removeFood } from '@/features/log-meal';
-import { localDate } from '@/shared/lib';
+import { formatDate, localDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
 
 type Props = {
@@ -17,9 +17,11 @@ type Props = {
 export function FoodPage({ id, date, slot }: Props) {
   const router = useRouter();
   const [original] = useState(() => (id ? getMealItem(id) : null));
-  const [now] = useState(() => Date.now());
-  const day = date ?? localDate(now);
-  const target = slot ?? slotAt(now);
+  // 적는 동안 자정이 지나도 처음 고른 날짜에 적고, 오늘이 아니면 날짜를 보인다.
+  const [opened] = useState(() => Date.now());
+  const { today } = useToday();
+  const day = date ?? localDate(opened);
+  const target = slot ?? slotAt(opened);
 
   const leave = (message: string, undo: () => void) => {
     router.back();
@@ -29,7 +31,7 @@ export function FoodPage({ id, date, slot }: Props) {
   return (
     <Screen>
       <Header
-        title={original ? '음식 고치기' : `${MEAL_SLOT_LABELS[target]}에 음식 추가`}
+        title={original ? '음식 고치기' : `${day === today ? '' : `${formatDate(day)} `}${MEAL_SLOT_LABELS[target]}에 음식 추가`}
         onBack={() => router.back()}
         right={original ? <Button label="지우기" onPress={() => leave(`${original.name} 지움`, removeFood(original.id))} /> : undefined}
       />

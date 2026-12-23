@@ -13,7 +13,7 @@ export function RoutineListPage() {
     <Screen>
       <Header title="루틴" onBack={() => router.back()} />
       <ScrollView className="flex-1">
-        {data?.routines.map((routine, i) => (
+        {data?.routines.map((routine) => (
           <Pressable
             key={routine.id}
             accessibilityRole="button"
@@ -21,7 +21,7 @@ export function RoutineListPage() {
             className="min-h-[96px] flex-row items-center border-b border-line px-6 active:opacity-60"
           >
             <Txt className="min-w-[72px] font-black" style={{ fontSize: 64, lineHeight: 72 }}>
-              {routineLetter(i)}
+              {routineLetter(routine.position)}
             </Txt>
             <View className="flex-1">
               <Txt className="text-lg font-semibold">{routine.name}</Txt>

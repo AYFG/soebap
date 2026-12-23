@@ -53,7 +53,6 @@ export function HomePage() {
       {selectedId ? (
         <NextRoutineCard
           routines={active ? routines.filter((r) => r.id === selectedId) : routines}
-          letterOf={(id) => data.routines.findIndex((r) => r.id === id)}
           selectedId={selectedId}
           onSelect={(id) => data.nextId && setPicked({ id, nextId: data.nextId })}
         />

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { CARDIO_KIND_LABELS, formatPace } from '@/entities/cardio';
-import { addDays, formatClock, formatKg1, formatVolume, localDate } from '@/shared/lib';
+import { addDays, formatClock, formatKg1, formatVolume, useToday } from '@/shared/lib';
 import { BigText, Header, Screen, Txt } from '@/shared/ui';
 import { ProgressChart } from '@/widgets/progress-chart';
 
@@ -22,7 +22,7 @@ const signed = (delta: number, format: (v: number) => string) => {
 
 export function ProgressPage() {
   const router = useRouter();
-  const [today] = useState(() => localDate(Date.now()));
+  const { today } = useToday();
   const [days, setDays] = useState<PeriodDays>(84);
   const { data } = useQuery(progressQuery);
   if (!data) return <Screen>{null}</Screen>;

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { CARDIO_KIND_LABELS, PACE_UNITS, type CardioKind } from '@/entities/cardio';
-import { addDays, formatClock, formatKg1, formatVolume, localDate } from '@/shared/lib';
+import { addDays, formatClock, formatKg1, formatVolume, useToday } from '@/shared/lib';
 import { BigText, Header, Screen, Txt } from '@/shared/ui';
 import { ProgressChart } from '@/widgets/progress-chart';
 
@@ -23,7 +23,7 @@ type Chart = {
 /** 맨 위에 가장 최근 값을 크게 보여주고, 그 아래에 그래프를 놓는다. */
 function DetailView({ title, charts }: { title: string; charts: Chart[] }) {
   const router = useRouter();
-  const [today] = useState(() => localDate(Date.now()));
+  const { today } = useToday();
   const [days, setDays] = useState<PeriodDays>(84);
   const from = addDays(today, 1 - days);
   const main = charts.find((c) => c.points.length > 0);

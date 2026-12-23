@@ -22,7 +22,7 @@ import { recordFoods } from '@/features/log-meal';
 import { pickFromAlbum, queuePhotos } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { skipMeal, unskipMeal } from '@/features/skip-meal';
-import { formatDate, formatVolume, localDate } from '@/shared/lib';
+import { formatDate, formatVolume, useToday } from '@/shared/lib';
 import { BigText, Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { PhotoThumb } from '@/widgets/photo-thumb';
 
@@ -37,10 +37,13 @@ type Props = {
 
 export function MealsPage({ date, slot: initialSlot }: Props) {
   const router = useRouter();
-  const [openedAt] = useState(() => Date.now());
-  const day = date ?? localDate(openedAt);
-  const isToday = day === localDate(openedAt);
-  const [slot, setSlot] = useState<MealSlot>(initialSlot ?? slotAt(openedAt));
+  const { today, since } = useToday();
+  const day = date ?? today;
+  const isToday = day === today;
+  /** 고른 끼니. 날짜가 바뀌면 버리고 지금 시각의 끼니로 연다. */
+  const [picked, setPicked] = useState(initialSlot ? { day, slot: initialSlot } : null);
+  const slot = picked?.day === day ? picked.slot : slotAt(since);
+  const setSlot = (s: MealSlot) => setPicked({ day, slot: s });
   const [message, setMessage] = useState<string | null>(null);
   const { data: meals } = useQuery(dayMealsQuery(day));
   const { data: goal } = useQuery(goalQuery(day));

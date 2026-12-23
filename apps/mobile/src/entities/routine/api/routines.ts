@@ -41,6 +41,10 @@ export function listRoutines(): Routine[] {
     .map((r) => ({ ...r, exercises: listRoutineExercises(r.id) }));
 }
 
+/** 지운 루틴까지 모두. 자리는 다시 쓰지 않으므로 지난 기록의 글자를 정할 수 있다. */
+export const listRoutinePositions = () =>
+  db.select({ id: workoutRoutine.id, position: workoutRoutine.position }).from(workoutRoutine).all();
+
 /** 다음 차례의 루틴 id. 종목이 없는 루틴은 시작할 수 없으므로 건너뛴다. */
 export function getNextRoutineId(): string | null {
   const last = db

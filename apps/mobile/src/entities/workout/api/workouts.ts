@@ -80,7 +80,7 @@ export function getActiveWorkout(): ActiveWorkout | null {
 
 /** 운동을 만든다. startedAt 이 없으면 나중에 추가한 운동이라 진행 상태를 두지 않는다. */
 export function createSession(
-  input: { routineId: string; startedAt: number | null; date: string },
+  input: { routineId: string | null; startedAt: number | null; date: string },
   exercises: readonly PlannedExercise[],
 ): string {
   return transact(() => {

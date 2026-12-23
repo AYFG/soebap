@@ -3,6 +3,7 @@ export {
   createRoutine,
   deleteRoutine,
   getNextRoutineId,
+  listRoutinePositions,
   listRoutines,
   NEW_EXERCISE_TARGET,
   reorderRoutineExercises,

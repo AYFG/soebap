@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
 import { capturedPhoto, queuePhotos } from '@/features/queue-meal-photo';
+import { useToday } from '@/shared/lib';
 import { CameraGate, Header, Screen, showUndo, Txt } from '@/shared/ui';
 
 /** 찍으면 바로 끝난다. 분석이나 확인을 기다리지 않는다. */
@@ -14,7 +15,9 @@ export function MealCameraPage({ slot }: { slot?: MealSlot }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const [target] = useState(() => slot ?? slotAt(Date.now()));
+  const { today, since } = useToday();
+  const [openedOn] = useState(today);
+  const target = slot && today === openedOn ? slot : slotAt(since);
 
   const take = async () => {
     if (!camera.current || busy) return;

@@ -13,8 +13,7 @@ export function RoutineEditPage({ id }: { id: string }) {
   const router = useRouter();
   const { data } = useQuery(routinesQuery);
   const [adding, setAdding] = useState(false);
-  const index = data?.routines.findIndex((r) => r.id === id) ?? -1;
-  const routine = data?.routines[index];
+  const routine = data?.routines.find((r) => r.id === id);
 
   useEffect(() => {
     if (!adding) return;
@@ -46,7 +45,7 @@ export function RoutineEditPage({ id }: { id: string }) {
   const remove = () => {
     const undo = deleteRoutine(id);
     router.back();
-    showUndo(`루틴 ${routineLetter(index)} 지움`, undo);
+    showUndo(`루틴 ${routineLetter(routine.position)} 지움`, undo);
   };
 
   return (
@@ -62,7 +61,7 @@ export function RoutineEditPage({ id }: { id: string }) {
         }
         header={
           <View className="border-b border-line px-6 pb-4">
-            <BigText max={150}>{routineLetter(index)}</BigText>
+            <BigText max={150}>{routineLetter(routine.position)}</BigText>
             <Txt className="text-2xl font-semibold">{routine.name}</Txt>
           </View>
         }
