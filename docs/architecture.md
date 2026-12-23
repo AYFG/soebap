@@ -93,7 +93,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | `body` | 체중, 목표 |
 | `sync` | 변경분 수신, 전체 복원, 마지막 동기화 시각 |
 | `report` | 주간 요약 계산, 끝난 주를 미리 계산해 두는 조회 모델 |
-| `assistant` | 앱에서 묻고 답하기. Claude API를 부르고 `mcp`의 조회 도구로 기록을 읽음. 사용량을 보여 줄 때 `nutrition`의 영양 추정 사용량을 함께 읽음 |
+| `assistant` | 앱에서 묻고 답하기. Claude API를 부르고 `mcp`의 조회 도구로 기록을 읽음. 식단 제안의 영양과 그 사용량은 `nutrition`의 영양 추정에서 가져옴. 질문을 저장하기 전에 `device`에서 연결을 다시 확인함 |
 | `mcp` | Claude용 조회 도구 |
 | `device` | 휴대폰 등록과 기기 토큰 |
 | `auth` | 로그인, Claude OAuth, 보안 설정 |

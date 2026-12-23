@@ -570,18 +570,18 @@
             "format" : "int32"
           },
           "kcal" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int32",
-            "description" : "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다"
+            "description" : "적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null"
           },
           "proteinG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "carbsG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "fatG" : {
-            "type" : "number"
+            "type" : [ "number", "null" ]
           }
         },
         "required" : [ "grams", "name" ]
@@ -653,6 +653,28 @@
         },
         "required" : [ "conversationId", "id", "question" ]
       },
+      "MealSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date",
+            "description" : "말하지 않았으면 질문한 날"
+          },
+          "slot" : {
+            "type" : [ "string", "null" ],
+            "description" : "말하지 않아 알 수 없으면 null. 앱에서 고르게 한다",
+            "enum" : [ "BREAKFAST", "LUNCH", "DINNER", "SNACK", null ]
+          },
+          "foods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SuggestedFood"
+            }
+          }
+        },
+        "required" : [ "date", "foods" ]
+      },
       "Question" : {
         "type" : "object",
         "properties" : {
@@ -678,9 +700,48 @@
           "askedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "mealSuggestions" : {
+            "type" : "array",
+            "description" : "먹은 음식을 말했을 때만 있다. 저장한 것이 아니므로 사용자가 확인하면 앱이 저장한다",
+            "items" : {
+              "$ref" : "#/components/schemas/MealSuggestion"
+            }
           }
         },
         "required" : [ "askedAt", "conversationId", "id", "question", "status" ]
+      },
+      "SuggestedFood" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "grams" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "1–9999"
+          },
+          "gramsEstimated" : {
+            "type" : "boolean",
+            "description" : "중량을 말하지 않아 흔한 양으로 짐작했으면 true"
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "중량 전체의 값. 추정하지 못했으면 네 값이 모두 null"
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ]
+          },
+          "carbsG" : {
+            "type" : [ "number", "null" ]
+          },
+          "fatG" : {
+            "type" : [ "number", "null" ]
+          }
+        },
+        "required" : [ "grams", "gramsEstimated", "name" ]
       },
       "SnapshotPage" : {
         "type" : "object",
@@ -814,6 +875,7 @@
       },
       "WorkoutExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -830,6 +892,8 @@
           },
           "barWeightKg" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 0
           },
           "restSeconds" : {
@@ -840,6 +904,8 @@
           },
           "incrementKg" : {
             "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 0.01
           }
         },
@@ -872,6 +938,7 @@
       },
       "WorkoutRoutineData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -913,6 +980,7 @@
       },
       "WorkoutRoutineExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "routineId" : {
             "type" : "string",
@@ -975,6 +1043,7 @@
       },
       "WorkoutSessionData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "routineId" : {
             "type" : [ "string", "null" ],
@@ -1025,6 +1094,7 @@
       },
       "WorkoutSessionExerciseData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "sessionId" : {
             "type" : "string",
@@ -1091,6 +1161,7 @@
       },
       "WorkoutSetData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "sessionExerciseId" : {
             "type" : "string",
@@ -1103,7 +1174,10 @@
             "minimum" : 1
           },
           "weightKg" : {
-            "type" : "number"
+            "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
+            "minimum" : -999.99
           },
           "reps" : {
             "type" : "integer",
@@ -1154,6 +1228,7 @@
       },
       "WorkoutCardioData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "kind" : {
             "type" : "string",
@@ -1177,14 +1252,20 @@
           },
           "speedLevel" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "incline" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "resistance" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "sessionId" : {
@@ -1221,6 +1302,7 @@
       },
       "NutritionMealData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "slot" : {
             "type" : "string",
@@ -1273,6 +1355,7 @@
       },
       "NutritionMealItemData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "mealId" : {
             "type" : "string",
@@ -1296,14 +1379,20 @@
           },
           "proteinG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "carbsG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "fatG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "source" : {
@@ -1340,6 +1429,7 @@
       },
       "NutritionSavedFoodData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "name" : {
             "type" : "string",
@@ -1359,14 +1449,20 @@
           },
           "proteinG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "carbsG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           },
           "fatG" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
+            "maximum" : 999.9,
             "minimum" : 0
           }
         },
@@ -1399,6 +1495,7 @@
       },
       "BodyWeightData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "date" : {
             "type" : "string",
@@ -1406,6 +1503,8 @@
           },
           "weightKg" : {
             "type" : "number",
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 1
           },
           "measuredAt" : {
@@ -1442,6 +1541,7 @@
       },
       "BodyGoalData" : {
         "type" : "object",
+        "additionalProperties" : false,
         "properties" : {
           "startDate" : {
             "type" : "string",
@@ -1449,10 +1549,15 @@
           },
           "targetWeightKg" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 999.99,
             "minimum" : 1
           },
           "weeklyLossKg" : {
-            "type" : [ "number", "null" ]
+            "type" : [ "number", "null" ],
+            "description" : "소수 2자리까지",
+            "maximum" : 99.99,
+            "minimum" : -99.99
           },
           "kcal" : {
             "type" : "integer",
@@ -1468,10 +1573,11 @@
           },
           "sex" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "MALE", "FEMALE" ]
+            "enum" : [ "MALE", "FEMALE", null ]
           },
           "heightCm" : {
             "type" : [ "number", "null" ],
+            "description" : "소수 1자리까지",
             "maximum" : 299.9,
             "minimum" : 1
           },
@@ -1483,7 +1589,7 @@
           },
           "activity" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "LOW", "NORMAL", "HIGH" ]
+            "enum" : [ "LOW", "NORMAL", "HIGH", null ]
           }
         },
         "required" : [ "kcal", "startDate" ]

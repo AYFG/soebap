@@ -62,9 +62,9 @@ def exists(commit):
 
 def new_commits(before, after):
     if set(before) != {"0"} and exists(before):
-        return git("rev-list", after, "^" + before).split()
+        return git("rev-list", after, "^" + before, "--").split()
     # 새 브랜치거나 이전 커밋을 찾을 수 없으면 main에 없는 커밋을 모두 본다.
-    return git("rev-list", after, "^origin/main").split()
+    return git("rev-list", after, "^origin/main", "--").split()
 
 
 def check(commit):
@@ -126,7 +126,7 @@ def main(args):
     if args == ["--self-test"]:
         return self_test()
     commits = git("rev-list", "--all").split() if args == ["--all"] else new_commits(*args)
-    roots = set(git("rev-list", "--max-parents=0", *commits).split()) if commits else set()
+    roots = set(git("rev-list", "--max-parents=0", *commits, "--").split()) if commits else set()
     failed = 0
     for commit in reversed(commits):
         # 저장소를 만들 때 GitHub이 만든 첫 커밋은 검사 규칙보다 먼저 생겼다.
