@@ -1,0 +1,1359 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "쇠밥 API",
+    "version" : "v1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "security" : [ {
+    "deviceToken" : [ ]
+  } ],
+  "paths" : {
+    "/api/v1/sync/changes" : {
+      "post" : {
+        "tags" : [ "sync-controller" ],
+        "summary" : "바뀐 기록을 올린다. 일부가 거절돼도 200이다",
+        "operationId" : "uploadChanges",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UploadRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SyncResult"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/meal-analyses" : {
+      "post" : {
+        "tags" : [ "meal-analysis-controller" ],
+        "summary" : "음식 사진 한 장을 분석한다. 결과는 저장하지 않는다",
+        "operationId" : "analyzeMealPhoto",
+        "requestBody" : {
+          "content" : {
+            "image/jpeg" : {
+              "schema" : {
+                "type" : "string",
+                "format" : "binary"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MealAnalysis"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/devices/pair" : {
+      "post" : {
+        "tags" : [ "device-pairing-controller" ],
+        "summary" : "일회용 코드로 휴대폰을 등록하고 기기 토큰을 받는다",
+        "operationId" : "pairDevice",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PairRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PairResponse"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security" : [ ]
+      }
+    },
+    "/api/v1/assistant/questions" : {
+      "post" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "기록에 대해 묻고 답을 받는다. 최대 90초가 걸린다",
+        "operationId" : "askQuestion",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AskQuestion"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Question"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sync/snapshot" : {
+      "get" : {
+        "tags" : [ "sync-controller" ],
+        "summary" : "전체 기록을 나눠서 받는다",
+        "operationId" : "readSnapshot",
+        "parameters" : [ {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 500,
+            "maximum" : 500,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SnapshotPage"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/usage" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "이번 달 사용량과 한도",
+        "operationId" : "getAssistantUsage",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AssistantUsage"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "최근 대화 50개",
+        "operationId" : "listConversations",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationList"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assistant/conversations/{id}" : {
+      "get" : {
+        "tags" : [ "assistant-controller" ],
+        "summary" : "대화 하나의 질문과 답. 오래된 것부터",
+        "operationId" : "getConversation",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ConversationDetail"
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "오류. code로 구분한다",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "UploadRequest" : {
+        "type" : "object",
+        "properties" : {
+          "changes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SyncRecord"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "changes" ]
+      },
+      "Applied" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id", "revision", "type" ]
+      },
+      "Rejected" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string",
+            "enum" : [ "UNKNOWN_TYPE", "INVALID_DATA", "PARENT_NOT_FOUND", "ID_CONFLICT" ]
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "id", "message", "revision", "type" ]
+      },
+      "SyncResult" : {
+        "type" : "object",
+        "properties" : {
+          "applied" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Applied"
+            }
+          },
+          "rejected" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Rejected"
+            }
+          }
+        },
+        "required" : [ "applied", "rejected" ]
+      },
+      "AnalyzedFood" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "confidence" : {
+            "type" : "string",
+            "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+          }
+        },
+        "required" : [ "amount", "confidence", "kcal", "name", "proteinG" ]
+      },
+      "MealAnalysis" : {
+        "type" : "object",
+        "properties" : {
+          "foods" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AnalyzedFood"
+            }
+          }
+        },
+        "required" : [ "foods" ]
+      },
+      "PairRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "deviceName" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "deviceName" ]
+      },
+      "PairResponse" : {
+        "type" : "object",
+        "properties" : {
+          "deviceId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "deviceToken" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "deviceId", "deviceToken" ]
+      },
+      "AskQuestion" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "앱이 만든다. 같은 질문을 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "conversationId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "앱이 만든다. 이어서 물을 때는 앞선 질문과 같은 값을 쓴다"
+          },
+          "question" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "conversationId", "id", "question" ]
+      },
+      "Question" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "conversationId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "question" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "RUNNING", "ANSWERED", "FAILED" ]
+          },
+          "answer" : {
+            "type" : [ "string", "null" ],
+            "description" : "ANSWERED일 때만 있다. 마크다운이 아닌 일반 글"
+          },
+          "askedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "askedAt", "conversationId", "id", "question", "status" ]
+      },
+      "SnapshotPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SyncRecord"
+            }
+          },
+          "nextCursor" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "items", "nextCursor" ]
+      },
+      "AssistantUsage" : {
+        "type" : "object",
+        "properties" : {
+          "configured" : {
+            "type" : "boolean",
+            "description" : "서버에 API 키가 있는지"
+          },
+          "month" : {
+            "type" : "string",
+            "example" : "2030-01"
+          },
+          "questions" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inputTokens" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "캐시에 쓰고 읽은 것까지 더한 값"
+          },
+          "outputTokens" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "costUsd" : {
+            "type" : "number"
+          },
+          "limitUsd" : {
+            "type" : "number"
+          },
+          "resetsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "다음 달이 시작하는 시각"
+          }
+        },
+        "required" : [ "configured", "costUsd", "inputTokens", "limitUsd", "month", "outputTokens", "questions", "resetsAt" ]
+      },
+      "Conversation" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "lastAskedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "lastAskedAt", "title" ]
+      },
+      "ConversationList" : {
+        "type" : "object",
+        "properties" : {
+          "conversations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Conversation"
+            }
+          }
+        },
+        "required" : [ "conversations" ]
+      },
+      "ConversationDetail" : {
+        "type" : "object",
+        "properties" : {
+          "questions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Question"
+            }
+          }
+        },
+        "required" : [ "questions" ]
+      },
+      "WorkoutExerciseData" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "bodyPart" : {
+            "type" : "string",
+            "enum" : [ "CHEST", "BACK", "SHOULDERS", "LEGS", "BICEPS", "TRICEPS", "ABS" ]
+          },
+          "equipment" : {
+            "type" : "string",
+            "enum" : [ "BARBELL", "DUMBBELL", "BODYWEIGHT", "OTHER" ]
+          },
+          "barWeightKg" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "restSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 3600,
+            "minimum" : 0
+          },
+          "incrementKg" : {
+            "type" : "number",
+            "minimum" : 0.01
+          }
+        },
+        "required" : [ "bodyPart", "equipment", "incrementKg", "name", "restSeconds" ]
+      },
+      "WorkoutExerciseRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_exercise" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutExerciseData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutRoutineData" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "name", "position" ]
+      },
+      "WorkoutRoutineRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_routine" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutRoutineData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutRoutineExerciseData" : {
+        "type" : "object",
+        "properties" : {
+          "routineId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "exerciseId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "targetSets" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "minReps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          },
+          "maxReps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "exerciseId", "maxReps", "minReps", "position", "routineId", "targetSets" ]
+      },
+      "WorkoutRoutineExerciseRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_routine_exercise" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutRoutineExerciseData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutSessionData" : {
+        "type" : "object",
+        "properties" : {
+          "routineId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "startedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "autoEnded" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "autoEnded", "date", "routineId" ]
+      },
+      "WorkoutSessionRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_session" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutSessionData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutSessionExerciseData" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "exerciseId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "targetSets" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "minReps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          },
+          "maxReps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "SKIPPED", "SWAPPED" ]
+          }
+        },
+        "required" : [ "exerciseId", "maxReps", "minReps", "position", "sessionId", "status", "targetSets" ]
+      },
+      "WorkoutSessionExerciseRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_session_exercise" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutSessionExerciseData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutSetData" : {
+        "type" : "object",
+        "properties" : {
+          "sessionExerciseId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "setNumber" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 1
+          },
+          "weightKg" : {
+            "type" : "number"
+          },
+          "reps" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "isWarmup" : {
+            "type" : "boolean"
+          },
+          "rpe" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 7
+          },
+          "completedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "isWarmup", "reps", "sessionExerciseId", "setNumber", "weightKg" ]
+      },
+      "WorkoutSetRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_set" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutSetData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "WorkoutCardioData" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "TREADMILL", "OUTDOOR_RUN", "CYCLE", "ROWING", "STAIR_CLIMBER" ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "durationSeconds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 86400,
+            "minimum" : 1
+          },
+          "distanceMeters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 1000000,
+            "minimum" : 0
+          },
+          "speedLevel" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "incline" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "resistance" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "sessionId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "date", "durationSeconds", "kind" ]
+      },
+      "WorkoutCardioRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "workout_cardio" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/WorkoutCardioData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "NutritionMealData" : {
+        "type" : "object",
+        "properties" : {
+          "slot" : {
+            "type" : "string",
+            "enum" : [ "BREAKFAST", "LUNCH", "DINNER", "SNACK" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "EATEN", "SKIPPED" ]
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "eatenAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "note" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "date", "slot", "status" ]
+      },
+      "NutritionMealRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_meal" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionMealData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "NutritionMealItemData" : {
+        "type" : "object",
+        "properties" : {
+          "mealId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "MANUAL", "AI", "AI_EDITED" ]
+          }
+        },
+        "required" : [ "amount", "mealId", "name", "source" ]
+      },
+      "NutritionMealItemRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_meal_item" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionMealItemData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "NutritionSavedFoodData" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "amount" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "kcal" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : [ "number", "null" ],
+            "minimum" : 0
+          }
+        },
+        "required" : [ "amount", "name" ]
+      },
+      "NutritionSavedFoodRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "nutrition_saved_food" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NutritionSavedFoodData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "BodyWeightData" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "weightKg" : {
+            "type" : "number",
+            "minimum" : 1
+          },
+          "measuredAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "date", "weightKg" ]
+      },
+      "BodyWeightRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "body_weight" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BodyWeightData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "BodyGoalData" : {
+        "type" : "object",
+        "properties" : {
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "targetWeightKg" : {
+            "type" : "number",
+            "minimum" : 1
+          },
+          "weeklyLossKg" : {
+            "type" : "number",
+            "minimum" : 0
+          },
+          "kcal" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 20000,
+            "minimum" : 0
+          },
+          "proteinG" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 1000,
+            "minimum" : 0
+          },
+          "sex" : {
+            "type" : "string",
+            "enum" : [ "MALE", "FEMALE" ]
+          },
+          "heightCm" : {
+            "type" : "number",
+            "maximum" : 299.9,
+            "minimum" : 1
+          },
+          "birthYear" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 2100,
+            "minimum" : 1900
+          },
+          "activity" : {
+            "type" : "string",
+            "enum" : [ "LOW", "NORMAL", "HIGH" ]
+          }
+        },
+        "required" : [ "activity", "birthYear", "heightCm", "kcal", "proteinG", "sex", "startDate", "targetWeightKg", "weeklyLossKg" ]
+      },
+      "BodyGoalRecord" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "enum" : [ "body_goal" ]
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int64",
+            "minimum" : 1
+          },
+          "deleted" : {
+            "type" : "boolean"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/BodyGoalData"
+          }
+        },
+        "required" : [ "data", "deleted", "id", "revision", "type" ]
+      },
+      "SyncRecord" : {
+        "description" : "type에 따라 data의 모양이 다르다",
+        "discriminator" : {
+          "propertyName" : "type",
+          "mapping" : {
+            "workout_exercise" : "#/components/schemas/WorkoutExerciseRecord",
+            "workout_routine" : "#/components/schemas/WorkoutRoutineRecord",
+            "workout_routine_exercise" : "#/components/schemas/WorkoutRoutineExerciseRecord",
+            "workout_session" : "#/components/schemas/WorkoutSessionRecord",
+            "workout_session_exercise" : "#/components/schemas/WorkoutSessionExerciseRecord",
+            "workout_set" : "#/components/schemas/WorkoutSetRecord",
+            "workout_cardio" : "#/components/schemas/WorkoutCardioRecord",
+            "nutrition_meal" : "#/components/schemas/NutritionMealRecord",
+            "nutrition_meal_item" : "#/components/schemas/NutritionMealItemRecord",
+            "nutrition_saved_food" : "#/components/schemas/NutritionSavedFoodRecord",
+            "body_weight" : "#/components/schemas/BodyWeightRecord",
+            "body_goal" : "#/components/schemas/BodyGoalRecord"
+          }
+        },
+        "oneOf" : [ {
+          "$ref" : "#/components/schemas/WorkoutExerciseRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutRoutineRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutRoutineExerciseRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutSessionRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutSessionExerciseRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutSetRecord"
+        }, {
+          "$ref" : "#/components/schemas/WorkoutCardioRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionMealRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionMealItemRecord"
+        }, {
+          "$ref" : "#/components/schemas/NutritionSavedFoodRecord"
+        }, {
+          "$ref" : "#/components/schemas/BodyWeightRecord"
+        }, {
+          "$ref" : "#/components/schemas/BodyGoalRecord"
+        } ]
+      },
+      "Problem" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "integer"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "status" ]
+      }
+    },
+    "securitySchemes" : {
+      "deviceToken" : {
+        "type" : "http",
+        "scheme" : "bearer"
+      }
+    }
+  }
+}

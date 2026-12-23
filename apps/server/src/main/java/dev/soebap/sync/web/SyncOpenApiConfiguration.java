@@ -1,5 +1,7 @@
 package dev.soebap.sync.web;
 
+import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +22,7 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import jakarta.validation.constraints.Digits;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 
 import org.springframework.context.annotation.Bean;
@@ -76,18 +79,41 @@ class SyncOpenApiConfiguration {
 		ResolvedSchema data = ModelConverters.getInstance(true)
 			.readAllAsResolvedSchema(new AnnotatedType(handler.dataType()));
 		data.referencedSchemas.values().forEach(SyncOpenApiConfiguration::allowNull);
+		Schema<?> dataSchema = data.referencedSchemas.get(handler.dataType().getSimpleName());
+		addDigits(handler.dataType(), dataSchema);
+		// 모르는 필드가 있으면 거절한다.
+		dataSchema.setAdditionalProperties(false);
 		schemas.putAll(data.referencedSchemas);
 
 		Map<String, Schema> properties = new LinkedHashMap<>();
 		properties.put("type", typed("string")._enum(List.of(handler.type())));
 		properties.put("id", typed("string").format("uuid"));
-		properties.put("revision", typed("integer").format("int64").minimum(java.math.BigDecimal.ONE));
+		properties.put("revision", typed("integer").format("int64").minimum(BigDecimal.ONE));
 		properties.put("deleted", typed("boolean"));
 		properties.put("data", new Schema<>().$ref(REF + handler.dataType().getSimpleName()));
 
 		String name = handler.dataType().getSimpleName().replaceFirst("Data$", "Record");
 		schemas.put(name, typed("object").properties(properties).required(List.copyOf(properties.keySet())));
 		return name;
+	}
+
+	/** {@code @Digits}는 라이브러리가 규격에 옮기지 않는다. 범위와 자릿수를 직접 적는다. */
+	private static void addDigits(Class<?> dataType, Schema<?> schema) {
+		for (Field field : dataType.getDeclaredFields()) {
+			Digits digits = field.getAnnotation(Digits.class);
+			if (digits == null) {
+				continue;
+			}
+			Schema<?> property = schema.getProperties().get(field.getName());
+			BigDecimal limit = BigDecimal.TEN.pow(digits.integer()).subtract(BigDecimal.ONE.movePointLeft(digits.fraction()));
+			if (property.getMaximum() == null) {
+				property.setMaximum(limit);
+			}
+			if (property.getMinimum() == null) {
+				property.setMinimum(limit.negate());
+			}
+			property.setDescription("소수 %d자리까지".formatted(digits.fraction()));
+		}
 	}
 
 	/** 필수가 아닌 필드는 {@code null}일 수 있다. */
