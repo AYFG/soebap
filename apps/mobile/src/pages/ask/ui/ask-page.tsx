@@ -28,7 +28,7 @@ export function AskPage() {
     <Screen>
       <Header title="질문" onBack={() => router.back()} />
       <ScrollView className="flex-1" contentContainerClassName="pb-6" keyboardShouldPersistTaps="handled">
-        <Txt className="px-6 pt-4 text-muted">질문과 답에 필요한 기록은 내 서버를 거쳐 Claude로 전송됩니다.</Txt>
+        <Txt className="px-6 pt-4 text-muted">질문과 답에 필요한 기록은 내 서버를 거쳐 Claude로 전송됩니다. 먹은 음식을 적으면 식단에 넣을 수 있게 정리해 줍니다.</Txt>
         {state.kind === 'READY' || state.kind === 'LOADING' ? (
           <View className="pt-6">
             <Txt className="px-6 pb-2 text-muted">누르면 바로 묻습니다</Txt>

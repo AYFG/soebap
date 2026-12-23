@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { create } from 'zustand';
 
-import { getQuestion, insertQuestion, updateQuestion, type Question } from '@/entities/question';
+import { fromAnswer, getQuestion, insertQuestion, updateQuestion, type Question } from '@/entities/question';
 import { getConnection, setRevoked } from '@/entities/server-connection';
 import { ApiError, askQuestion, readAssistantUsage, readConversation, type Server } from '@/shared/api';
 import { queryClient } from '@/shared/db';
@@ -46,14 +46,16 @@ export function resumeQuestion(id: string): Promise<void> {
   return run(row, (server) => findAnswer(server, row));
 }
 
-async function run({ id }: Question, getAnswer: (server: Server) => Promise<string>): Promise<void> {
+type Answer = Pick<Question, 'mealSuggestions'> & { answer: string };
+
+async function run({ id }: Question, getAnswer: (server: Server) => Promise<Answer>): Promise<void> {
   if (isBusy()) return;
   useAskState.setState({ runningId: id });
   const server = getConnection()?.server;
   try {
     if (!server) throw new ApiError('UNAUTHORIZED', 0, null);
     updateQuestion(id, { error: null });
-    updateQuestion(id, { answer: await getAnswer(server) });
+    updateQuestion(id, await getAnswer(server));
   } catch (e) {
     if (server) checkRevoked(e, server);
     updateQuestion(id, { error: e instanceof ApiError ? e.code : 'UNKNOWN' });
@@ -63,12 +65,12 @@ async function run({ id }: Question, getAnswer: (server: Server) => Promise<stri
   }
 }
 
-async function send(server: Server, row: Question, prepare: Prepare): Promise<string> {
+async function send(server: Server, row: Question, prepare: Prepare): Promise<Answer> {
   await prepare();
   try {
-    const { answer } = await askQuestion(server, { id: row.id, conversationId: row.conversationId, question: row.question });
-    if (!answer) throw new ApiError('ASSISTANT_FAILED', 0, null);
-    return answer;
+    const answered = await askQuestion(server, { id: row.id, conversationId: row.conversationId, question: row.question });
+    if (!answered.answer) throw new ApiError('ASSISTANT_FAILED', 0, null);
+    return { answer: answered.answer, mealSuggestions: fromAnswer(answered) };
   } catch (e) {
     // 앞서 보낸 같은 질문에 아직 답하는 중이다.
     if (e instanceof ApiError && e.code === 'QUESTION_IN_PROGRESS') return findAnswer(server, row);
@@ -77,11 +79,11 @@ async function send(server: Server, row: Question, prepare: Prepare): Promise<st
 }
 
 /** 서버가 만든 답을 찾는다. 아직 답하는 중이면 끝날 때까지 다시 확인한다. */
-async function findAnswer(server: Server, { id, conversationId }: Question): Promise<string> {
+async function findAnswer(server: Server, { id, conversationId }: Question): Promise<Answer> {
   for (let i = 0; i < CHECKS; i++) {
     if (i > 0) await new Promise((resolve) => setTimeout(resolve, CHECK_MS));
     const found = (await readConversation(server, conversationId)).questions.find((q) => q.id === id);
-    if (found?.status === 'ANSWERED' && found.answer) return found.answer;
+    if (found?.status === 'ANSWERED' && found.answer) return { answer: found.answer, mealSuggestions: fromAnswer(found) };
     if (!found) throw new ApiError('NOT_SENT', 0, null);
     if (found.status !== 'RUNNING') throw new ApiError('ASSISTANT_FAILED', 0, null);
   }

@@ -10,6 +10,7 @@ import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 import { useAsk } from '../model/use-ask';
 import { AskFooter } from './ask-footer';
+import { SuggestionCard } from './suggestion-card';
 
 export function ConversationPage({ id }: { id: string }) {
   const router = useRouter();
@@ -18,6 +19,8 @@ export function ConversationPage({ id }: { id: string }) {
   const asking = useAsk();
   const { state, runningId } = asking;
   const last = questions.at(-1);
+  const progress = `${questions.length} ${last?.answer != null} ${last?.error}`;
+  const scrolledRef = useRef<string | null>(null);
   const [removal, setRemoval] = useState<{ busy: boolean; error: string | null } | null>(null);
 
   const remove = async () => {
@@ -65,7 +68,13 @@ export function ConversationPage({ id }: { id: string }) {
         className="flex-1"
         contentContainerClassName="gap-10 px-6 pb-8 pt-4"
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        onContentSizeChange={() => {
+          // 질문이나 답이 늘었을 때만 내린다. 제안을 고르거나 넣어 높이가 바뀔 때는 보던 자리에 둔다.
+          if (scrolledRef.current === progress) return;
+          scrolledRef.current = progress;
+          // 늘어난 높이가 화면에 놓인 다음에 불러야 끝까지 내려간다.
+          requestAnimationFrame(() => scroll.current?.scrollToEnd({ animated: false }));
+        }}
       >
         {questions.map((q) => (
           <View key={q.id}>
@@ -75,6 +84,9 @@ export function ConversationPage({ id }: { id: string }) {
               running={q.id === runningId}
               onRetry={q.id === last?.id && (state.kind === 'READY' || state.kind === 'ERROR') && runningId === null ? () => asking.retry(q.id) : null}
             />
+            {q.mealSuggestions?.map((s, index) => (
+              <SuggestionCard key={index} target={{ questionId: q.id, index }} suggestion={s} />
+            ))}
           </View>
         ))}
       </ScrollView>

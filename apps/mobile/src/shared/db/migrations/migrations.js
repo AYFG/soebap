@@ -10,6 +10,7 @@ import m0005 from './0005_photo_draft.sql';
 import m0006 from './0006_photo_items.sql';
 import m0007 from './0007_carbs_fat.sql';
 import m0008 from './0008_optional_routine_and_goal.sql';
+import m0009 from './0009_meal_suggestions.sql';
 
   export default {
     journal,
@@ -22,7 +23,8 @@ m0004,
 m0005,
 m0006,
 m0007,
-m0008
+m0008,
+m0009
     }
   }
   

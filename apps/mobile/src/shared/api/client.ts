@@ -4,6 +4,7 @@ type Schemas = components['schemas'];
 export type SyncRecord = Schemas['SyncRecord'];
 export type AnalyzedFood = Schemas['AnalyzedFood'];
 export type Rejected = Schemas['Rejected'];
+export type Question = Schemas['Question'];
 export type AssistantUsage = Schemas['AssistantUsage'];
 
 /** 등록한 서버. url 은 끝에 / 가 없다. */

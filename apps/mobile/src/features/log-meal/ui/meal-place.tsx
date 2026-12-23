@@ -6,10 +6,12 @@ import { Button, Txt } from '@/shared/ui';
 
 import { SlotPicker } from './slot-picker';
 
-type Place = { date: string; slot: MealSlot };
+type Place<S> = { date: string; slot: S };
+
+type Props<S> = { value: Place<S>; today: string; onChange: (place: Place<S | MealSlot>) => void };
 
 /** 음식을 적은 날짜와 끼니. 바꾸고 저장하면 그리로 옮긴다. */
-export function MealPlace({ value, today, onChange }: { value: Place; today: string; onChange: (place: Place) => void }) {
+export function MealPlace<S extends MealSlot | null>({ value, today, onChange }: Props<S>) {
   const move = (days: number) => onChange({ ...value, date: addDays(value.date, days) });
   return (
     <View>

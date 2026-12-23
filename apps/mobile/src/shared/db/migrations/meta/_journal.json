@@ -64,6 +64,13 @@
       "when": 1798032016968,
       "tag": "0008_optional_routine_and_goal",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798040676761,
+      "tag": "0009_meal_suggestions",
+      "breakpoints": true
     }
   ]
 }

@@ -251,6 +251,21 @@ export const localSyncRejection = sqliteTable('local_sync_rejection', {
   message: text('message').notNull(),
 });
 
+/** 제안한 음식. amountGuessed 는 말하지 않아 짐작한 중량 */
+export type SuggestedFood = Omit<PhotoFood, 'unsure'> & { amountGuessed: boolean };
+
+/** 답과 함께 온 식단 제안. 고친 값도 여기에 적는다. */
+export type MealSuggestion = {
+  date: string;
+  /** 말하지 않아 아직 고르지 않았으면 null */
+  slot: (typeof MEAL_SLOTS)[number] | null;
+  foods: SuggestedFood[];
+  /** ADDED: 기록에 넣음, REPLACED: 넣었다가 다른 제안으로 바꿈 */
+  state: 'ADDED' | 'REPLACED' | null;
+  /** 기록에 넣은 음식(nutrition_meal_item) */
+  itemIds: string[];
+};
+
 /** 앱에서 묻고 받은 답. 답도 오류도 없으면 아직 답을 받지 못한 질문이다. */
 export const localQuestion = sqliteTable('local_question', {
   id: text('id').primaryKey(),
@@ -259,5 +274,7 @@ export const localQuestion = sqliteTable('local_question', {
   answer: text('answer'),
   /** 답을 받지 못한 까닭. ApiError 의 code */
   error: text('error'),
+  /** 먹은 음식을 말했을 때만 있다. */
+  mealSuggestions: text('meal_suggestions', { mode: 'json' }).$type<MealSuggestion[]>(),
   askedAt: integer('asked_at').notNull(),
 });

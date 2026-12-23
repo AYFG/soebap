@@ -54,14 +54,21 @@ export function removeFood(itemId: string): () => void {
   });
 }
 
+const isSame = (a: Food, b: Food) => a.name === b.name && a.amount === b.amount && NUTRIENTS.every((key) => a[key] === b[key]);
+
+/** 고친 음식의 출처. 바꾼 것이 없으면 그대로 둔다. estimated 는 이번에 추정한 값을 넣었을 때의 출처 */
+export function editedSource(before: Food & Pick<MealItem, 'source'>, food: Food, estimated: MealItem['source'] | null): MealItem['source'] {
+  if (estimated !== null) return estimated;
+  return isSame(food, before) || before.source !== 'AI' ? before.source : 'AI_EDITED';
+}
+
 /** estimated 는 이번에 추정한 값을 넣었을 때의 출처 */
 export function editFood(itemId: string, food: Food, estimated: MealItem['source'] | null = null): () => void {
   const before = getMealItem(itemId);
   if (!before) return () => {};
-  const { source } = before;
-  // 바꾼 것이 없으면 출처도 그대로 둔다.
-  if (estimated === null && NUTRIENTS.every((key) => food[key] === before[key]) && food.name === before.name && food.amount === before.amount) return () => {};
-  updateMealItem(itemId, { ...food, source: estimated ?? (source === 'AI' ? 'AI_EDITED' : source) });
-  return () => updateMealItem(itemId, { ...foodValues(before), source });
+  if (estimated === null && isSame(food, before)) return () => {};
+  const source = editedSource(before, food, estimated);
+  updateMealItem(itemId, { ...food, source });
+  return () => updateMealItem(itemId, { ...foodValues(before), source: before.source });
 }
 

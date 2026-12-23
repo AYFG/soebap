@@ -1,0 +1,1 @@
+ALTER TABLE `local_question` ADD `meal_suggestions` text;

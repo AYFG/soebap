@@ -3,11 +3,9 @@ import { useState } from 'react';
 
 import { getMeal, getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
 import { estimateFood } from '@/features/estimate-food';
-import { editFood, FoodForm, moveFood, recordFoods, removeFood } from '@/features/log-meal';
+import { editFood, FoodForm, MealPlace, moveFood, recordFoods, removeFood } from '@/features/log-meal';
 import { formatDate, localDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
-
-import { MealPlace } from './meal-place';
 
 type Props = {
   /** 고칠 음식. 빼면 새로 적는다. */

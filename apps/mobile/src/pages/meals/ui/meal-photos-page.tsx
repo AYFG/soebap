@@ -5,11 +5,10 @@ import { FlatList, Image, Pressable, View } from 'react-native';
 import { pendingPhotosQuery, updatePhoto } from '@/entities/meal-photo';
 import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
+import { SlotPicker } from '@/features/log-meal';
 import { formatDate } from '@/shared/lib';
 import { photoUri } from '@/shared/photos';
 import { Header, Screen, Txt } from '@/shared/ui';
-
-import { SlotPicker } from './slot-picker';
 
 /** 확인할 사진 */
 export function MealPhotosPage() {
