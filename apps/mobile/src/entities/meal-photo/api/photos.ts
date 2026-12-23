@@ -31,6 +31,10 @@ export const nextPhotoToAnalyze = (): MealPhoto | null =>
 
 export const getPhoto = (id: string): MealPhoto | null => db.select().from(table).where(eq(table.id, id)).get() ?? null;
 
+/** 그 음식을 기록한 사진 */
+export const findPhotoOf = (itemId: string): MealPhoto | null =>
+  db.select().from(table).where(isNotNull(table.confirmedAt)).all().find((p) => p.itemIds?.includes(itemId)) ?? null;
+
 export const listPhotoIds = (): string[] => db.select({ id: table.id }).from(table).all().map((r) => r.id);
 
 /** 백업에는 사진 파일이 없다. 복원해서 파일이 없는 사진을 치우고, 확인할 음식이 남은 것은 둔다. */

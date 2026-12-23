@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { goalQuery } from '@/entities/goal';
@@ -8,6 +8,8 @@ import {
   dayMealsQuery,
   describeMeal,
   describeNutrition,
+  foodValues,
+  lastMealQuery,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   missingSlots,
@@ -16,6 +18,7 @@ import {
   unknownNotes,
   type DayMeal,
   type Food,
+  type MealItem,
   type MealSlot,
 } from '@/entities/meal';
 import { pendingPhotosQuery, savedPhotosQuery, type MealPhoto } from '@/entities/meal-photo';
@@ -51,6 +54,12 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const { data: pending = [] } = useQuery(pendingPhotosQuery);
   const { data: saved = [] } = useQuery(savedPhotosQuery(day));
 
+  const { data: last } = useQuery(lastMealQuery(day, slot));
+  /** 방금 다시 기록한 끼니. 두 번 들어가지 않게 단추를 감추고, 감추기 전에 또 누른 것은 ref 로 막는다. */
+  const [repeated, setRepeated] = useState<string | null>(null);
+  const repeatedRef = useRef<string | null>(null);
+  const place = `${day} ${slot}`;
+
   const meal = meals?.find((m) => m.slot === slot);
   if (!meals || !meal) return <Screen>{null}</Screen>;
 
@@ -70,6 +79,20 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
 
   const record = (food: Food) =>
     showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, [food]));
+
+  const mark = (value: string | null) => {
+    repeatedRef.current = value;
+    setRepeated(value);
+  };
+  const repeat = (foods: readonly MealItem[]) => {
+    if (repeatedRef.current === place) return;
+    mark(place);
+    const undo = recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, foods.map((f) => ({ ...foodValues(f), source: f.source })));
+    showUndo(`${name}에 음식 ${foods.length}개 기록함`, () => {
+      undo();
+      mark(null);
+    });
+  };
 
   const fromAlbum = async () => {
     setMessage(null);
@@ -138,6 +161,20 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
           className="mt-3"
           onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
         />
+
+        {last && repeated !== place ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${formatDate(last.date)} ${name} 다시 기록, ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
+            onPress={() => repeat(last.items)}
+            className="mt-3 min-h-[64px] justify-center border border-line px-4 py-2 active:opacity-60"
+          >
+            <Txt className="font-semibold">{`${formatDate(last.date)} ${name} 다시 기록`}</Txt>
+            <Txt numberOfLines={2} className="text-sm text-muted">
+              {describeMeal({ slot, status: 'EATEN', items: last.items })}
+            </Txt>
+          </Pressable>
+        ) : null}
 
         <View className="mt-3">
           <SavedFoodPicker onPick={record} />

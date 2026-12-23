@@ -3,6 +3,7 @@ export {
   getPhoto,
   insertPhotos,
   listPendingPhotos,
+  findPhotoOf,
   listPhotoIds,
   removeLostPhotos,
   listSavedPhotos,

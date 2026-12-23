@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { amountLabel, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
@@ -28,6 +28,8 @@ type EstimateResult = { estimate: Estimate } | { notice: string; retry: boolean 
 type Props = {
   initial: Food | null;
   submitLabel: string;
+  /** 음식 값 아래에 둘 것 */
+  children?: ReactNode;
   /** 이름과 중량으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
   onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
   /** source 는 추정한 값을 넣었을 때만 준다. */
@@ -49,7 +51,7 @@ const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
 const SETTLE_MS = 1000;
 
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
-export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) {
+export function FoodForm({ initial, submitLabel, children, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial));
   const [toMenu, setToMenu] = useState(false);
   const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate) =>
@@ -139,6 +141,7 @@ export function FoodForm({ initial, submitLabel, onEstimate, onSubmit }: Props) 
           className="self-start"
           onPress={() => setToMenu(!toMenu)}
         />
+        {children}
       </ScrollView>
       <View className="px-6 pt-2">
         <Button label={submitLabel} variant="solid" disabled={!food} onPress={submit} />

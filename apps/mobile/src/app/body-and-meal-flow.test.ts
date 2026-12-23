@@ -2,12 +2,13 @@ import { beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { getBodyWeight, getBodyWeightAverage, listBodyWeights } from '@/entities/body-weight';
 import { getGoal, saveGoal, type GoalValues } from '@/entities/goal';
-import { findMeal, listDayMeals, listSavedFoods, saveFood, type Food, type MealSlot } from '@/entities/meal';
+import { findLastMeal, findMeal, foodValues, getMeal, getMealItem, listDayMeals, listSavedFoods, saveFood, type Food, type MealSlot } from '@/entities/meal';
 import { getPhoto, deletePhoto, insertPhotos, listPendingPhotos, listSavedPhotos, photoFoods, saveAnalysis, updatePhoto } from '@/entities/meal-photo';
 import { getHabitualSkips } from '@/entities/setting';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { removeBodyWeight, saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { addFoods, editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
+import { moveFood } from '@/features/log-meal/model/move-food';
 import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-meal';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -168,4 +169,78 @@ test('확인한 사진은 기록한 음식과 이어지고, 사진을 지워도 
   deletePhoto('p3');
   expect(listSavedPhotos(DAY)).toEqual([]);
   expect(meal('DINNER').items.map((i) => i.name)).toEqual(['우유', '김밥']);
+});
+
+const totals = (date = DAY) => listDayMeals(date).flatMap((m) => m.items).reduce((sum, i) => sum + (i.kcal ?? 0), 0);
+
+test('지난 끼니를 다시 기록하면 값과 출처가 그대로인 새 줄이 생기고, 지난 기록은 그대로다', () => {
+  expect(findLastMeal(DAY, 'BREAKFAST')).toBeNull();
+  recordFoods({ date: '2030-01-07', slot: 'BREAKFAST', eatenAt: 1 }, [
+    { ...rice, source: 'MANUAL' },
+    { ...rice, name: '우유', source: 'AI' },
+    { ...rice, name: '귤', kcal: null, source: 'MANUAL' },
+  ]);
+  skipMeal('2030-01-08', 'BREAKFAST');
+  recordFoods({ date: '2030-01-11', slot: 'BREAKFAST', eatenAt: 1 }, [rice]);
+  const last = findLastMeal(DAY, 'BREAKFAST')!;
+  expect(last.date).toBe('2030-01-07');
+
+  skipMeal(DAY, 'BREAKFAST');
+  const undo = recordFoods({ date: DAY, slot: 'BREAKFAST', eatenAt: null }, last.items.map((f) => ({ ...foodValues(f), source: f.source })));
+  const copied = meal('BREAKFAST').items;
+  expect(copied.map((i) => [i.name, i.kcal, i.source])).toEqual([['김밥', 480, 'MANUAL'], ['우유', 480, 'AI'], ['귤', null, 'MANUAL']]);
+  expect(findMeal(DAY, 'BREAKFAST')?.eatenAt).toBeNull();
+  editFood(copied[0]!.id, { ...rice, kcal: 1 });
+  expect(meal('BREAKFAST', '2030-01-07').items).toEqual(last.items);
+  undo();
+  expect(meal('BREAKFAST').status).toBe('SKIPPED');
+});
+
+test('한 끼니가 두 줄인 날도 음식을 빠짐없이 한 번씩 다시 기록한다', () => {
+  recordFoods({ date: '2030-01-09', slot: 'LUNCH', eatenAt: 1 }, [rice]);
+  const other = db.insert(schema.nutritionMeal).values({ ...getMeal(meal('LUNCH', '2030-01-09').items[0]!.mealId)!, id: 'other' }).returning().get();
+  db.insert(schema.nutritionMealItem).values({ ...meal('LUNCH', '2030-01-09').items[0]!, id: 'milk', mealId: other.id, name: '우유' }).run();
+  expect(findLastMeal(DAY, 'LUNCH')?.items.map((i) => i.name).sort()).toEqual(['김밥', '우유']);
+});
+
+test('음식을 다른 끼니나 날짜로 옮기고, 되돌리면 두 끼니가 모두 전으로 돌아간다', () => {
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 5 }, [{ ...rice, source: 'AI' }]);
+  const item = meal('LUNCH').items[0]!;
+  skipMeal(DAY, 'DINNER');
+
+  const undo = moveFood(item.id, { date: DAY, slot: 'DINNER' });
+  expect([meal('LUNCH').status, meal('DINNER').status, totals(), findMeal(DAY, 'DINNER')?.eatenAt]).toEqual(['NONE', 'EATEN', 480, 5]);
+  const moved = getMealItem(item.id)!;
+  expect([foodValues(moved), moved.source, moved.deleted, getMeal(moved.mealId)?.deleted]).toEqual([foodValues(item), 'AI', false, false]);
+  undo();
+  expect([meal('LUNCH').status, meal('DINNER').status, meal('LUNCH').items.map((i) => i.id)]).toEqual(['EATEN', 'SKIPPED', [item.id]]);
+
+  const undoDate = moveFood(item.id, { date: '2030-01-09', slot: 'LUNCH' });
+  expect([totals(), totals('2030-01-09'), findMeal('2030-01-09', 'LUNCH')?.eatenAt]).toEqual([0, 480, null]);
+  undoDate();
+  expect([totals(), totals('2030-01-09'), meal('LUNCH', '2030-01-09').status]).toEqual([480, 0, 'NONE']);
+});
+
+test('늘 거르는 끼니의 마지막 음식을 옮겨도 안 먹음이 저절로 생기지 않는다', () => {
+  setHabitualSkip('BREAKFAST', true, DAY);
+  recordFoods({ date: DAY, slot: 'BREAKFAST', eatenAt: 1 }, [rice]);
+  moveFood(meal('BREAKFAST').items[0]!.id, { date: DAY, slot: 'SNACK' });
+  applyHabitualSkips(DAY);
+  expect([meal('BREAKFAST').status, meal('SNACK').status]).toEqual(['NONE', 'EATEN']);
+});
+
+test('사진의 음식을 모두 옮기면 사진도 따라가고, 일부만 옮기면 남는다', () => {
+  const photo = { id: 'p4', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
+  insertPhotos([photo, { ...photo, id: 'p5', slot: 'SNACK' }]);
+  confirmPhoto(photo, [{ ...rice, source: 'AI' }, { ...rice, name: '우유', source: 'AI' }], (f) => addFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
+  const [a, b] = meal('DINNER').items.map((i) => i.id) as [string, string];
+  const place = () => [getPhoto('p4')!.date, getPhoto('p4')!.slot];
+
+  moveFood(a, { date: '2030-01-09', slot: 'SNACK' });
+  expect(place()).toEqual([DAY, 'DINNER']);
+  const undo = moveFood(b, { date: '2030-01-09', slot: 'SNACK' });
+  expect(place()).toEqual(['2030-01-09', 'SNACK']);
+  undo();
+  expect(place()).toEqual([DAY, 'DINNER']);
+  expect(listPendingPhotos().map((p) => p.id)).toEqual(['p5']);
 });

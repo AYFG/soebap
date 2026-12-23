@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 
 import { db, insertRow, schema, updateRow } from '@/shared/db';
 
@@ -40,6 +40,8 @@ export function findMeal(date: string, slot: MealSlot): Meal | null {
   return own.find((r) => r.status === 'EATEN') ?? own[0] ?? null;
 }
 
+export const getMeal = (id: string): Meal | null => db.select().from(nutritionMeal).where(eq(nutritionMeal.id, id)).get() ?? null;
+
 export const createMeal = (input: Pick<Meal, 'date' | 'slot' | 'status' | 'eatenAt'>): string => insertRow(nutritionMeal, input);
 
 export function updateMeal(id: string, values: Partial<Pick<Meal, 'status' | 'eatenAt' | 'deleted'>>): void {
@@ -53,9 +55,32 @@ export function getMealItem(id: string): MealItem | null {
   return db.select().from(nutritionMealItem).where(eq(nutritionMealItem.id, id)).get() ?? null;
 }
 
-export function updateMealItem(id: string, values: Partial<Food & Pick<MealItem, 'deleted' | 'source'>>): void {
+export function updateMealItem(id: string, values: Partial<Food & Pick<MealItem, 'deleted' | 'source' | 'mealId'>>): void {
   updateRow(nutritionMealItem, id, values);
 }
+
+type PastMeal = { date: string; items: MealItem[] };
+
+/** 그날보다 앞서 가장 최근에 먹은 같은 끼니 */
+export function findLastMeal(before: string, slot: MealSlot): PastMeal | null {
+  const last = db
+    .select({ date: nutritionMeal.date })
+    .from(nutritionMeal)
+    .innerJoin(nutritionMealItem, eq(nutritionMealItem.mealId, nutritionMeal.id))
+    .where(and(eq(nutritionMeal.slot, slot), lt(nutritionMeal.date, before), eq(nutritionMeal.deleted, false), eq(nutritionMealItem.deleted, false)))
+    .orderBy(desc(nutritionMeal.date))
+    .limit(1)
+    .get();
+  if (!last) return null;
+  return { date: last.date, items: listDayMeals(last.date).find((m) => m.slot === slot)!.items };
+}
+
+export const lastMealQuery = (before: string, slot: MealSlot) =>
+  queryOptions({
+    queryKey: ['meals', 'last', before, slot],
+    queryFn: () => findLastMeal(before, slot),
+    meta: { tables: MEAL_TABLES },
+  });
 
 export const dayMealsQuery = (date: string) =>
   queryOptions({
