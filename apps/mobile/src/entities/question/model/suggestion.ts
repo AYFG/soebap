@@ -19,14 +19,11 @@ function toFood({ name, grams, gramsEstimated, statedValues, ...values }: Receiv
     proteinG: values.proteinG ?? null,
     carbsG: values.carbsG ?? null,
     fatG: values.fatG ?? null,
-    source: sourceOf(statedValues, estimated),
+    source: sourceOf(statedValues),
     amountGuessed: gramsEstimated,
     estimated,
   };
 }
 
-/** 말한 값은 음식 입력 화면에 직접 적은 값과 같게 본다. 말한 값이 없으면 추정하지 못했어도 AI 다. */
-function sourceOf(stated: readonly string[], estimated: readonly string[]): SuggestedFood['source'] {
-  if (stated.length === 0) return 'AI';
-  return estimated.includes('kcal') || estimated.includes('proteinG') ? 'AI_EDITED' : 'MANUAL';
-}
+/** 칼로리와 단백질을 둘 다 직접 말했을 때만 직접 적은 것으로 본다. */
+const sourceOf = (stated: readonly string[]): SuggestedFood['source'] => (stated.includes('kcal') && stated.includes('proteinG') ? 'MANUAL' : 'AI');

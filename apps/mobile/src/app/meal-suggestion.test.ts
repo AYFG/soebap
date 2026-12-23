@@ -128,7 +128,7 @@ test('앱이 꺼졌다 켜져 찾은 답에도 제안이 있다', async () => {
   expect(getQuestion('q')!.mealSuggestions).toMatchObject([{ date: DATE, slot: 'LUNCH', state: null }]);
 });
 
-test('직접 말한 값에는 추정 표시를 붙이지 않고, 출처도 직접 적은 값과 같게 정한다', async () => {
+test('직접 말한 값에는 추정 표시를 붙이지 않고, 칼로리와 단백질을 둘 다 말했으면 MANUAL 이다', async () => {
   const unknown = { ...rice, kcal: null, proteinG: null, carbsG: null, fatG: null };
   const id = await receive([
     {
@@ -143,7 +143,7 @@ test('직접 말한 값에는 추정 표시를 붙이지 않고, 출처도 직�
     },
   ]);
   const { foods } = getQuestion(id)!.mealSuggestions![0]!;
-  expect(foods.map((f) => f.source)).toEqual(['AI', 'AI_EDITED', 'MANUAL', 'MANUAL', 'MANUAL']);
+  expect(foods.map((f) => f.source)).toEqual(['AI', 'AI', 'MANUAL', 'AI', 'MANUAL']);
   const { all, noteOf } = describeEstimated(foods);
   expect([all, ...foods.map(noteOf)]).toEqual([false, ' · 추정: 칼로리, 단백질, 탄수화물, 지방', ' · 추정: 단백질, 탄수화물, 지방', ' · 추정: 탄수화물, 지방', '', '']);
   // 모두 추정했으면 한 번만 적고, 추정한 값이 없으면 적지 않는다
@@ -152,7 +152,7 @@ test('직접 말한 값에는 추정 표시를 붙이지 않고, 출처도 직�
   // 이 구분을 적기 전에 받은 제안
   expect(describeEstimated([{ ...foods[0]!, estimated: undefined }]).all).toBe(true);
   logSuggestion(at(id), { replace: false });
-  expect(listMealItems(findMeal(DATE, 'LUNCH')!.id).map((i) => i.source)).toEqual(['AI', 'AI_EDITED', 'MANUAL', 'MANUAL', 'MANUAL']);
+  expect(listMealItems(findMeal(DATE, 'LUNCH')!.id).map((i) => i.source)).toEqual(['AI', 'AI', 'MANUAL', 'AI', 'MANUAL']);
 });
 
 test('제안을 고치면 직접 적은 칸은 추정한 값에서 빠지고, 다시 추정한 칸은 들어간다', () => {
