@@ -99,6 +99,11 @@ function insertRoutineExercises(routineId: string, exerciseIds: readonly string[
   }
 }
 
+/** 종목의 부위가 바뀌면 그 종목이 든 루틴의 이름도 다시 짓는다. */
+export function renameRoutinesWith(exerciseId: string): void {
+  for (const r of listRoutines()) if (r.exercises.some((e) => e.exerciseId === exerciseId)) rename(r.id);
+}
+
 export function addRoutineExercises(routineId: string, exerciseIds: readonly string[]): void {
   transact(() => {
     insertRoutineExercises(routineId, exerciseIds);

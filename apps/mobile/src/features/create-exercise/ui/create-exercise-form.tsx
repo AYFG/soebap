@@ -7,6 +7,8 @@ import {
   createExercise,
   EQUIPMENT_LABELS,
   EQUIPMENTS,
+  findSameName,
+  sameNameNotice,
   type BodyPart,
   type Equipment,
 } from '@/entities/exercise';
@@ -18,6 +20,7 @@ export function CreateExerciseForm({ onCreated }: { onCreated: (id: string) => v
   const [bodyPart, setBodyPart] = useState<BodyPart>('CHEST');
   const [equipment, setEquipment] = useState<Equipment>('BARBELL');
   const trimmed = name.trim();
+  const same = trimmed === '' ? undefined : findSameName(trimmed);
   return (
     <View className="flex-1 px-6">
       <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
@@ -39,6 +42,7 @@ export function CreateExerciseForm({ onCreated }: { onCreated: (id: string) => v
             borderBottomColor: colors.line,
           }}
         />
+        {same ? <Txt className="mt-2 text-sm text-muted">{sameNameNotice(same)}</Txt> : null}
         <Txt className="mb-2 mt-6 text-muted">부위</Txt>
         <View className="flex-row flex-wrap gap-2">
           {BODY_PARTS.map((p) => (
@@ -55,7 +59,7 @@ export function CreateExerciseForm({ onCreated }: { onCreated: (id: string) => v
       <Button
         label="추가"
         variant="solid"
-        disabled={trimmed === ''}
+        disabled={trimmed === '' || !!same}
         onPress={() => onCreated(createExercise({ name: trimmed, bodyPart, equipment }))}
       />
     </View>

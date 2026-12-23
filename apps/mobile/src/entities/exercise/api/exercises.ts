@@ -38,9 +38,18 @@ export function listExercises(): Exercise[] {
   return db.select().from(table).where(eq(table.deleted, false)).orderBy(asc(table.id)).all();
 }
 
+/** 이름이 같으면 서버의 종목별 조회에서 기록이 섞이므로, 숨긴 종목까지 찾아 막는다. */
+export function findSameName(name: string, exceptId?: string): Exercise | undefined {
+  const key = (s: string) => s.trim().normalize('NFC').toLowerCase();
+  return db.select().from(table).all().find((e) => e.id !== exceptId && key(e.name) === key(name));
+}
+
+export const listHiddenExercises = (): Exercise[] =>
+  db.select().from(table).where(eq(table.deleted, true)).orderBy(asc(table.name)).all();
+
 export function updateExercise(
   id: string,
-  values: Partial<Pick<Exercise, 'restSeconds' | 'incrementKg' | 'barWeightKg' | 'deleted'>>,
+  values: Partial<Pick<Exercise, 'name' | 'bodyPart' | 'restSeconds' | 'incrementKg' | 'barWeightKg' | 'deleted'>>,
 ): void {
   updateRow(table, id, values);
 }
@@ -52,6 +61,12 @@ export function adjustRest(id: string, deltaSeconds: number): number {
   if (next !== restSeconds) updateExercise(id, { restSeconds: next });
   return next - restSeconds;
 }
+
+export const hiddenExercisesQuery = queryOptions({
+  queryKey: ['exercises', 'hidden'],
+  queryFn: () => listHiddenExercises(),
+  meta: { tables: ['workout_exercise'] },
+});
 
 export const exercisesQuery = queryOptions({
   queryKey: ['exercises'],

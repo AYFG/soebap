@@ -3,7 +3,7 @@ import { and, eq, inArray, notInArray } from 'drizzle-orm';
 import type { SyncRecord } from '@/shared/api';
 import { db, schema, SYNC_TABLES, transact } from '@/shared/db';
 
-import { fromRecord, type SyncRow } from '../model/convert';
+import { fromRecord } from '../model/convert';
 
 const { workoutExercise, workoutRoutineExercise, workoutSessionExercise } = schema;
 
@@ -33,16 +33,15 @@ export function applySnapshot(records: readonly SyncRecord[]): void {
   });
 }
 
-/** 새 휴대폰이 스스로 만든 기본 종목은 받은 종목과 겹치므로, 아직 쓰지 않은 것만 없앤다. */
+/** 새 휴대폰이 스스로 만든 기본 종목은 받은 종목과 이름이 겹치므로, 아직 쓰지 않은 것만 없앤다. */
 function removeUnusedDuplicates(records: readonly SyncRecord[]): void {
-  const key = (e: Pick<SyncRow, 'name' | 'bodyPart' | 'equipment'>) => `${e.name}/${e.bodyPart}/${e.equipment}`;
   const incoming = records.filter((r) => r.type === 'workout_exercise');
-  const [ids, keys] = [new Set(incoming.map((r) => r.id)), new Set(incoming.map((r) => key(r.data as never)))];
+  const [ids, names] = [new Set(incoming.map((r) => r.id)), new Set(incoming.map((r) => (r.data as { name: string }).name))];
   const duplicates = db
     .select()
     .from(workoutExercise)
     .all()
-    .filter((e) => !ids.has(e.id) && keys.has(key(e)))
+    .filter((e) => !ids.has(e.id) && names.has(e.name))
     .map((e) => e.id);
   if (duplicates.length === 0) return;
   db.delete(workoutExercise)

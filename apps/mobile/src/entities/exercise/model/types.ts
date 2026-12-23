@@ -1,4 +1,5 @@
 import { schema } from '@/shared/db';
+import { formatWeight } from '@/shared/lib';
 
 export type Exercise = typeof schema.workoutExercise.$inferSelect;
 export type BodyPart = Exercise['bodyPart'];
@@ -32,4 +33,16 @@ export const WEIGHT_BASIS_LABELS: Record<Equipment, string> = {
   OTHER: '기구 표시',
 };
 
+/** 이름이 겹칠 때 알리는 말 */
+export const sameNameNotice = (same: Pick<Exercise, 'deleted'>): string =>
+  same.deleted ? '숨긴 종목에 같은 이름이 있습니다. 설정의 종목에서 다시 꺼내세요.' : '같은 이름의 종목이 있습니다.';
+
 export const REST_STEP_SECONDS = 15;
+
+/** 바 무게를 고르는 줄. 가까운 값에서 고르거나 직접 적는다. */
+export const BAR_WEIGHT_ROW = {
+  label: '바 무게',
+  unit: 'kg',
+  start: 20,
+  format: { step: 2.5, min: 0, max: 50, decimals: 2, show: formatWeight },
+};

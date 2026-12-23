@@ -6,6 +6,7 @@ export {
   listRoutinePositions,
   listRoutines,
   NEW_EXERCISE_TARGET,
+  renameRoutinesWith,
   reorderRoutineExercises,
   routinesQuery,
   setRoutineExerciseDeleted,

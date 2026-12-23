@@ -312,6 +312,8 @@ export interface components {
             proteinG?: number | null;
             carbsG?: number | null;
             fatG?: number | null;
+            /** @description 네 값 가운데 사용자가 직접 말한 것의 이름. 나머지는 추정값이다 */
+            statedValues: ("kcal" | "proteinG" | "carbsG" | "fatG")[];
         };
         SnapshotPage: {
             items: components["schemas"]["SyncRecord"][];

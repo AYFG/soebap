@@ -205,6 +205,21 @@ test('새 휴대폰은 고를 때까지 올리지 않고, 가져오면 이전 �
   expect(rows()).toEqual(before);
 });
 
+test('부위를 고치거나 숨긴 기본 종목은 새 휴대폰의 기본 종목과 겹치지 않는다', async () => {
+  const [moved, hidden] = [exercise('벤치프레스'), exercise('딥스')];
+  updateRow(schema.workoutExercise, moved, { bodyPart: 'SHOULDERS' });
+  updateRow(schema.workoutExercise, hidden, { deleted: true });
+  await pairServer(LINK, '이전 휴대폰');
+  await upload({ retryRejected: true });
+  const before = rows();
+  wipe();
+  exercise('벤치프레스');
+  exercise('딥스');
+  await pairServer(LINK, '새 휴대폰');
+  await restoreFromServer(() => {});
+  expect(rows()).toEqual(before);
+});
+
 test('가져올 때 휴대폰의 것이 더 새로우면 남기고 올린다', async () => {
   saveBodyWeight('2030-01-10', 72, null);
   await pairServer(LINK, '내 휴대폰');

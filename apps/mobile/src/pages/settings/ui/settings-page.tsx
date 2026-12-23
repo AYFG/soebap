@@ -46,6 +46,9 @@ export function SettingsPage() {
         <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/routines')}>
           <Txt className="text-lg">루틴</Txt>
         </Pressable>
+        <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/exercises')}>
+          <Txt className="text-lg">종목</Txt>
+        </Pressable>
         <Pressable accessibilityRole="button" className={ROW} onPress={() => router.push('/settings/goal')}>
           <Txt className="text-lg">목표</Txt>
         </Pressable>
