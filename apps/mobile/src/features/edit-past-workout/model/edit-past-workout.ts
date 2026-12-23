@@ -40,24 +40,30 @@ export function addPastExercises(session: Past, exerciseIds: readonly string[]):
   });
 }
 
-/** 그 종목으로 바꾸기 전에 무게를 다시 적어야 하는 세트. 음수 무게는 맨몸 종목에서만 뜻이 있다. */
-export const setsToReweigh = (item: SessionExercise, exercise: Pick<Exercise, 'equipment'>): WorkoutSet[] =>
-  exercise.equipment === 'BODYWEIGHT' ? [] : [...item.warmups, ...item.sets].filter((s) => s.weightKg < 0);
+/**
+ * 그 종목으로 바꾸기 전에 무게를 다시 적어야 하는 세트. 음수 무게는 맨몸 종목에서만 뜻이 있다.
+ * 종목을 고르는 동안 되돌리기로 세트가 바뀔 수 있어 저장된 값을 다시 읽는다.
+ */
+export function setsToReweigh(item: SessionExercise, exercise: Pick<Exercise, 'equipment'>): WorkoutSet[] {
+  const saved = listSessionExercises(item.sessionId).find((e) => e.id === item.id);
+  return !saved || exercise.equipment === 'BODYWEIGHT' ? [] : [...saved.warmups, ...saved.sets].filter((s) => s.weightKg < 0);
+}
 
 /**
  * 잘못 고른 종목을 바꾼다. 적어 둔 세트는 숫자 그대로 새 종목의 것이 된다.
  * @param weights 다시 적은 무게. setsToReweigh 의 세트마다 있어야 한다
  */
 export function swapPastExercise(item: SessionExercise, exerciseId: string, weights: Record<string, number> = {}): () => void {
-  const sets = setsToReweigh(item, getExercise(exerciseId));
-  if (sets.some((s) => !(weights[s.id]! >= 0))) throw new Error('무게를 다시 적어야 바꿀 수 있습니다');
-  const save = (id: string, weightOf: (set: WorkoutSet) => number) =>
-    transact(() => {
+  return transact(() => {
+    const sets = setsToReweigh(item, getExercise(exerciseId));
+    if (sets.some((s) => !(weights[s.id]! >= 0))) throw new Error('무게를 다시 적어야 바꿀 수 있습니다');
+    const save = (id: string, weightOf: (set: WorkoutSet) => number) => {
       updateSessionExercise(item.id, { exerciseId: id });
       for (const set of sets) updateSet(set.id, { weightKg: weightOf(set) });
-    });
-  save(exerciseId, (set) => weights[set.id]!);
-  return () => save(item.exerciseId, (set) => set.weightKg);
+    };
+    save(exerciseId, (set) => weights[set.id]!);
+    return () => transact(() => save(item.exerciseId, (set) => set.weightKg));
+  });
 }
 
 function setItemDeleted(item: SessionExercise, deleted: boolean): void {

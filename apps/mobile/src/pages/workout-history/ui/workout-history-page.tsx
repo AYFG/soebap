@@ -6,11 +6,12 @@ import { BackHandler, ScrollView, View } from 'react-native';
 import { getExercise } from '@/entities/exercise';
 import { routinesQuery } from '@/entities/routine';
 import { getLastWorkoutDate, type SessionExercise, type WorkoutSession } from '@/entities/workout';
+import type { WorkoutSet } from '@/entities/workout-set';
 import { addPastFreeWorkout, addPastWorkout } from '@/features/add-past-workout';
 import { addPastExercises, removePastSet, setsToReweigh, swapPastExercise } from '@/features/edit-past-workout';
 import { SetEditor } from '@/features/edit-set';
 import { formatDate, routineLetter, useToday } from '@/shared/lib';
-import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
+import { Button, dismissUndo, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 
 import { dayQuery } from '../api/history';
@@ -28,7 +29,7 @@ export function WorkoutHistoryPage() {
   const [adding, setAdding] = useState(false);
   const [picking, setPicking] = useState<{ session: WorkoutSession; swap?: SessionExercise } | 'FREE' | null>(null);
   /** 무게를 다시 적은 뒤에 바꿀 종목 */
-  const [reweighing, setReweighing] = useState<{ item: SessionExercise; exerciseId: string } | null>(null);
+  const [reweighing, setReweighing] = useState<{ item: SessionExercise; exerciseId: string; sets: WorkoutSet[]; weights: Record<string, number> } | null>(null);
   const { data: day } = useQuery(dayQuery(date));
   const { data: routines } = useQuery(routinesQuery);
 
@@ -44,8 +45,10 @@ export function WorkoutHistoryPage() {
     setReweighing(null);
   };
 
-  const swapTo = (item: SessionExercise, exerciseId: string, weights?: Record<string, number>) => {
-    setReweighing(null);
+  const swapTo = (item: SessionExercise, exerciseId: string, weights: Record<string, number> = {}) => {
+    const sets = setsToReweigh(item, getExercise(exerciseId)).filter((s) => weights[s.id] === undefined);
+    setReweighing(sets.length > 0 ? { item, exerciseId, sets, weights } : null);
+    if (sets.length > 0) return;
     showUndo(`${item.exercise.name} 바꿈`, swapPastExercise(item, exerciseId, weights));
   };
 
@@ -70,10 +73,8 @@ export function WorkoutHistoryPage() {
     }
     const { session, swap } = picking;
     if (swap) {
-      const exerciseId = ids[0]!;
       setSetId(null);
-      if (setsToReweigh(swap, getExercise(exerciseId)).length > 0) setReweighing({ item: swap, exerciseId });
-      else swapTo(swap, exerciseId);
+      swapTo(swap, ids[0]!);
       return;
     }
     const added = addPastExercises(session, ids);
@@ -97,6 +98,8 @@ export function WorkoutHistoryPage() {
                     setSetId(id);
                   }} onPickExercise={(session, swap) => {
                     setReweighing(null);
+                    // 고르는 동안 세트가 되돌아가면 다른 종목에 잘못 옮겨진다.
+                    if (swap) dismissUndo();
                     setPicking({ session, swap });
                   }} />
                 {day.workouts.length + day.cardio.length === 0 ? <Txt className="px-6">운동 기록 없음</Txt> : null}
@@ -128,10 +131,10 @@ export function WorkoutHistoryPage() {
           </ScrollView>
           {reweighing ? (
             <Reweigh
-              key={`${reweighing.item.id} ${reweighing.exerciseId}`}
+              key={`${reweighing.exerciseId} ${reweighing.sets[0]!.id}`}
               exercise={getExercise(reweighing.exerciseId)}
-              sets={setsToReweigh(reweighing.item, getExercise(reweighing.exerciseId))}
-              onDone={(weights) => swapTo(reweighing.item, reweighing.exerciseId, weights)}
+              sets={reweighing.sets}
+              onDone={(weights) => swapTo(reweighing.item, reweighing.exerciseId, { ...reweighing.weights, ...weights })}
               onCancel={() => setReweighing(null)}
             />
           ) : selected ? (

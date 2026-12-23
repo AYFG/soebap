@@ -120,3 +120,32 @@ test('음수 무게가 있으면 맨몸이 아닌 종목으로는 무게를 다�
   swapPastExercise(item, idOf('딥스'));
   expect(sets(DAY)).toEqual([['딥스', '-10x10', '60x9']]);
 });
+
+test('종목을 고르는 동안 되돌리기로 음수 무게가 돌아오면 다시 적지 않고는 바꾸지 않는다', () => {
+  const [dips, bench] = [idOf('딥스'), idOf('벤치프레스')];
+  swapPastExercise(items(DAY)[0]!, dips);
+  const all = items(DAY)[0]!.sets;
+  for (const s of all) updateSet(s.id, { weightKg: -20 });
+  // 하나를 지우고 고르는 사이에 되살림
+  const undoRemove = removePastSet(items(DAY)[0]!, all[0]!);
+  const picked = items(DAY)[0]!;
+  undoRemove();
+  expect(setsToReweigh(picked, getExercise(bench)).map((s) => s.id)).toEqual(all.map((s) => s.id));
+  expect(() => swapPastExercise(picked, bench, { [all[1]!.id]: 40 })).toThrow();
+  // 양수로 고치고 고르는 사이에 음수로 되돌림
+  for (const s of all) updateSet(s.id, { weightKg: 20 });
+  const positive = items(DAY)[0]!;
+  updateSet(all[0]!.id, { weightKg: -20 });
+  expect(() => swapPastExercise(positive, bench)).toThrow();
+  expect(sets(DAY)).toEqual([['딥스', '-20x10', '20x9']]);
+  swapPastExercise(positive, bench, { [all[0]!.id]: 40 });
+  expect(sets(DAY)).toEqual([['벤치프레스', '40x10', '20x9']]);
+});
+
+test('음수 워밍업도 무게를 다시 적어야 바꾼다', () => {
+  swapPastExercise(items(DAY)[0]!, idOf('딥스'));
+  const { setId } = addPastSet(session(DAY), items(DAY)[0]!, true);
+  updateSet(setId, { weightKg: -30 });
+  expect(setsToReweigh(items(DAY)[0]!, getExercise(idOf('벤치프레스'))).map((s) => s.id)).toEqual([setId]);
+  expect(() => swapPastExercise(items(DAY)[0]!, idOf('벤치프레스'))).toThrow();
+});
