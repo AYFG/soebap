@@ -52,11 +52,12 @@ export function removeFood(itemId: string): () => void {
   });
 }
 
-export function editFood(itemId: string, food: Food): () => void {
+/** estimated 는 이번에 추정한 값을 넣었을 때의 출처 */
+export function editFood(itemId: string, food: Food, estimated: MealItem['source'] | null = null): () => void {
   const before = getMealItem(itemId);
   if (!before) return () => {};
   const { name, amount, kcal, proteinG, source } = before;
-  updateMealItem(itemId, { ...food, source: source === 'AI' ? 'AI_EDITED' : source });
+  updateMealItem(itemId, { ...food, source: estimated ?? (source === 'AI' ? 'AI_EDITED' : source) });
   return () => updateMealItem(itemId, { name, amount, kcal, proteinG, source });
 }
 

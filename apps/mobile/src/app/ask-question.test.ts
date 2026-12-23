@@ -125,7 +125,7 @@ test('대화는 최근 것부터 첫 질문을 제목으로 모으고, 동기화
 });
 
 test('물을 수 없는 까닭을 나눈다', () => {
-  const usage = { configured: true, month: '2030-01', questions: 1, inputTokens: 1, outputTokens: 1, costUsd: 1, limitUsd: 5, resetsAt: '2030-01-31T15:00:00Z' };
+  const usage = { configured: true, month: '2030-01', questions: 1, inputTokens: 1, outputTokens: 1, costUsd: 1, limitUsd: 5, resetsAt: '2030-01-31T15:00:00Z', foodEstimates: { calls: 0, inputTokens: 0, outputTokens: 0, costUsd: 0, callsToday: 0, dailyLimit: 100 } };
   const kind = (over: object) => availability({ connected: true, usage, error: null, ...over }).kind;
   expect(kind({})).toBe('READY');
   expect(kind({ connected: undefined })).toBe('LOADING');

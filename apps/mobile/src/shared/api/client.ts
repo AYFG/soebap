@@ -12,6 +12,8 @@ export type Server = { url: string; token: string };
 const TIMEOUT_MS = 30_000;
 /** 서버가 최대 30초를 기다리므로 더 길게 둔다. */
 const ANALYSIS_TIMEOUT_MS = 40_000;
+/** 서버가 최대 20초를 기다린다. */
+const ESTIMATE_TIMEOUT_MS = 30_000;
 /** 서버가 최대 90초를 쓴다. */
 const QUESTION_TIMEOUT_MS = 100_000;
 
@@ -81,6 +83,9 @@ export const uploadChanges = ({ url, token }: Server, changes: SyncRecord[]): Pr
 
 export const analyzeMealPhoto = ({ url, token }: Server, jpeg: Uint8Array<ArrayBuffer>): Promise<Schemas['MealAnalysis']> =>
   request(`${url}/api/v1/meal-analyses`, { method: 'POST', token, jpeg, timeoutMs: ANALYSIS_TIMEOUT_MS });
+
+export const estimateFoods = ({ url, token }: Server, body: Schemas['EstimateFoods']): Promise<Schemas['FoodEstimates']> =>
+  request(`${url}/api/v1/food-estimates`, { method: 'POST', token, body, timeoutMs: ESTIMATE_TIMEOUT_MS });
 
 export const askQuestion = ({ url, token }: Server, body: Schemas['AskQuestion']): Promise<Schemas['Question']> =>
   request(`${url}/api/v1/assistant/questions`, { method: 'POST', token, body, timeoutMs: QUESTION_TIMEOUT_MS });

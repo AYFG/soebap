@@ -8,6 +8,7 @@ import { pendingPhotosQuery, photoFoods, updatePhoto, type PhotoFood } from '@/e
 import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
+import { estimateFood } from '@/features/estimate-food';
 import { addFoods, FoodForm } from '@/features/log-meal';
 import { discardPhoto } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
@@ -58,13 +59,14 @@ export function MealPhotoPage({ id }: { id: string }) {
         <Header title={original ? '음식 고치기' : '음식 추가'} onBack={() => setEditing(null)} />
         <FoodForm
           initial={original}
+          onEstimate={estimateFood}
           submitLabel={original ? '고치기' : '추가'}
-          onSubmit={(food) => {
+          onSubmit={(food, estimated) => {
             if (original) {
-              const source = original.source === 'AI' ? 'AI_EDITED' : original.source;
+              const source = estimated ?? (original.source === 'AI' ? 'AI_EDITED' : original.source);
               change(foods.map((f) => (f === original ? { ...food, source } : f)));
             } else {
-              add({ ...food, source: 'MANUAL' });
+              add({ ...food, source: estimated ?? 'MANUAL' });
             }
             setEditing(null);
           }}

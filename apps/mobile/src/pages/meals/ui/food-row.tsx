@@ -16,7 +16,10 @@ export function FoodRow({ item }: { item: MealItem }) {
     >
       <View className="flex-1">
         <Txt className="text-lg font-semibold">{item.name}</Txt>
-        <Txt className="text-sm text-muted">{describeFood(item)}</Txt>
+        <Txt className="text-sm text-muted">
+          {describeFood(item)}
+          {item.source === 'AI' && item.kcal !== null ? ' · 추정' : ''}
+        </Txt>
       </View>
       <Txt className="pl-4">고치기</Txt>
     </Pressable>

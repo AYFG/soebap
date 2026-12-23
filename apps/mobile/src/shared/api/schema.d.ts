@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/food-estimates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 음식 이름과 중량으로 영양을 추정한다. 같은 음식과 중량은 저장해 둔 값을 준다 */
+        post: operations["estimateFoods"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/pair": {
         parameters: {
             query?: never;
@@ -96,7 +113,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 이번 달 사용량과 한도 */
+        /** 이번 달 사용량과 한도. 음식의 영양 추정 사용량도 함께 준다 */
         get: operations["getAssistantUsage"];
         put?: never;
         post?: never;
@@ -178,6 +195,36 @@ export interface components {
         MealAnalysis: {
             foods: components["schemas"]["AnalyzedFood"][];
         };
+        EstimateFoods: {
+            foods: components["schemas"]["FoodToEstimate"][];
+        };
+        FoodToEstimate: {
+            name: string;
+            /**
+             * Format: int32
+             * @description 먹는 상태의 중량(g)
+             */
+            grams: number;
+        };
+        EstimatedFood: {
+            name: string;
+            /** Format: int32 */
+            grams: number;
+            /**
+             * Format: int32
+             * @description 적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 비어 있다
+             */
+            kcal?: number;
+            proteinG?: number;
+            carbsG?: number;
+            fatG?: number;
+        };
+        FoodEstimates: {
+            /** @description 항상 true. 실제로 잰 값이 아니라 추정값이다 */
+            estimated: boolean;
+            /** @description 물은 순서와 같다 */
+            foods: components["schemas"]["EstimatedFood"][];
+        };
         PairRequest: {
             code: string;
             deviceName: string;
@@ -238,6 +285,30 @@ export interface components {
              * @description 다음 달이 시작하는 시각
              */
             resetsAt: string;
+            /** @description 음식의 영양 추정. 위의 합계와 한도에는 들어가지 않는다 */
+            foodEstimates: components["schemas"]["FoodEstimateUsage"];
+        };
+        FoodEstimateUsage: {
+            /**
+             * Format: int64
+             * @description 이번 달에 Claude를 부른 횟수. 저장해 둔 값을 쓴 것은 뺀다
+             */
+            calls: number;
+            /** Format: int64 */
+            inputTokens: number;
+            /** Format: int64 */
+            outputTokens: number;
+            costUsd: number;
+            /**
+             * Format: int64
+             * @description 오늘 부른 횟수
+             */
+            callsToday: number;
+            /**
+             * Format: int32
+             * @description 하루에 부를 수 있는 횟수
+             */
+            dailyLimit: number;
         };
         Conversation: {
             /** Format: uuid */
@@ -550,8 +621,8 @@ export interface components {
         /** @description type에 따라 data의 모양이 다르다 */
         SyncRecord: components["schemas"]["WorkoutExerciseRecord"] | components["schemas"]["WorkoutRoutineRecord"] | components["schemas"]["WorkoutRoutineExerciseRecord"] | components["schemas"]["WorkoutSessionRecord"] | components["schemas"]["WorkoutSessionExerciseRecord"] | components["schemas"]["WorkoutSetRecord"] | components["schemas"]["WorkoutCardioRecord"] | components["schemas"]["NutritionMealRecord"] | components["schemas"]["NutritionMealItemRecord"] | components["schemas"]["NutritionSavedFoodRecord"] | components["schemas"]["BodyWeightRecord"] | components["schemas"]["BodyGoalRecord"];
         Problem: {
-            status: number;
             detail?: string;
+            status: number;
             code: string;
         };
     };
@@ -616,6 +687,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealAnalysis"];
+                };
+            };
+            /** @description 오류. code로 구분한다 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    estimateFoods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateFoods"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoodEstimates"];
                 };
             };
             /** @description 오류. code로 구분한다 */

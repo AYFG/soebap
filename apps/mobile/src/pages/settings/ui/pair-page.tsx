@@ -42,6 +42,7 @@ export function PairPage({ url: rawUrl, code: rawCode }: { url: string; code: st
             <Txt className="mt-8 text-lg font-semibold">연결하면</Txt>
             <Txt className="mt-2">이 휴대폰의 기록을 이 서버에 올립니다. 내 서버의 주소가 맞는지 확인하세요.</Txt>
             <Txt className="mt-3">확인하지 않은 음식 사진은 이 서버를 거쳐 Claude API로 보내 음식을 찾습니다. 위치 정보는 빼고 보내며, 서버는 사진을 보관하지 않습니다.</Txt>
+            <Txt className="mt-3">음식의 이름과 중량을 적으면 칼로리와 단백질을 추정하려고 이 서버를 거쳐 Claude API로 보냅니다.</Txt>
             <Txt className="mt-3">이전에 연결한 휴대폰은 끊깁니다. 그 휴대폰에서 아직 올리지 않은 기록과 음식 사진은 가져올 수 없습니다.</Txt>
           </ScrollView>
           <View className="px-6 pb-4">

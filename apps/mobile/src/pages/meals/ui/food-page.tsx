@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
+import { estimateFood } from '@/features/estimate-food';
 import { editFood, FoodForm, recordFoods, removeFood } from '@/features/log-meal';
 import { localDate } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
@@ -34,11 +35,12 @@ export function FoodPage({ id, date, slot }: Props) {
       />
       <FoodForm
         initial={original}
+        onEstimate={estimateFood}
         submitLabel={original ? '저장' : '추가'}
-        onSubmit={(food) => {
-          if (original) return leave(`${food.name} 고침`, editFood(original.id, food));
+        onSubmit={(food, source) => {
+          if (original) return leave(`${food.name} 고침`, editFood(original.id, food, source));
           const eatenAt = day === localDate(Date.now()) ? Date.now() : null;
-          leave(`${food.name} 기록함`, recordFoods({ date: day, slot: target, eatenAt }, [food]));
+          leave(`${food.name} 기록함`, recordFoods({ date: day, slot: target, eatenAt }, [{ ...food, source: source ?? 'MANUAL' }]));
         }}
       />
     </Screen>
