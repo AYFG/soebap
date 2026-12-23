@@ -43,6 +43,44 @@
 
 값은 모두 가상의 예시입니다.
 
+## 앱에서 묻고 답하기
+
+claude.ai를 열지 않고 앱 안에서 묻습니다. claude.ai 연결(MCP)은 그대로 쓸 수 있고, 두 길이 같은 조회 도구를 씁니다.
+
+```text
+휴대폰: 변경분 동기화 → 질문 전송
+서버:   월 한도 확인 → Claude API 호출 ⇄ 조회 도구 실행 → 답 저장 → 반환
+```
+
+- 위 조회 도구 6개를 [tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/overview)로 연결합니다. 도구의 이름, 설명, 입력 형식은 MCP와 같은 코드에서 나옵니다. 쓰기 도구는 없고, 기록은 읽기 전용 DB 계정으로만 읽습니다.
+- 누구의 기록인지는 Claude가 정하지 않고 기기 토큰의 사용자로 정합니다.
+- 질문 하나에 Claude를 최대 8번 부르고 전체 90초 안에 끝냅니다. 동시에 두 질문까지 답합니다.
+- 이어서 물을 때는 앞선 질문과 답만 함께 보냅니다. 도구 결과는 저장하지 않고 필요하면 새로 조회합니다. 비용이 적고, 그사이 바뀐 기록이 반영되며, 도중에 모델을 바꿀 수 있습니다.
+- 질문과 답은 서버의 `assistant_question`에 저장하고 로그에는 남기지 않습니다. 질문과 조회한 기록은 Anthropic API로 전송됩니다.
+- 도구와 지시문은 [프롬프트 캐시](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)에 두어 다시 읽는 값을 줄입니다. 그래서 오늘 날짜는 지시문이 아니라 질문 앞에 적습니다.
+- 요청과 응답의 형식, 오류별로 앱이 할 일은 [동기화 문서](sync.md#묻고-답하기-apiv1assistant)에 있습니다.
+
+### 모델과 한도
+
+| 설정 | 기본값 | 뜻 |
+|---|---|---|
+| `SOEBAP_CLAUDE_API_KEY` | 없음 | 사진 분석과 같은 키. 없으면 이 기능만 꺼짐 |
+| `SOEBAP_ASSISTANT_MODEL` | `claude-sonnet-5-6` | `claude-opus-5-6`, `claude-haiku-5-5`로 바꿀 수 있음. 다른 모델은 `soebap.assistant.prices`에 가격을 추가 |
+| `SOEBAP_ASSISTANT_EFFORT` | `medium` | 생각하는 정도. `low`로 낮추면 싸고 빠름 |
+| `SOEBAP_ASSISTANT_MONTHLY_LIMIT_USD` | `5` | 한 달에 이 기능이 쓸 수 있는 금액(달러). `0`이면 모두 거절 |
+
+- 한도는 질문을 받을 때 확인합니다. 답하는 도중에는 끊지 않으므로 마지막 질문만큼 넘을 수 있습니다.
+- 응답을 받지 못한 호출은 요금이 나왔어도 토큰 수를 알 수 없어 합계에서 빠집니다. 마지막 안전장치로 Claude Console의 지출 한도도 함께 둡니다.
+- Claude를 부를 때마다 `assistant_model_call`에 모델, 결과, 토큰 수, 금액을 남깁니다. 이번 달 합계는 앱에서 볼 수 있고, 자세히는 SQL로 봅니다.
+
+```sql
+select model, outcome, count(*), sum(input_tokens), sum(cache_write_tokens), sum(cache_read_tokens),
+       sum(output_tokens), sum(cost_usd)
+from assistant_model_call
+where called_at >= '2030-01-01'
+group by model, outcome;
+```
+
 ## 음식 사진 분석
 
 ```text
