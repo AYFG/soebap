@@ -16,11 +16,14 @@ export const CARDIO_KIND_LABELS: Record<CardioKind, string> = {
   STAIR_CLIMBER: '천국의 계단',
 };
 
-/** 종류마다 크게 보여줄 두 값과 추가로 적는 값. docs/product.md 의 유산소 표 */
-export const CARDIO_FIELDS: Record<CardioKind, { main: 'distanceMeters' | 'speedLevel'; extra: 'incline' | 'resistance' | null }> = {
+/** 시간과 함께 크게 보여줄 값과 추가로 적는 값. docs/product.md 의 유산소 표 */
+export const CARDIO_FIELDS: Record<
+  CardioKind,
+  { main: 'distanceMeters' | 'speedLevel' | 'resistance'; extra: 'distanceMeters' | 'incline' | 'resistance' | null }
+> = {
   TREADMILL: { main: 'distanceMeters', extra: 'incline' },
   OUTDOOR_RUN: { main: 'distanceMeters', extra: null },
-  CYCLE: { main: 'distanceMeters', extra: 'resistance' },
+  CYCLE: { main: 'resistance', extra: 'distanceMeters' },
   ROWING: { main: 'distanceMeters', extra: 'resistance' },
   STAIR_CLIMBER: { main: 'speedLevel', extra: null },
 };
@@ -38,11 +41,11 @@ export function normalizeCardio(kind: CardioKind, v: CardioValues): CardioValues
   };
 }
 
-/** 자동 계산한 값. 달리기는 1km당 초, 로잉은 500m당 초, 사이클은 시속(km). 계산할 수 없으면 null */
 /** 거리를 재는 종류는 거리가 있어야 페이스와 성장을 볼 수 있다. */
 export const needsDistance = (kind: CardioKind, v: Pick<CardioValues, 'distanceMeters'>): boolean =>
   CARDIO_FIELDS[kind].main === 'distanceMeters' && !v.distanceMeters;
 
+/** 자동 계산한 값. 달리기는 1km당 초, 로잉은 500m당 초, 사이클은 시속(km). 계산할 수 없으면 null */
 export function paceValue(kind: CardioKind, { durationSeconds, distanceMeters }: Pick<CardioValues, 'durationSeconds' | 'distanceMeters'>): number | null {
   if (kind === 'STAIR_CLIMBER' || !distanceMeters || durationSeconds <= 0) return null;
   if (kind === 'CYCLE') return (distanceMeters / durationSeconds) * 3.6;
@@ -69,12 +72,18 @@ export function cardioPace(kind: CardioKind, values: CardioValues): string | nul
 
 export const formatKm = (meters: number) => String(Math.round(meters / 10) / 100);
 
+/** 러닝머신은 거리 대신 화면에 나오는 속도로도 적는다. 저장은 거리로만 한다. */
+export const metersAtSpeed = (kmh: number, seconds: number) => Math.round((kmh * 1000 * seconds) / 3600);
+
+export const speedKmh = ({ durationSeconds, distanceMeters }: Pick<CardioValues, 'durationSeconds' | 'distanceMeters'>): number =>
+  distanceMeters && durationSeconds > 0 ? Math.round((distanceMeters / durationSeconds) * 36) / 10 : 0;
+
 /** 한 줄 요약. 예: 30:00 · 5km · 6:00 /km */
 export function describeCardio(c: CardioValues & { kind: CardioKind }): string {
   return [
     formatClock(c.durationSeconds),
     c.distanceMeters ? `${formatKm(c.distanceMeters)}km` : null,
-    c.speedLevel ? `${c.speedLevel}단계` : null,
+    c.speedLevel ? `속도 ${c.speedLevel}` : null,
     c.incline ? `경사 ${c.incline}` : null,
     c.resistance ? `저항 ${c.resistance}` : null,
     cardioPace(c.kind, c),

@@ -8,6 +8,7 @@ import {
   type CardioKind,
   type CardioValues,
 } from '@/entities/cardio';
+import { getActiveWorkout, touchState } from '@/entities/workout';
 import { addDays, localDate } from '@/shared/lib';
 
 const FIRST_VALUES: CardioValues = {
@@ -33,6 +34,9 @@ export function saveCardio(input: CardioInput, original: Cardio | null): () => v
     return () => updateCardio(original.id, original);
   }
   const id = createCardio(input);
+  // 유산소를 오래 한 뒤에도 입력이 없던 운동으로 보고 끝내지 않는다.
+  const activeId = getActiveWorkout()?.session.id;
+  if (activeId && activeId === input.sessionId) touchState(activeId);
   return () => setCardioDeleted(id, true);
 }
 

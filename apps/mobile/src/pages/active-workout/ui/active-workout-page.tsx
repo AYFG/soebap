@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { BackHandler, View } from 'react-native';
+import { BackHandler, Pressable, View } from 'react-native';
 
 import { getBodyWeightAverage } from '@/entities/body-weight';
+import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entities/cardio';
 import {
   activeWorkoutQuery,
   currentExercise,
+  touchState,
   type ActiveWorkout,
   type SessionExercise,
 } from '@/entities/workout';
@@ -42,6 +44,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const router = useRouter();
   const [overlay, setOverlay] = useState<Overlay>(null);
   const { session, state } = active;
+  const { data: cardio = [] } = useQuery(sessionCardioQuery(session.id));
   const startedAt = session.startedAt ?? state.lastInputAt;
   const rest = useRestPhase(state);
   const current = currentExercise(active.exercises);
@@ -63,9 +66,14 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     if (!result) return;
     if (result.kept) return showSummary(result.sessionId);
     router.replace('/');
-    showUndo('기록한 세트가 없어 운동을 지웠습니다', () => {
+    showUndo(`기록한 세트가 없어 운동을 지웠습니다${cardio.length > 0 ? '. 유산소는 남습니다' : ''}`, () => {
       if (result.undo()) router.push('/workout');
     });
+  };
+
+  const openCardio = () => {
+    touchState(session.id);
+    router.push({ pathname: '/cardio', params: { sessionId: session.id } });
   };
 
   const excludeIds = active.exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId);
@@ -109,9 +117,24 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
       active={active}
       onSwap={(item) => setOverlay({ kind: 'SWAP', item })}
       footer={
-        <View className="items-start px-3 pt-4">
-          <Button label="종목 추가" onPress={() => setOverlay({ kind: 'ADD' })} />
-          <Button label="운동 끝내기" onPress={finish} />
+        <View>
+          {cardio.map((c) => (
+            <Pressable
+              key={c.id}
+              accessibilityRole="button"
+              accessibilityHint="유산소를 고치거나 지웁니다"
+              className="min-h-[64px] justify-center border-b border-line px-6 active:opacity-60"
+              onPress={() => router.push({ pathname: '/cardio', params: { id: c.id } })}
+            >
+              <Txt className="text-lg">{CARDIO_KIND_LABELS[c.kind]}</Txt>
+              <Txt className="mt-1 text-sm text-muted">{describeCardio(c)}</Txt>
+            </Pressable>
+          ))}
+          <View className="items-start px-3 pt-4">
+            <Button label="종목 추가" onPress={() => setOverlay({ kind: 'ADD' })} />
+            <Button label="유산소 추가" onPress={openCardio} />
+            <Button label="운동 끝내기" onPress={finish} />
+          </View>
         </View>
       }
     />
@@ -153,6 +176,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         title={current.exercise.name}
         startedAt={startedAt}
         onColor={done}
+        action={<Button label="유산소" accessibilityLabel="유산소 추가" onColor={done} onPress={openCardio} />}
         onPressTitle={() => setOverlay({ kind: 'ORDER' })}
       />
       {rest.kind === 'RESTING' ? (

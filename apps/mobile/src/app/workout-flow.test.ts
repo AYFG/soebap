@@ -20,6 +20,7 @@ import { changeTargetSets, resumeWithSet } from '@/features/adjust-target-sets/m
 import { completeSet, undoFinalSet, undoSet } from '@/features/complete-set';
 import { deleteWorkout } from '@/features/delete-workout';
 import { adjustRestTimer, endRest, restPhase } from '@/features/control-rest-timer';
+import { saveCardio } from '@/features/log-cardio/model/log-cardio';
 import { finishAbandonedWorkout, finishWorkout } from '@/features/finish-workout';
 import { confirmOrder, reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
@@ -315,6 +316,47 @@ test('한 세트도 하지 않은 운동은 남기지 않고 다음 차례도 �
   expect(getNextRoutineId()).toBe(a);
   expect(result.undo()).toBe(true);
   expect(current().exercise.name).toBe('벤치프레스');
+});
+
+test('다음 세트는 방금 세트로, 다음 운동의 첫 세트는 지난번 첫 세트로 채운다', () => {
+  const plan = () => planSet(getActiveWorkout()!, current(), getExerciseHistory(current().exerciseId, getActiveWorkout()!.session.id), {});
+  startWorkout(makeRoutine('벤치프레스'), T0);
+  expect(plan()).toMatchObject({ weightKg: 20, reps: 8 });
+  lift(T0 + MIN, { weightKg: 62.5, reps: 11 });
+  expect(plan()).toMatchObject({ index: 1, weightKg: 62.5, reps: 11 });
+  lift(T0 + 5 * MIN, { weightKg: 62.5, reps: 9 });
+  expect(getActiveWorkout()).toBeNull();
+
+  startFreeWorkout([exerciseId('벤치프레스')], T0 + 60 * MIN);
+  expect(plan()).toMatchObject({ index: 0, weightKg: 62.5, reps: 11 });
+  lift(T0 + 61 * MIN, { weightKg: 65, reps: 10 });
+  expect(plan()).toMatchObject({ index: 1, weightKg: 65, reps: 10 });
+});
+
+test('운동 중에 유산소를 기록해도 운동과 휴식은 이어지고, 세트 없이 끝내면 유산소만 남는다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  const cardio = { kind: 'STAIR_CLIMBER', date: '2030-01-01', sessionId: id, durationSeconds: 1200, distanceMeters: null, speedLevel: 7, incline: null, resistance: null } as const;
+  lift(T0 + MIN);
+  const { restEndsAt } = getActiveWorkout()!.state;
+  vi.useFakeTimers({ now: T0 + 50 * MIN });
+  const undoCardio = saveCardio(cardio, null);
+  vi.useRealTimers();
+  // 유산소도 입력이라 그때부터 다시 한 시간을 잰다.
+  expect(getActiveWorkout()!.state).toMatchObject({ restEndsAt, lastInputAt: T0 + 50 * MIN });
+  expect(finishAbandonedWorkout(T0 + 70 * MIN)).toBeNull();
+  const linked = () => db.select().from(schema.workoutCardio).all().filter((c) => c.sessionId === id && !c.deleted);
+  expect(linked()).toHaveLength(1);
+  undoCardio();
+  expect(linked()).toHaveLength(0);
+
+  saveCardio(cardio, null);
+  undoSet();
+  const result = finishWorkout(T0 + 80 * MIN)!;
+  expect(result.kept).toBe(false);
+  expect(linked()).toHaveLength(0);
+  expect(db.select().from(schema.workoutCardio).all().filter((c) => !c.deleted)).toMatchObject([{ sessionId: null, speedLevel: 7 }]);
+  expect(result.undo()).toBe(true);
+  expect(linked()).toHaveLength(1);
 });
 
 test('지난 운동은 최근 것부터 모으고, 되돌린 세트와 지금 운동은 뺀다', () => {

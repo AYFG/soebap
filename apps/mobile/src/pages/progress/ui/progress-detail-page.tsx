@@ -72,18 +72,20 @@ export function CardioProgressPage({ kind }: { kind: CardioKind }) {
   const { data } = useQuery(cardioProgressQuery(kind));
   if (!data) return <Screen>{null}</Screen>;
   const duration: Chart = { label: '시간', points: data.duration, show: formatClock, unit: '' };
+  const byDistance: Chart[] = [
+    { label: kind === 'CYCLE' ? '시속' : '페이스', points: data.pace, show: (v) => (kind === 'CYCLE' ? v.toFixed(1) : formatClock(Math.round(v))), unit: PACE_UNITS[kind] },
+    { label: '거리', points: data.distance, show: (v) => String(Math.round(v * 100) / 100), unit: 'km' },
+  ];
+  const level = (label: string, points: Chart['points']): Chart => ({ label, points, show: String, unit: '' });
+  // 거리를 적지 않은 기록뿐이면 목록과 같이 시간을 보여준다.
+  const measured = data.pace.length > 0 ? byDistance : [];
   const charts: Chart[] =
     kind === 'STAIR_CLIMBER'
-      ? [
-          duration,
-          { label: '속도 단계', points: data.speedLevel, show: String, unit: '단계' },
-        ]
-      : data.pace.length === 0
-        ? // 거리를 적지 않은 예전 기록뿐이면 목록과 같이 시간을 보여준다.
-          [duration]
-        : [
-          { label: '페이스', points: data.pace, show: (v) => (kind === 'CYCLE' ? v.toFixed(1) : formatClock(Math.round(v))), unit: PACE_UNITS[kind] },
-          { label: '거리', points: data.distance, show: (v) => String(Math.round(v * 100) / 100), unit: 'km' },
-        ];
+      ? [duration, level('속도', data.speedLevel)]
+      : kind === 'CYCLE'
+        ? [duration, level('저항', data.resistance), ...measured]
+        : measured.length > 0
+          ? measured
+          : [duration];
   return <DetailView title={CARDIO_KIND_LABELS[kind]} charts={charts} />;
 }

@@ -1,4 +1,6 @@
+import { unlinkCardio } from '@/entities/cardio';
 import { closeSession, getActiveWorkout, isAbandoned, lastCompletedSet, reopenSession, type ActiveWorkout } from '@/entities/workout';
+import { transact } from '@/shared/db';
 
 export type FinishResult = {
   sessionId: string;
@@ -9,9 +11,19 @@ export type FinishResult = {
 
 function close(active: ActiveWorkout, endedAt: number, autoEnded: boolean): FinishResult {
   const { id } = active.session;
-  const kept = closeSession(active, endedAt, autoEnded);
+  // 유산소만 하고 끝냈으면 운동은 지워도 유산소는 따로 기록한 것으로 남긴다.
+  const [kept, relink] = transact(() => {
+    const closed = closeSession(active, endedAt, autoEnded);
+    return [closed, closed ? null : unlinkCardio(id)] as const;
+  });
   const deletedIds = kept ? [] : active.exercises.map((e) => e.id);
-  return { sessionId: id, kept, undo: () => reopenSession(id, Date.now(), deletedIds) };
+  const undo = () =>
+    transact(() => {
+      const reopened = reopenSession(id, Date.now(), deletedIds);
+      if (reopened) relink?.();
+      return reopened;
+    });
+  return { sessionId: id, kept, undo };
 }
 
 export function finishWorkout(now = Date.now()): FinishResult | null {

@@ -58,18 +58,21 @@ export function exerciseSeries(
   };
 }
 
-export type CardioSeries = { pace: Point[]; distance: Point[]; duration: Point[]; speedLevel: Point[] };
+export type CardioSeries = { pace: Point[]; distance: Point[]; duration: Point[]; speedLevel: Point[]; resistance: Point[] };
 
 const sum = (rows: readonly Cardio[], field: 'durationSeconds' | 'distanceMeters') => rows.reduce((n, r) => n + (r[field] ?? 0), 0);
 
-/** 하루에 여러 번 했으면 시간과 거리는 더하고, 페이스는 거리를 적은 것만으로 계산하고, 속도 단계는 가장 높은 것을 쓴다. */
+/** 하루에 여러 번 했으면 시간과 거리는 더하고, 페이스는 거리를 적은 것만으로 계산하고, 속도와 저항은 가장 높은 것을 쓴다. */
 export function cardioSeries(kind: CardioKind, rows: readonly Cardio[]): CardioSeries {
   const measured = rows.filter((r) => r.distanceMeters);
+  const highest = (field: 'speedLevel' | 'resistance') =>
+    daily(rows.filter((r) => r[field]), (own) => Math.max(...own.map((r) => r[field] ?? 0)));
   return {
     pace: daily(measured, (own) => paceValue(kind, { durationSeconds: sum(own, 'durationSeconds'), distanceMeters: sum(own, 'distanceMeters') })),
     distance: daily(measured, (own) => sum(own, 'distanceMeters') / 1000),
     duration: daily(rows, (own) => sum(own, 'durationSeconds')),
-    speedLevel: daily(rows.filter((r) => r.speedLevel), (own) => Math.max(...own.map((r) => r.speedLevel ?? 0))),
+    speedLevel: highest('speedLevel'),
+    resistance: highest('resistance'),
   };
 }
 

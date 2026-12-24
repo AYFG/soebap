@@ -98,7 +98,8 @@ export function ProgressPage() {
             <Txt className="border-b border-line pb-2 text-muted">유산소, 12주 전과의 차이</Txt>
             {data.cardio.map(({ kind, pace, duration }) => {
               const open = () => router.push({ pathname: '/progress/cardio/[kind]', params: { kind } });
-              return pace.length > 0
+              // 사이클은 거리를 적지 않아도 되므로 시간으로 견준다.
+              return pace.length > 0 && kind !== 'CYCLE'
                 ? row(kind, CARDIO_KIND_LABELS[kind], pace, (v) => formatPace(kind, v), open)
                 : row(kind, CARDIO_KIND_LABELS[kind], duration, formatClock, open);
             })}
