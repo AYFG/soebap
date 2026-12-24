@@ -34,13 +34,16 @@ export function prefillWeight(
   return todaySets.at(-1)?.weightKg ?? history[0]?.sets[0]?.weightKg ?? firstWeight(e);
 }
 
-/** 그 무게로 한 가장 최근 운동에서 같은 순서의 횟수. 그 무게로 한 기록이 없으면 목표의 최소 횟수. */
+/** 오늘 그 무게로 방금 한 횟수, 그 무게로 한 가장 최근 운동에서 같은 순서의 횟수, 목표의 최소 횟수 순서로 채운다. */
 export function prefillReps(
   history: readonly PastWorkout[],
   weightKg: number,
   setIndex: number,
   minReps: number,
+  todaySets: readonly SetValue[] = [],
 ): number {
+  const today = todaySets.findLast((s) => s.weightKg === weightKg);
+  if (today) return today.reps;
   for (const past of history) {
     const same = past.sets.filter((s) => s.weightKg === weightKg);
     if (same.length > 0) return (same[setIndex] ?? same.at(-1)!).reps;

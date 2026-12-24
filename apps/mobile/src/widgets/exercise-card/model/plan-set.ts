@@ -41,7 +41,7 @@ export function planSet(
 
   return {
     weightKg,
-    reps: drafted.reps ?? prefillReps(history, weightKg, index, item.minReps),
+    reps: drafted.reps ?? prefillReps(history, weightKg, index, item.minReps, sets),
     key,
     isWarmup: false,
     index,
