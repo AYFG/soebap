@@ -4,10 +4,18 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.Objects;
 
-/** 적은 중량 전체의 영양. 추정할 수 없으면 모든 값이 {@code null}이다. */
-public record FoodNutrition(Integer kcal, BigDecimal proteinG, BigDecimal carbsG, BigDecimal fatG) {
+import dev.soebap.nutrition.application.FoodEstimator.Estimate;
 
-	public static final FoodNutrition UNKNOWN = new FoodNutrition(null, null, null, null);
+/**
+ * 중량 전체의 영양. 추정할 수 없으면 모든 값이 {@code null}이다.
+ *
+ * @param understoodAs 적은 이름과 다르게 알아들은 이름. 그대로 알아들었으면 {@code null}
+ * @param guessedGrams 중량을 받지 않아 짐작한 1인분. 중량을 받았으면 {@code null}
+ */
+public record FoodNutrition(String understoodAs, Integer guessedGrams, Integer kcal, BigDecimal proteinG,
+		BigDecimal carbsG, BigDecimal fatG) {
+
+	public static final FoodNutrition UNKNOWN = new FoodNutrition(null, null, null, null, null, null);
 
 	/** 앱이 음식 하나에 저장할 수 있는 범위 */
 	private static final int MAX_KCAL = 20_000;
@@ -17,10 +25,13 @@ public record FoodNutrition(Integer kcal, BigDecimal proteinG, BigDecimal carbsG
 	private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
 	/** 중량에 맞춘 계산은 모델에 맡기지 않고 여기서 한다. 앱이 저장할 수 없을 만큼 크면 추정하지 않은 것으로 본다. */
-	static FoodNutrition of(Per100g per100g, int grams) {
-		FoodNutrition scaled = new FoodNutrition(scale(per100g.kcal(), grams, 0).intValueExact(),
-				scale(per100g.proteinG(), grams, 1), scale(per100g.carbsG(), grams, 1),
-				scale(per100g.fatG(), grams, 1));
+	static FoodNutrition of(FoodPortion food, Estimate estimate) {
+		Per100g per100g = estimate.per100g();
+		Integer guessed = (food.grams() == null) ? estimate.portionGrams() : null;
+		int grams = (guessed != null) ? guessed : food.grams();
+		FoodNutrition scaled = new FoodNutrition(food.differentName(estimate.understoodAs()), guessed,
+				scale(per100g.kcal(), grams, 0).intValueExact(), scale(per100g.proteinG(), grams, 1),
+				scale(per100g.carbsG(), grams, 1), scale(per100g.fatG(), grams, 1));
 		boolean storable = scaled.kcal <= MAX_KCAL && scaled.proteinG.compareTo(MAX_NUTRIENT) <= 0
 				&& scaled.carbsG.compareTo(MAX_NUTRIENT) <= 0 && scaled.fatG.compareTo(MAX_NUTRIENT) <= 0;
 		return storable ? scaled : UNKNOWN;

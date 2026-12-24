@@ -10,8 +10,10 @@ import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.stream.IntStream;
 
 import dev.soebap.common.api.ApiException;
 import dev.soebap.common.api.TooManyAttemptsException;
@@ -20,6 +22,7 @@ import dev.soebap.common.claude.ModelPrice;
 import dev.soebap.common.claude.TokenUsage;
 import dev.soebap.nutrition.api.FoodEstimateUsage;
 import dev.soebap.nutrition.api.FoodEstimates;
+import dev.soebap.nutrition.application.FoodEstimator.Estimate;
 import dev.soebap.nutrition.application.FoodEstimator.Result;
 import dev.soebap.nutrition.application.ModelCallException.Reason;
 import dev.soebap.nutrition.infra.FoodEstimateLog;
@@ -41,6 +44,9 @@ import org.springframework.stereotype.Service;
 public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 
 	private static final Logger log = LoggerFactory.getLogger(FoodEstimateService.class);
+
+	/** 앱이 음식 하나에 적을 수 있는 가장 큰 중량 */
+	private static final int MAX_GRAMS = 9999;
 
 	private static final Duration BUSY_RETRY = Duration.ofSeconds(5);
 
@@ -73,10 +79,16 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 		this.running = new Semaphore(properties.maxConcurrent());
 	}
 
-	/** @return 물은 음식마다의 영양. 같은 음식을 두 번 물으면 한 번만 추정한다 */
-	public Map<FoodPortion, FoodNutrition> estimate(UUID userId, List<FoodPortion> foods) {
+	/**
+	 * @param refresh 저장해 둔 값을 쓰지 않고 새로 추정해 바꿔 둘 음식
+	 * @return 물은 음식마다의 영양. 같은 음식을 두 번 물으면 한 번만 추정한다
+	 */
+	public Map<FoodPortion, FoodNutrition> estimate(UUID userId, List<FoodPortion> foods, Set<FoodPortion> refresh) {
 		Map<FoodPortion, FoodNutrition> found = new HashMap<>();
 		List<FoodPortion> missing = foods.stream().distinct().filter(food -> {
+			if (refresh.contains(food)) {
+				return true;
+			}
 			store.find(food, properties.model()).ifPresent(nutrition -> found.put(food, nutrition));
 			return !found.containsKey(food);
 		}).toList();
@@ -91,7 +103,7 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 			throw new TooManyAttemptsException("ESTIMATE_BUSY", "다른 음식을 추정하고 있습니다.", BUSY_RETRY);
 		}
 		try {
-			found.putAll(ask(userId, missing));
+			found.putAll(ask(userId, missing, refresh));
 			return found;
 		}
 		finally {
@@ -104,7 +116,7 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 		List<FoodPortion> portions = foods.stream().map(food -> new FoodPortion(food.name(), food.grams())).toList();
 		Map<FoodPortion, FoodNutrition> found;
 		try {
-			found = estimate(userId, portions);
+			found = estimate(userId, portions, Set.of());
 		}
 		catch (ApiException ex) {
 			found = Map.of();
@@ -116,11 +128,11 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 			.toList();
 	}
 
-	private Map<FoodPortion, FoodNutrition> ask(UUID userId, List<FoodPortion> foods) {
+	private Map<FoodPortion, FoodNutrition> ask(UUID userId, List<FoodPortion> foods, Set<FoodPortion> refresh) {
 		UUID id = start(userId);
 		try {
 			Result result = estimator.estimate(foods);
-			if (!isValid(result, foods.size())) {
+			if (!isValid(result, foods)) {
 				throw new ModelCallException(Reason.FAILED, "값이 정한 범위를 벗어남", result.usage());
 			}
 			calls.finish(id, Status.SUCCEEDED, result.usage(), cost(result.usage()));
@@ -129,9 +141,14 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 				FoodPortion food = foods.get(i);
 				FoodNutrition nutrition = result.foods()
 					.get(i)
-					.map(per100g -> FoodNutrition.of(per100g, food.grams()))
+					.map(estimate -> FoodNutrition.of(food, estimate))
 					.orElse(FoodNutrition.UNKNOWN);
-				store.save(food, properties.model(), nutrition, clock.instant());
+				if (refresh.contains(food)) {
+					store.replace(food, properties.model(), nutrition, clock.instant());
+				}
+				else {
+					store.save(food, properties.model(), nutrition, clock.instant());
+				}
 				estimated.put(food, nutrition);
 			}
 			return estimated;
@@ -151,9 +168,15 @@ public class FoodEstimateService implements FoodEstimateUsage, FoodEstimates {
 					Duration.between(now, today.plusDays(1).atStartOfDay(zone))));
 	}
 
-	private static boolean isValid(Result result, int asked) {
-		return result.foods().size() == asked
-				&& result.foods().stream().allMatch(food -> food.isEmpty() || food.get().isPossible());
+	private static boolean isValid(Result result, List<FoodPortion> asked) {
+		return result.foods().size() == asked.size() && IntStream.range(0, asked.size())
+			.allMatch(i -> result.foods().get(i).map(estimate -> isPossible(estimate, asked.get(i))).orElse(true));
+	}
+
+	private static boolean isPossible(Estimate estimate, FoodPortion asked) {
+		Integer portion = estimate.portionGrams();
+		return estimate.per100g().isPossible()
+				&& (asked.grams() != null || (portion != null && portion >= 1 && portion <= MAX_GRAMS));
 	}
 
 	private BigDecimal cost(TokenUsage usage) {
