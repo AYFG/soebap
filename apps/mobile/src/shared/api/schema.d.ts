@@ -47,7 +47,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 음식 이름과 중량으로 영양을 추정한다. 같은 음식과 중량은 저장해 둔 값을 준다 */
+        /** 음식 이름과 중량으로 영양을 추정한다. 중량을 빼면 1인분을 짐작한다. 같은 음식과 중량은 저장해 둔 값을 준다 */
         post: operations["estimateFoods"];
         delete?: never;
         options?: never;
@@ -222,17 +222,26 @@ export interface components {
             name: string;
             /**
              * Format: int32
-             * @description 먹는 상태의 중량(g)
+             * @description 먹는 상태의 중량(g). 빼면 이름에 적힌 양이나 흔한 1인분으로 짐작한다
              */
-            grams: number;
+            grams?: number;
+            /** @description true면 저장해 둔 값을 쓰지 않고 새로 추정해 바꿔 둔다. 하루 횟수를 쓴다. 빼면 false */
+            refresh?: boolean;
         };
         EstimatedFood: {
             name: string;
-            /** Format: int32 */
-            grams: number;
+            /** @description 오타처럼 이름을 다르게 알아들었으면 그 이름. 그대로 알아들었으면 null */
+            understoodAs: string | null;
             /**
              * Format: int32
-             * @description 적은 중량 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null
+             * @description 계산에 쓴 중량(g). 중량 없이 물었는데 알 수 없는 음식이면 null
+             */
+            grams: number | null;
+            /** @description grams가 서버가 짐작한 값이면 true */
+            gramsEstimated: boolean;
+            /**
+             * Format: int32
+             * @description grams 전체의 값. 음식이 아니거나 알 수 없으면 네 값이 모두 null
              */
             kcal?: number | null;
             proteinG?: number | null;

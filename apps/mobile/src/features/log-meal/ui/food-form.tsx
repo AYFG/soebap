@@ -161,7 +161,7 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
           </View>
           {basis ? (
             <Pressable accessibilityRole="button" onPress={correctWeight} className="mt-3 min-h-[48px] justify-center active:opacity-60">
-              <Txt className="font-semibold">{basis}</Txt>
+              <Txt>{basis}</Txt>
               {draft.guess?.grams ? <Txt className="text-sm text-muted">{ESTIMATE_TEXTS.basisHint}</Txt> : null}
             </Pressable>
           ) : null}
