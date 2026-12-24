@@ -1,5 +1,6 @@
 package dev.soebap.support;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -36,7 +37,10 @@ public class FakeClaude {
 		}
 		server.setExecutor(Executors.newCachedThreadPool(Thread.ofPlatform().daemon().factory()));
 		server.createContext("/v1/messages", exchange -> {
-			requests.add(Fixtures.MAPPER.readTree(exchange.getRequestBody().readAllBytes()));
+			byte[] body = exchange.getRequestBody().readAllBytes();
+			// 요청에 따라 다르게 답하는 처리기가 다시 읽을 수 있게 한다.
+			exchange.setStreams(new ByteArrayInputStream(body), null);
+			requests.add(Fixtures.MAPPER.readTree(body));
 			keys.add(exchange.getRequestHeaders().getFirst("Authorization"));
 			HttpHandler answer = answers.poll();
 			if (answer == null) {

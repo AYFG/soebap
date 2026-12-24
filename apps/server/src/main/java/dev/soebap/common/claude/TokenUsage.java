@@ -7,4 +7,9 @@ public record TokenUsage(long input, long cacheWrite, long cacheRead, long outpu
 		return input + cacheWrite + cacheRead;
 	}
 
+	public TokenUsage plus(TokenUsage other) {
+		return new TokenUsage(input + other.input, cacheWrite + other.cacheWrite, cacheRead + other.cacheRead,
+				output + other.output);
+	}
+
 }

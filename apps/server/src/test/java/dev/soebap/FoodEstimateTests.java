@@ -105,7 +105,7 @@ class FoodEstimateTests {
 		assertThat(request.required("model").stringValue()).isEqualTo("claude-haiku-5-5");
 		assertThat(request.at("/output_config/effort").stringValue()).isEqualTo("low");
 		assertThat(request.at("/output_config/format/type").stringValue()).isEqualTo("json_schema");
-		assertThat(request.at("/output_config/format/schema/properties/foods/items/required")).hasSize(9);
+		assertThat(request.at("/output_config/format/schema/properties/foods/items/required")).hasSize(8);
 		assertThat(Fixtures.MAPPER.readTree(request.at("/messages/0/content").stringValue()))
 			.isEqualTo(Fixtures.MAPPER.readTree("""
 					[{"no":1,"name":"가상의 닭가슴살","grams":150},{"no":2,"name":"가상의 돌","grams":10}]"""));
@@ -138,24 +138,57 @@ class FoodEstimateTests {
 
 	@Test
 	void 중량을_빼면_1인분을_짐작하고_저장해_둔_값을_다시_준다() {
-		CLAUDE.thenText(foods(portion(1, true, 120), portion(2, false, 0), portion(3, true, 0)));
+		CLAUDE.thenText(foods(portion(1, true, 120), portion(2, false, 0)));
 		String body = """
-				{"foods":[{"name":"가상의 계란 2개"},{"name":"가상의 돌"},{"name":"가상의 계란 2개","grams":100}]}""";
+				{"foods":[{"name":"가상의 계란 2개"},{"name":"가상의 돌"}]}""";
 		HttpResponse<String> response = post(body);
 		assertThat(response.statusCode()).as(response.body()).isEqualTo(200);
+		// 받은 값이 1인분 전체의 것이라 그대로 준다.
 		assertThat(json(response)).isEqualTo(Fixtures.MAPPER.readTree("""
 				{"estimated":true,"foods":[
-				  {"name":"가상의 계란 2개","grams":120,"understoodAs":null,"gramsEstimated":true,"kcal":180,"proteinG":15.6,"carbsG":1.2,"fatG":12.0},
-				  {"name":"가상의 돌","grams":null,"understoodAs":null,"gramsEstimated":false,"kcal":null,"proteinG":null,"carbsG":null,"fatG":null},
-				  {"name":"가상의 계란 2개","grams":100,"understoodAs":null,"gramsEstimated":false,"kcal":150,"proteinG":13.0,"carbsG":1.0,"fatG":10.0}
+				  {"name":"가상의 계란 2개","grams":120,"understoodAs":null,"gramsEstimated":true,"kcal":150,"proteinG":13.0,"carbsG":1.0,"fatG":10.0},
+				  {"name":"가상의 돌","grams":null,"understoodAs":null,"gramsEstimated":false,"kcal":null,"proteinG":null,"carbsG":null,"fatG":null}
 				]}"""));
-		assertThat(Fixtures.MAPPER
-			.readTree(CLAUDE.requests().getFirst().at("/messages/0/content").stringValue())
-			.valueStream()
-			.map(food -> food.path("grams").asInt(0))).containsExactly(0, 0, 100);
+		JsonNode request = CLAUDE.requests().getFirst();
+		assertThat(request.at("/output_config/format/schema/properties/foods/items/required")).hasSize(9);
+		assertThat(Fixtures.MAPPER.readTree(request.at("/messages/0/content").stringValue()))
+			.isEqualTo(Fixtures.MAPPER.readTree("""
+					[{"no":1,"name":"가상의 계란 2개"},{"no":2,"name":"가상의 돌"}]"""));
 
 		assertThat(json(post(body))).isEqualTo(json(response));
 		assertThat(CLAUDE.requests()).hasSize(1);
+	}
+
+	@Test
+	void 중량이_있는_음식과_없는_음식은_따로_물어_보낸_순서로_합친다() {
+		thenByKind(foods(portion(1, true, 120), portion(2, true, 200)), foods(CHICKEN));
+		JsonNode foods = json(post("""
+				{"foods":[{"name":"가상의 계란"},{"name":"가상의 닭가슴살","grams":200},{"name":"가상의 빵"}]}"""))
+			.required("foods");
+		assertThat(foods.valueStream().map(food -> food.required("grams").intValue())).containsExactly(120, 200, 200);
+		assertThat(foods.valueStream().map(food -> food.required("kcal").intValue())).containsExactly(150, 330, 150);
+		assertThat(CLAUDE.requests()).hasSize(2);
+		assertThat(jdbc.sql("select output_tokens from nutrition_food_estimate_call").query(Long.class).single())
+			.isEqualTo(600);
+	}
+
+	@Test
+	void 따로_물은_것_중_하나라도_실패하면_저장하지_않고_쓴_토큰은_모두_남긴다() {
+		thenByKind("형식이 아님", foods(CHICKEN));
+		assertError(post("{\"foods\":[{\"name\":\"가상의 계란\"},{\"name\":\"음식\",\"grams\":200}]}"), 502,
+				"ESTIMATE_FAILED");
+		assertThat(jdbc.sql("select count(*) from nutrition_food_estimate").query(Integer.class).single()).isZero();
+		assertThat(jdbc.sql("select output_tokens from nutrition_food_estimate_call").query(Long.class).single())
+			.isEqualTo(600);
+	}
+
+	@Test
+	void 열량이_없는_것은_0으로_두고_음식인데_0이면_실패로_본다() {
+		String water = food(1, true, "0", "0", "0", "0");
+		CLAUDE.thenText(foods(water.replace("\"food\"", "\"no_calorie\"")));
+		assertThat(json(post(one("가상의 물", 200))).at("/foods/0/kcal").intValue()).isZero();
+		CLAUDE.thenText(foods(water));
+		assertError(post(one("가상의 라면", 120)), 502, "ESTIMATE_FAILED");
 	}
 
 	@Test
@@ -205,7 +238,7 @@ class FoodEstimateTests {
 	@Test
 	void 짐작한_1인분이_저장할_수_없을_만큼_크면_중량도_비운다() {
 		CLAUDE.thenText("""
-				{"foods":[{"no":1,"known":true,"portion_g":9999,"abv":0,"kcal":900,"protein_g":0,"carbs_g":0,"fat_g":100}]}""");
+				{"foods":[{"no":1,"kind":"food","basis_g":9999,"abv":0,"kcal":89000,"protein_g":0,"carbs_g":0,"fat_g":9900}]}""");
 		JsonNode food = json(post("{\"foods\":[{\"name\":\"가상의 기름\"}]}")).at("/foods/0");
 		assertThat(food.required("grams").isNull()).isTrue();
 		assertThat(food.required("gramsEstimated").booleanValue()).isFalse();
@@ -215,15 +248,15 @@ class FoodEstimateTests {
 	@Test
 	void 술의_칼로리는_도수로_계산한다() {
 		CLAUDE.thenText("""
-				{"foods":[{"no":1,"known":true,"abv":16,"kcal":231,"protein_g":0,"carbs_g":0,"fat_g":0},
-				{"no":2,"known":true,"abv":4.5,"kcal":100,"protein_g":0.5,"carbs_g":3.5,"fat_g":0}]}""");
+				{"foods":[{"no":1,"kind":"food","abv":16,"kcal":231,"protein_g":0,"carbs_g":0,"fat_g":0},
+				{"no":2,"kind":"food","abv":4.5,"kcal":100,"protein_g":0.5,"carbs_g":3.5,"fat_g":0}]}""");
 		JsonNode foods = json(post("""
 				{"foods":[{"name":"가상의 소주","grams":360},{"name":"가상의 맥주","grams":500}]}""")).required("foods");
 		// 16×5.6×3.6 = 322.56, (4.5×5.6 + 4×4)×5 = 206
 		assertThat(foods.valueStream().map(food -> food.required("kcal").intValue())).containsExactly(323, 206);
 
 		CLAUDE.thenText("""
-				{"foods":[{"no":1,"known":true,"abv":101,"kcal":1,"protein_g":0,"carbs_g":0,"fat_g":0}]}""");
+				{"foods":[{"no":1,"kind":"food","abv":101,"kcal":1,"protein_g":0,"carbs_g":0,"fat_g":0}]}""");
 		assertThat(post(one("가상의 술", 100)).statusCode()).isEqualTo(502);
 	}
 
@@ -289,11 +322,11 @@ class FoodEstimateTests {
 
 	@ParameterizedTest
 	@ValueSource(strings = { "", "비밀 음식", "{}", "{\"foods\":[]}", "{\"foods\":[null]}",
-			"{\"foods\":[{\"no\":2,\"known\":true,\"abv\":0,\"kcal\":1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":901,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":-1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":400,\"protein_g\":50,\"carbs_g\":50,\"fat_g\":50}]}",
-			"{\"foods\":[{\"no\":1,\"known\":true,\"abv\":0,\"kcal\":400,\"protein_g\":null,\"carbs_g\":1,\"fat_g\":1}]}" })
+			"{\"foods\":[{\"no\":2,\"kind\":\"food\",\"abv\":0,\"kcal\":1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"kind\":\"food\",\"abv\":0,\"kcal\":901,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"kind\":\"food\",\"abv\":0,\"kcal\":-1,\"protein_g\":1,\"carbs_g\":1,\"fat_g\":1}]}",
+			"{\"foods\":[{\"no\":1,\"kind\":\"food\",\"abv\":0,\"kcal\":400,\"protein_g\":50,\"carbs_g\":50,\"fat_g\":50}]}",
+			"{\"foods\":[{\"no\":1,\"kind\":\"food\",\"abv\":0,\"kcal\":400,\"protein_g\":null,\"carbs_g\":1,\"fat_g\":1}]}" })
 	void 답이_이상하면_실패로_보고_저장하지_않는다(String answer) {
 		CLAUDE.thenText(answer);
 		assertError(post(one("비밀 음식", 100)), 502, "ESTIMATE_FAILED");
@@ -365,6 +398,21 @@ class FoodEstimateTests {
 		assertThat(CLAUDE.requests()).isEmpty();
 	}
 
+	/** 두 요청이 동시에 와서 어느 것이 먼저인지 알 수 없다. 중량이 있는지 보고 답하고, 동시에 온 것인지도 확인한다. */
+	private static void thenByKind(String serving, String weighed) {
+		CountDownLatch both = new CountDownLatch(2);
+		for (int i = 0; i < 2; i++) {
+			CLAUDE.then(exchange -> {
+				both.countDown();
+				await(both);
+				String asked = Fixtures.MAPPER.readTree(exchange.getRequestBody().readAllBytes())
+					.at("/messages/0/content")
+					.stringValue();
+				FakeClaude.message("end_turn", FakeClaude.text(asked.contains("grams") ? weighed : serving)).handle(exchange);
+			});
+		}
+	}
+
 	private HttpResponse<String> post(String body) {
 		return phone.postJson(PATH, token, body);
 	}
@@ -379,18 +427,18 @@ class FoodEstimateTests {
 
 	/** 100g의 값 */
 	private static String food(int no, boolean known, String kcal, String protein, String carbs, String fat) {
-		return "{\"no\":%d,\"known\":%s,\"abv\":0,\"kcal\":%s,\"protein_g\":%s,\"carbs_g\":%s,\"fat_g\":%s}".formatted(no, known,
-				kcal, protein, carbs, fat);
+		return "{\"no\":%d,\"kind\":\"%s\",\"abv\":0,\"kcal\":%s,\"protein_g\":%s,\"carbs_g\":%s,\"fat_g\":%s}".formatted(no,
+				known ? "food" : "unknown", kcal, protein, carbs, fat);
 	}
 
 	private static String understood(int no, boolean known, String name) {
-		return portion(no, known, 0).replace("\"portion_g\"", "\"understood_as\":\"" + name + "\",\"portion_g\"");
+		return food(no, known, "150", "13", "1", "10").replace("\"abv\"", "\"understood_as\":\"" + name + "\",\"abv\"");
 	}
 
-	/** 중량 없이 물은 음식의 답 */
+	/** 중량 없이 물은 음식의 답. 값은 100g이 아니라 그 중량 전체의 것이다. */
 	private static String portion(int no, boolean known, int grams) {
-		return "{\"no\":%d,\"known\":%s,\"portion_g\":%d,\"abv\":0,\"kcal\":150,\"protein_g\":13,\"carbs_g\":1,\"fat_g\":10}"
-			.formatted(no, known, grams);
+		return "{\"no\":%d,\"kind\":\"%s\",\"basis_g\":%d,\"abv\":0,\"kcal\":150,\"protein_g\":13,\"carbs_g\":1,\"fat_g\":10}"
+			.formatted(no, known ? "food" : "unknown", grams);
 	}
 
 	private static void await(CountDownLatch latch) {
