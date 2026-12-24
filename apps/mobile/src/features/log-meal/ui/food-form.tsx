@@ -6,6 +6,7 @@ import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
   allowBlanks,
+  cellsToFill,
   estimatedCells,
   estimatesItself,
   estimateTarget,
@@ -34,10 +35,10 @@ type Props = {
   submitLabel: string;
   /** 음식 값 아래에 둘 것 */
   children?: ReactNode;
-  /** 이름과 중량으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
+  /** 이름과 양으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
   onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
-  /** source 는 추정한 값을 넣었을 때만 준다. estimated 는 저장할 값 가운데 추정한 것 */
-  onSubmit: (food: Food, source: MealItem['source'] | null, estimated: Nutrient[]) => void;
+  /** source 는 추정한 값을 넣었을 때만 준다. estimated 는 저장할 값 가운데 추정한 것, toFill 은 뒤에서 채울 빈 칸 */
+  onSubmit: (food: Food, source: MealItem['source'] | null, estimated: Nutrient[], toFill: Nutrient[]) => void;
 };
 
 const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
@@ -53,6 +54,8 @@ const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
 
 /** 이만큼 더 적지 않으면 입력을 마친 것으로 보고 한 번만 추정한다. */
 const SETTLE_MS = 1000;
+/** 중량이 없으면 이름을 다 적은 것인지 알기 어려워 조금 더 기다린다. */
+const NAME_SETTLE_MS = 1500;
 
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
 export function FoodForm({ initial, estimated = [], submitLabel, children, onEstimate, onSubmit }: Props) {
@@ -67,12 +70,12 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
   const food = toFood(draft);
   const servings = servingChoices(initial);
   const serving = draft.gramsText.trim() === '' ? draft.serving : null;
-  const status = rangeNotice(draft) ?? (asking ? '칼로리와 영양소를 추정하는 중' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice);
+  const status = rangeNotice(draft) ?? (asking ? '칼로리와 영양소를 추정하는 중. 기다리지 않고 저장해도 됩니다.' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice);
 
   const submit = () => {
     if (!food) return;
     if (toMenu) saveFood(food);
-    onSubmit(food, sourceOf(draft), estimatedCells(draft, estimated));
+    onSubmit(food, sourceOf(draft), estimatedCells(draft, estimated), cellsToFill(draft));
   };
 
   return (
@@ -128,7 +131,7 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
           ) : null}
           {ask ? (
             <Button
-              label="다시 추정"
+              label="칼로리와 영양소 추정"
               variant="line"
               className="mt-2 self-start"
               onPress={() => {
@@ -157,36 +160,44 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
 }
 
 /**
- * 입력이 끝나면 한 번만 추정한다. 같은 이름과 중량은 다시 시킬 때만 또 묻는다. 기다리는 동안에도 저장할 수 있다.
+ * 입력이 끝나면 한 번만 추정한다. 같은 이름과 양은 다시 시킬 때만 또 묻고, 받아 둔 값이 있으면 그것을 쓴다. 기다리는 동안에도 저장할 수 있다.
  * @param auto 시키지 않아도 추정할지. 아니면 ask 를 부를 때만 한다
  */
 function useEstimate(target: EstimateTarget | null, auto: boolean, onEstimate: Props['onEstimate'], onFill: (target: EstimateTarget, estimate: Estimate) => void) {
   /** 마지막으로 물은 것. failed 가 없으면 답을 기다리는 중 */
   const [state, setState] = useState<{ key: string; failed: { notice: string; retry: boolean } | null } | null>(null);
   const latest = useRef({ onEstimate, onFill });
-  const asked = useRef(new Set<string>());
+  /** 물은 것과 받은 값. 받지 못했으면 null */
+  const asked = useRef(new Map<string, Estimate | null>());
   useEffect(() => {
     latest.current = { onEstimate, onFill };
   });
 
   const ask = async (key: string, food: EstimateTarget) => {
-    asked.current.add(key);
+    asked.current.set(key, null);
     setState({ key, failed: null });
     const result = await latest.current.onEstimate!(food);
-    if ('estimate' in result) latest.current.onFill(food, result.estimate);
+    if ('estimate' in result) {
+      asked.current.set(key, result.estimate);
+      latest.current.onFill(food, result.estimate);
+    }
     setState((s) => (s?.key !== key ? s : 'estimate' in result ? null : { key, failed: result }));
   };
   const askRef = useRef(ask);
 
   const enabled = !!onEstimate && auto;
   const name = target?.name;
-  const grams = target?.grams;
-  const key = target ? `${name}|${grams}` : null;
+  const amount = target?.amount;
+  const key = target ? `${name}|${amount}` : null;
   useEffect(() => {
-    if (!enabled || !key || !name || !grams || asked.current.has(key)) return;
-    const timer = setTimeout(() => void askRef.current(key, { name, grams }), SETTLE_MS);
+    if (!enabled || !key || !name || !amount) return;
+    const known = asked.current.get(key);
+    if (known === null) return;
+    const timer = known
+      ? setTimeout(() => latest.current.onFill({ name, amount }, known), 0)
+      : setTimeout(() => void askRef.current(key, { name, amount }), amount.endsWith('g') ? SETTLE_MS : NAME_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [enabled, key, name, grams]);
+  }, [enabled, key, name, amount]);
 
   const current = state && state.key === key ? state : null;
   const canAsk = !!onEstimate && target && key && (current ? current.failed?.retry : !auto);

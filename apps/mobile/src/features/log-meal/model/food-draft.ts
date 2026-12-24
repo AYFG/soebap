@@ -3,7 +3,7 @@ import { changeAmount, FOOD_AMOUNTS, NUTRIENTS, type Food, type MealItem, type N
 /** 칸의 값이 어디서 왔는지. 직접 적거나 지운 칸(HAND)은 추정이나 중량을 바꿔도 덮어쓰지 않는다. */
 type Cell = { text: string; by: 'NONE' | 'SAVED' | 'HAND' | 'ESTIMATE' };
 export type Estimate = Record<Nutrient, number | null>;
-export type EstimateTarget = { name: string; grams: number };
+export type EstimateTarget = { name: string; amount: string };
 
 /** 음식 입력 화면에서 적고 있는 값 */
 export type FoodDraft = {
@@ -89,6 +89,10 @@ export function setName(draft: FoodDraft, name: string): FoodDraft {
 export function setGrams(draft: FoodDraft, gramsText: string): FoodDraft {
   const next = { ...draft, gramsText, touched: true };
   const grams = parseGrams(gramsText);
+  // 인분으로 추정한 값은 중량에 맞춰 바꿀 수 없으므로 버리고 다시 추정한다.
+  if (!draft.basis) {
+    for (const key of NUTRIENTS) if (draft[key].by === 'ESTIMATE') next[key] = toCell(null, 'NONE');
+  }
   if (!grams || !draft.basis) return next;
   for (const key of NUTRIENTS) {
     const base = draft.basis[key];
@@ -117,12 +121,16 @@ export const setNutrient = (draft: FoodDraft, key: Nutrient, text: string): Food
 
 const isBlank = (cell: Cell) => cell.text.trim() === '';
 
-/** 추정할 수 있는 음식. 이름과 중량이 있고 빈 칸이 있을 때만 */
+/** 추정할 음식. 이름이 있고 빈 칸이 있을 때만 */
 export function estimateTarget(draft: FoodDraft): EstimateTarget | null {
   const name = draft.name.trim();
-  const grams = parseGrams(draft.gramsText);
-  return name && grams && NUTRIENTS.some((key) => isBlank(draft[key])) ? { name, grams } : null;
+  const amount = amountOf(draft);
+  return name && amount !== null && NUTRIENTS.some((key) => isBlank(draft[key])) ? { name, amount } : null;
 }
+
+/** 비운 채 저장하면 뒤에서 채울 칸. 일부러 지운 칸은 빠진다. */
+export const cellsToFill = (draft: FoodDraft): Nutrient[] =>
+  estimatesItself(draft) ? NUTRIENTS.filter((key) => isBlank(draft[key]) && draft[key].by === 'NONE') : [];
 
 /** 시키지 않아도 추정할지. 탄수화물과 지방만 비어 있는 이전 음식이나 일부러 지운 칸은 시킬 때만 채운다. */
 export const estimatesItself = (draft: FoodDraft): boolean =>
@@ -138,14 +146,15 @@ export function allowBlanks(draft: FoodDraft): FoodDraft {
 /** 추정한 값으로 빈 칸만 채운다. 그 사이 이름이나 중량이 바뀌었으면 버린다. */
 export function fillEstimate(draft: FoodDraft, target: EstimateTarget, estimate: Estimate): FoodDraft {
   const now = estimateTarget(draft);
-  if (now?.name !== target.name || now.grams !== target.grams) return draft;
+  if (now?.name !== target.name || now.amount !== target.amount) return draft;
   const next: FoodDraft = { ...draft };
   for (const key of NUTRIENTS) {
     const value = estimate[key];
     if (draft[key].by === 'NONE' && value !== null) next[key] = toCell(clamp(key, value), 'ESTIMATE');
   }
   const value = (key: Nutrient) => parseCell(next, key) ?? null;
-  next.basis = { grams: target.grams, kcal: value('kcal'), proteinG: value('proteinG'), carbsG: value('carbsG'), fatG: value('fatG') };
+  const grams = parseGrams(draft.gramsText);
+  next.basis = grams ? { grams, kcal: value('kcal'), proteinG: value('proteinG'), carbsG: value('carbsG'), fatG: value('fatG') } : null;
   return next;
 }
 

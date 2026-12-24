@@ -162,7 +162,7 @@ test('제안을 고치면 직접 적은 칸은 추정한 값에서 빠지고, �
   expect(estimatedCells(draft, before)).toEqual(['proteinG', 'fatG']);
   expect(estimatedCells(setGrams(draft, '200'), before)).toEqual(['proteinG', 'fatG']);
   expect(estimatedCells(setNutrient(draft, 'proteinG', '7'), before)).toEqual(['fatG']);
-  const filled = fillEstimate(draft, { name: '빵', grams: 100 }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1 });
+  const filled = fillEstimate(draft, { name: '빵', amount: '100g' }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1 });
   expect(estimatedCells(filled, before)).toEqual(['proteinG', 'carbsG', 'fatG']);
 });
 

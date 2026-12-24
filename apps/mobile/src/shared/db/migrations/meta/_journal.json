@@ -71,6 +71,13 @@
       "when": 1798040676761,
       "tag": "0009_meal_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1798086260287,
+      "tag": "0010_food_estimate",
+      "breakpoints": true
     }
   ]
 }

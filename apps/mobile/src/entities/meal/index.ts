@@ -1,4 +1,14 @@
 export {
+  blankNutrients,
+  dropEstimate,
+  failEstimate,
+  listWantedEstimates,
+  nextWantedEstimate,
+  wantEstimate,
+  wantedEstimatesQuery,
+  type WantedEstimate,
+} from './api/estimates';
+export {
   createMeal,
   createMealItem,
   dayMealsQuery,

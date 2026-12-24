@@ -42,7 +42,7 @@ export async function eraseRecords(target: EraseTarget, settle: () => Promise<un
   if (target !== 'SERVER') await wipePhone();
 }
 
-const { localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, localSetting } = schema;
+const { localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, localSetting, localFoodEstimate } = schema;
 
 /**
  * 이 휴대폰의 기록과 설정, 사진을 모두 지워 처음 설치한 상태로 만든다.
@@ -51,7 +51,7 @@ const { localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, lo
 export async function wipePhone(): Promise<void> {
   await forgetConnection();
   transact(() => {
-    for (const table of [localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, localSetting]) db.delete(table).run();
+    for (const table of [localWorkoutState, localMealPhoto, localQuestion, localSyncRejection, localSetting, localFoodEstimate]) db.delete(table).run();
     for (const { table } of [...SYNC_TABLES].reverse()) db.delete(table).run();
     seedExercises();
   });
