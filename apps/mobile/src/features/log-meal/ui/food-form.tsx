@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, useWindowDimensions, View, type TextInput } from 'react-native';
 
-import { amountLabel, describeBasis, ESTIMATE_TEXTS, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
+import { amountLabel, describeBasis, describeNutrition, ESTIMATE_TEXTS, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
@@ -89,6 +89,9 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
   const basis = draft.guess && !asking ? describeBasis(amountLabel(draft.serving), draft.guess) : null;
   const status = wrong ?? (asking ? ESTIMATE_TEXTS.asking : own ? ESTIMATE_TEXTS.askAgain : notice);
 
+  /** 키보드가 네 칸을 가리므로 이름 아래에도 적는다. */
+  const progress = asking ? ESTIMATE_TEXTS.asking : (notice ?? (food && draft.kcal.by === 'ESTIMATE' && draft.kcal.text ? `${ESTIMATE_TEXTS.mark} · ${describeNutrition(food)}` : null));
+
   const correctWeight = () => {
     if (draft.guess?.grams) setDraft(setGrams(draft, String(draft.guess.grams)));
     weight.current?.focus();
@@ -105,7 +108,9 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
         <View>
           <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
-          <Txt className="mt-2 text-sm text-muted">{ESTIMATE_TEXTS.nameHelp}</Txt>
+          <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
+            {progress ?? ESTIMATE_TEXTS.nameHelp}
+          </Txt>
         </View>
         <View>
           <TextField
@@ -157,11 +162,11 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
           {basis ? (
             <Pressable accessibilityRole="button" onPress={correctWeight} className="mt-3 min-h-[48px] justify-center active:opacity-60">
               <Txt className="font-semibold">{basis}</Txt>
-              <Txt className="text-sm text-muted">{ESTIMATE_TEXTS.basisHint}</Txt>
+              {draft.guess?.grams ? <Txt className="text-sm text-muted">{ESTIMATE_TEXTS.basisHint}</Txt> : null}
             </Pressable>
           ) : null}
           {status ? (
-            <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
+            <Txt className="mt-2 text-sm text-muted">
               {status}
             </Txt>
           ) : null}

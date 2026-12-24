@@ -16,7 +16,8 @@ export function EditMealPage({ date, slot }: Props) {
   const { today } = useToday();
   const [from] = useState({ date, slot });
   const [place, setPlace] = useState(from);
-  const [before] = useState(() => timeText(findMeal(date, slot)?.eatenAt ?? null));
+  const [eatenAt] = useState(() => findMeal(date, slot)?.eatenAt ?? null);
+  const before = timeText(eatenAt);
   const [time, setTime] = useState(before);
   const { data: meals } = useQuery(dayMealsQuery(from.date));
   const { data: targets } = useQuery(dayMealsQuery(place.date));
@@ -25,7 +26,8 @@ export function EditMealPage({ date, slot }: Props) {
   const moved = place.date !== from.date || place.slot !== from.slot;
   const target = targets?.find((m) => m.slot === place.slot);
   const joins = moved && target?.status === 'EATEN';
-  const eaten = parseEatenAt(place.date, time);
+  // 손대지 않은 시각은 적혀 있던 그대로 둔다.
+  const eaten = time === before && place.date === from.date ? { eatenAt } : parseEatenAt(place.date, time);
   const error = 'error' in eaten ? eaten.error : null;
   const to = `${place.date === from.date ? '' : `${formatDate(place.date)} `}${MEAL_SLOT_LABELS[place.slot]}`;
 
