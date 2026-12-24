@@ -25,7 +25,7 @@ body       body_weight
 | `workout_session` | 루틴(없을 수 있음), 시작·종료 시각(나중에 추가하면 비움), 자동 종료 여부, 날짜 |
 | `workout_session_exercise` | 종목, 순서, 그날의 목표 세트와 횟수, 상태(진행·건너뜀·교체) |
 | `workout_set` | 세트 번호, 무게(적은 값 그대로, 맨몸 종목은 음수 가능), 횟수, 워밍업 여부, RPE, 완료 시각 |
-| `workout_cardio` | 종류, 시간, 거리(선택), 속도 단계(선택), 경사, 저항, 연결된 운동(선택), 날짜 |
+| `workout_cardio` | 종류, 시간, 거리(선택), 천국의 계단 속도(선택), 경사, 저항, 연결된 운동(선택), 날짜 |
 | `nutrition_meal` | 끼니, 상태(먹음·안 먹음), 먹은 시각, 메모, 날짜 |
 | `nutrition_meal_item` | 음식, 양, 칼로리, 단백질, 탄수화물, 지방, 출처(직접·AI·AI 수정) |
 | `nutrition_saved_food` | 음식과 기본값 |
