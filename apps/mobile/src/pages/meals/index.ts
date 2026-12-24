@@ -1,3 +1,4 @@
+export { EditMealPage } from './ui/edit-meal-page';
 export { FoodPage } from './ui/food-page';
 export { MealCameraPage } from './ui/meal-camera-page';
 export { MealPhotoPage } from './ui/meal-photo-page';

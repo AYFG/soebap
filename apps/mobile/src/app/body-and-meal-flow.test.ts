@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { getBodyWeight, getBodyWeightAverage, listBodyWeights } from '@/entities/body-weight';
@@ -9,6 +10,7 @@ import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { removeBodyWeight, saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { addFoods, editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
 import { moveFood } from '@/features/log-meal/model/move-food';
+import { moveMeal } from '@/features/log-meal/model/move-meal';
 import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-meal';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -243,4 +245,45 @@ test('사진의 음식을 모두 옮기면 사진도 따라가고, 일부만 옮
   undo();
   expect(place()).toEqual([DAY, 'DINNER']);
   expect(listPendingPhotos().map((p) => p.id)).toEqual(['p5']);
+});
+
+test('끼니를 통째로 옮기면 음식의 값과 사진이 그대로 따라가고, 바뀐 끼니와 음식을 서버에 다시 보낸다', () => {
+  const photo = { id: 'p6', date: DAY, slot: 'LUNCH' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
+  insertPhotos([photo]);
+  confirmPhoto(photo, [{ ...rice, source: 'AI' }], (f) => addFoods({ date: DAY, slot: 'LUNCH', eatenAt: 7 }, f));
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 8 }, [{ ...rice, name: '우유', source: 'AI_EDITED' }]);
+  const values = () => (['BREAKFAST', 'LUNCH'] as const).map((s) => meal(s).items.map((i) => [i.id, foodValues(i), i.source]));
+  const [, lunch] = values();
+  for (const t of [schema.nutritionMeal, schema.nutritionMealItem]) db.update(t).set({ uploadedRevision: sql`revision` }).run();
+
+  const undo = moveMeal({ date: DAY, slot: 'LUNCH' }, { date: DAY, slot: 'BREAKFAST' }, 3);
+  expect(values()).toEqual([lunch, []]);
+  expect([meal('LUNCH').status, findMeal(DAY, 'BREAKFAST')?.eatenAt, getPhoto('p6')!.slot]).toEqual(['NONE', 3, 'BREAKFAST']);
+  const waiting = (t: typeof schema.nutritionMeal | typeof schema.nutritionMealItem) => db.select().from(t).all().filter((r) => r.revision !== r.uploadedRevision).length;
+  expect([waiting(schema.nutritionMeal), waiting(schema.nutritionMealItem)]).toEqual([2, 2]);
+
+  undo();
+  expect(values()).toEqual([[], lunch]);
+  expect([meal('BREAKFAST').status, findMeal(DAY, 'LUNCH')?.eatenAt, getPhoto('p6')!.slot]).toEqual(['NONE', 7, 'LUNCH']);
+});
+
+test('이미 음식이 있는 끼니로 옮기면 더하고 시각은 그대로 두며, 되돌리면 옮긴 것만 돌아온다', () => {
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 5 }, [rice]);
+  recordFoods({ date: '2030-01-09', slot: 'BREAKFAST', eatenAt: 2 }, [{ ...rice, name: '우유' }]);
+  const names = () => meal('BREAKFAST', '2030-01-09').items.map((i) => i.name).sort();
+  const undo = moveMeal({ date: DAY, slot: 'LUNCH' }, { date: '2030-01-09', slot: 'BREAKFAST' });
+  expect([names(), findMeal('2030-01-09', 'BREAKFAST')?.eatenAt, meal('LUNCH').status]).toEqual([['김밥', '우유'], 2, 'NONE']);
+  undo();
+  expect([names(), meal('LUNCH').items.map((i) => i.name)]).toEqual([['우유'], ['김밥']]);
+});
+
+test('자리를 두고 먹은 시각만 고치거나 비운다', () => {
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 5 }, [rice]);
+  const at = { date: DAY, slot: 'LUNCH' as const };
+  const undo = moveMeal(at, at, 9);
+  expect([findMeal(DAY, 'LUNCH')?.eatenAt, meal('LUNCH').items.length]).toEqual([9, 1]);
+  undo();
+  expect(findMeal(DAY, 'LUNCH')?.eatenAt).toBe(5);
+  moveMeal(at, at, null);
+  expect(findMeal(DAY, 'LUNCH')?.eatenAt).toBeNull();
 });

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
+import { SlotPicker } from '@/features/log-meal';
 import { capturedPhoto, queuePhotos } from '@/features/queue-meal-photo';
 import { useToday } from '@/shared/lib';
 import { CameraGate, Header, Screen, showUndo, Txt } from '@/shared/ui';
@@ -17,7 +18,8 @@ export function MealCameraPage({ slot }: { slot?: MealSlot }) {
   const [failed, setFailed] = useState(false);
   const { today, since } = useToday();
   const [openedOn] = useState(today);
-  const target = slot && today === openedOn ? slot : slotAt(since);
+  const [picked, setPicked] = useState(slot);
+  const target = picked && today === openedOn ? picked : slotAt(since);
 
   const take = async () => {
     if (!camera.current || busy) return;
@@ -38,6 +40,9 @@ export function MealCameraPage({ slot }: { slot?: MealSlot }) {
     <Screen>
       <Header title={`${MEAL_SLOT_LABELS[target]} 사진`} onBack={() => router.back()} />
       <CameraGate reason="음식 사진을 찍는 데 씁니다. 사진은 이 휴대폰에만 보관하고, 서버에 연결했으면 음식을 찾을 때만 보냅니다.">
+        <View className="px-6 pb-3">
+          <SlotPicker value={target} onChange={setPicked} />
+        </View>
         <CameraView ref={camera} style={{ flex: 1 }} facing="back" onCameraReady={() => setReady(true)} />
         <View className="items-center py-4">
           {failed ? <Txt className="mb-2 text-muted">찍지 못했습니다. 다시 눌러 주세요.</Txt> : null}

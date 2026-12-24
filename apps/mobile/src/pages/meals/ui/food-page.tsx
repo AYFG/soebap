@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { getMeal, getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
 import { estimateFood } from '@/features/estimate-food';
-import { editFood, FoodForm, MealPlace, moveFood, recordFoods, removeFood } from '@/features/log-meal';
+import { editFood, FoodForm, MealPlace, moveFood, recordFoods, removeFood, SlotPicker } from '@/features/log-meal';
 import { formatDate, localDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
 
@@ -26,7 +27,7 @@ export function FoodPage({ id, date, slot }: Props) {
   const [opened] = useState(() => Date.now());
   const { today } = useToday();
   const day = date ?? localDate(opened);
-  const target = slot ?? slotAt(opened);
+  const [target, setTarget] = useState(() => slot ?? slotAt(opened));
 
   const leave = (message: string, undo: () => void) => {
     router.back();
@@ -40,6 +41,11 @@ export function FoodPage({ id, date, slot }: Props) {
         onBack={() => router.back()}
         right={original ? <Button label="지우기" onPress={() => leave(`${original.name} 지움`, removeFood(original.id))} /> : undefined}
       />
+      {original ? null : (
+        <View className="px-6 pb-4">
+          <SlotPicker value={target} onChange={setTarget} />
+        </View>
+      )}
       <FoodForm
         initial={original}
         onEstimate={estimateFood}
@@ -56,7 +62,7 @@ export function FoodPage({ id, date, slot }: Props) {
             });
           }
           const eatenAt = day === localDate(Date.now()) ? Date.now() : null;
-          leave(`${food.name} 기록함`, recordFoods({ date: day, slot: target, eatenAt }, [{ ...food, source: source ?? 'MANUAL' }]));
+          leave(`${MEAL_SLOT_LABELS[target]}에 ${food.name} 기록함`, recordFoods({ date: day, slot: target, eatenAt }, [{ ...food, source: source ?? 'MANUAL' }]));
         }}
       >
         {place ? <MealPlace value={place} today={today} onChange={setPlace} /> : null}

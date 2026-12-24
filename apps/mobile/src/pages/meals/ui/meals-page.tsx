@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, Pressable, ScrollView, View } from 'react-native';
 
 import { goalQuery } from '@/entities/goal';
 import {
@@ -46,7 +46,13 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const isToday = day === today;
   /** 고른 끼니. 날짜가 바뀌면 버리고 지금 시각의 끼니로 연다. */
   const [picked, setPicked] = useState(initialSlot ? { day, slot: initialSlot } : null);
-  const slot = picked?.day === day ? picked.slot : slotAt(since);
+  // 화면을 열어 둔 채 나갔다가 다음 끼니에 돌아와도 그때의 끼니로 연다.
+  const [resumed, setResumed] = useState(since);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && setResumed(Date.now()));
+    return () => sub.remove();
+  }, []);
+  const slot = picked?.day === day ? picked.slot : slotAt(Math.max(since, resumed));
   const setSlot = (s: MealSlot) => setPicked({ day, slot: s });
   const [message, setMessage] = useState<string | null>(null);
   const { data: meals } = useQuery(dayMealsQuery(day));
@@ -163,6 +169,15 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
           className="mt-3"
           onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
         />
+        {meal.items.length > 0 ? (
+          <Button
+            label="끼니·시각 바꾸기"
+            accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기`}
+            variant="line"
+            className="mt-3"
+            onPress={() => router.push({ pathname: '/meals/edit', params: { date: day, slot } })}
+          />
+        ) : null}
 
         {last && repeated !== place ? (
           <Pressable
