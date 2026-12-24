@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppState, Pressable, ScrollView, View } from 'react-native';
 
 import { goalQuery } from '@/entities/goal';
@@ -11,9 +11,9 @@ import {
   eatenAtFor,
   estimatesQuery,
   lastMealQuery,
+  listDayMeals,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
-  missingSlots,
   slotAt,
   sumFoods,
   totalNotes,
@@ -31,6 +31,7 @@ import { formatDate, formatVolume, useToday } from '@/shared/lib';
 import { BigText, Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { PhotoThumb } from '@/widgets/photo-thumb';
 
+import { listed } from '../lib/listed';
 import { FoodRow } from './food-row';
 
 type Props = {
@@ -70,10 +71,6 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
 
   const { data: estimates = [] } = useQuery(estimatesQuery);
   const { data: last } = useQuery(lastMealQuery(day, slot));
-  /** 방금 다시 기록한 끼니. 두 번 들어가지 않게 단추를 감추고, 감추기 전에 또 누른 것은 ref 로 막는다. */
-  const [repeated, setRepeated] = useState<string | null>(null);
-  const repeatedRef = useRef<string | null>(null);
-  const place = `${day} ${slot}`;
 
   const meal = meals?.find((m) => m.slot === slot);
   if (!meals || !meal) return <Screen>{null}</Screen>;
@@ -84,10 +81,8 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
   const total = sumFoods(foods);
   /** 먹은 음식은 있지만 값을 하나도 적지 않은 것. 0 으로 보이면 안 된다. */
   const unknown = { kcal: foods.length > 0 && total.kcal === null, proteinG: foods.length > 0 && total.proteinG === null };
-  const slotTotal = describeNutrition(sumFoods(meal.items));
-  const missing = missingSlots(meals, photoSlots);
-  /** 지금 고른 끼니가 비어 있어도 등록한 식사가 보이게 한다. */
-  const others = meals.filter((m) => m.slot !== slot && m.status === 'EATEN');
+  /** 칼로리는 끼니 탭에 있다. */
+  const slotTotal = describeNutrition(listed({ ...sumFoods(meal.items), kcal: null }));
 
   const photos = saved.filter((p) => p.slot === slot);
   const foodsOf = (photo: MealPhoto) => meal.items.filter((i) => photo.itemIds?.includes(i.id));
@@ -96,18 +91,11 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
 
   const record = (food: SavedFood) => showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: eatenAtFor(day, slot) }, [copySavedFood(food)]));
 
-  const mark = (value: string | null) => {
-    repeatedRef.current = value;
-    setRepeated(value);
-  };
   const repeat = (foods: readonly MealItem[]) => {
-    if (repeatedRef.current === place) return;
-    mark(place);
+    // 단추가 사라지기 전에 또 눌러도 두 번 들어가지 않게 한다.
+    if (listDayMeals(day).some((m) => m.slot === slot && m.items.length > 0)) return;
     const undo = recordFoods({ date: day, slot, eatenAt: eatenAtFor(day, slot) }, foods.map(copyFood));
-    showUndo(`${name}에 음식 ${foods.length}개 기록함`, () => {
-      undo();
-      mark(null);
-    });
+    showUndo(`${name}에 음식 ${foods.length}개 기록함`, undo);
   };
 
   const fromAlbum = async () => {
@@ -138,6 +126,7 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
               key={s}
               slot={s}
               status={photoSlots.includes(s) ? 'PHOTO' : (meals.find((m) => m.slot === s)?.status ?? 'NONE')}
+              kcal={sumFoods(meals.find((m) => m.slot === s)?.items ?? []).kcal}
               selected={s === slot}
               onPress={() => setSlot(s)}
             />
@@ -171,7 +160,7 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
         </View>
         {meal.items.length > 0 ? (
           <View className="-mr-3 flex-row items-center justify-end">
-            {meal.items.length > 1 && slotTotal ? <Txt className="flex-1 py-3 text-sm text-muted">{`${name} 합계 ${slotTotal}`}</Txt> : null}
+            {meal.items.length > 1 && slotTotal ? <Txt className="flex-1 py-3 text-sm text-muted">{`${name} ${slotTotal}`}</Txt> : null}
             <Button
               label="끼니 바꾸기 · 지우기"
               accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기, 지우기`}
@@ -179,15 +168,30 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
             />
           </View>
         ) : null}
+        <View className="mt-3 gap-1">
+          <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
+          <Txt className="text-xl font-semibold">
+            {`${unknown.kcal ? '모름' : formatVolume(total.kcal ?? 0)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}${unknown.kcal && !goal ? '' : 'kcal'}`}
+          </Txt>
+          <Txt className="text-xl font-semibold">{`단백질 ${unknown.proteinG ? '모름' : (total.proteinG ?? 0)}${goal?.proteinG != null ? ` / ${goal.proteinG}g` : unknown.proteinG ? '' : 'g'}`}</Txt>
+          {total.carbsG !== null || total.fatG !== null ? (
+            <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
+          ) : null}
+          {totalNotes(foods, estimates).map((note) => (
+            <Txt key={note} className="text-sm text-muted">
+              {note}
+            </Txt>
+          ))}
+        </View>
         <Button
           label="음식 추가"
           accessibilityLabel={`${name}에 음식 추가`}
           variant="line"
-          className="mt-3"
+          className="mt-4"
           onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
         />
 
-        {last && repeated !== place ? (
+        {last && meal.items.length === 0 ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`${formatDate(last.date)} ${name} 다시 기록, ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
@@ -204,47 +208,6 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
         <View className="mt-3">
           <SavedFoodPicker onPick={record} />
         </View>
-
-        {others.length > 0 ? (
-          <View className="mt-6">
-            <Txt className="pb-2 text-muted">{isToday ? '오늘 다른 끼니' : '이날 다른 끼니'}</Txt>
-            <View className="border-t border-line">
-              {others.map((m) => (
-                <Pressable
-                  key={m.slot}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${MEAL_SLOT_LABELS[m.slot]}, ${describeMeal(m)}, 보기`}
-                  onPress={() => setSlot(m.slot)}
-                  className="min-h-[56px] flex-row items-center border-b border-line py-2 active:opacity-60"
-                >
-                  <Txt className="text-muted">{MEAL_SLOT_LABELS[m.slot]}</Txt>
-                  <Txt numberOfLines={2} className="ml-6 flex-1 text-right font-semibold">
-                    {describeMeal(m)}
-                  </Txt>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        <View className="mt-6 gap-1">
-          <Txt className="text-muted">{isToday ? '오늘' : '이날'}</Txt>
-          <Txt className="text-xl font-semibold">
-            {`${unknown.kcal ? '모름' : formatVolume(total.kcal ?? 0)}${goal ? ` / ${formatVolume(goal.kcal)}` : ''}${unknown.kcal && !goal ? '' : 'kcal'}`}
-          </Txt>
-          <Txt className="text-xl font-semibold">{`단백질 ${unknown.proteinG ? '모름' : (total.proteinG ?? 0)}${goal?.proteinG != null ? ` / ${goal.proteinG}g` : unknown.proteinG ? '' : 'g'}`}</Txt>
-          {total.carbsG !== null || total.fatG !== null ? (
-            <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
-          ) : null}
-          {totalNotes(foods, estimates).map((note) => (
-            <Txt key={note} className="text-sm text-muted">
-              {note}
-            </Txt>
-          ))}
-          <Txt className="text-sm text-muted">
-            {missing.length === 0 ? '세 끼가 모두 기록됨' : `기록 없는 끼니: ${missing.map((s) => MEAL_SLOT_LABELS[s]).join(', ')}`}
-          </Txt>
-        </View>
       </ScrollView>
 
       <View className="px-6 pt-2">
@@ -256,8 +219,8 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
           <Button label="앨범에서 올리기" onPress={() => void fromAlbum()} />
           {meal.status === 'SKIPPED' ? (
             <Button label="안 먹음 취소" onPress={() => showUndo(`${name} 안 먹음 취소함`, unskipMeal(day, slot))} />
-          ) : (
-            <Button label="안 먹음" disabled={meal.status !== 'NONE'} onPress={() => showUndo(`${name} 안 먹음`, skipMeal(day, slot))} />
+          ) : meal.status !== 'NONE' ? null : (
+            <Button label="안 먹음" onPress={() => showUndo(`${name} 안 먹음`, skipMeal(day, slot))} />
           )}
         </View>
       </View>
@@ -266,21 +229,22 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
 }
 
 type SlotStatus = DayMeal['status'] | 'PHOTO';
-type SlotTabProps = { slot: MealSlot; status: SlotStatus; selected: boolean; onPress: () => void };
+type SlotTabProps = { slot: MealSlot; status: SlotStatus; kcal: number | null; selected: boolean; onPress: () => void };
 
 const STATUS_LABELS: Record<SlotStatus, string> = { EATEN: '기록함', SKIPPED: '안 먹음', NONE: '–', PHOTO: '확인 전' };
 
-function SlotTab({ slot, status, selected, onPress }: SlotTabProps) {
+function SlotTab({ slot, status, kcal, selected, onPress }: SlotTabProps) {
+  const text = status === 'EATEN' && kcal !== null ? `${formatVolume(kcal)}kcal` : STATUS_LABELS[status];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${MEAL_SLOT_LABELS[slot]}, ${status === 'NONE' ? '기록 없음' : STATUS_LABELS[status]}`}
+      accessibilityLabel={`${MEAL_SLOT_LABELS[slot]}, ${status === 'NONE' ? '기록 없음' : text}`}
       accessibilityState={{ selected }}
       onPress={onPress}
       className={`min-h-[56px] flex-1 items-center justify-center active:opacity-60 ${selected ? 'bg-ink' : ''}`}
     >
       <Txt className={`font-semibold ${selected ? 'text-background' : ''}`}>{MEAL_SLOT_LABELS[slot]}</Txt>
-      <Txt className={`text-sm ${selected ? 'text-background' : 'text-muted'}`}>{STATUS_LABELS[status]}</Txt>
+      <Txt className={`text-sm ${selected ? 'text-background' : 'text-muted'}`}>{text}</Txt>
     </Pressable>
   );
 }

@@ -56,8 +56,8 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
     if (result.kind === 'FINISHED') onFinished(result.sessionId);
   };
 
-  const setWarmups = (count: number) =>
-    touchState(active.session.id, undefined, { warmupCounts: { ...active.state.warmupCounts, [item.id]: count } });
+  const skipWarmups = () =>
+    touchState(active.session.id, undefined, { warmupCounts: { ...active.state.warmupCounts, [item.id]: item.warmups.length } });
 
   // 무게를 바꾸면 그 무게로 했던 횟수를 다시 채우고, 횟수를 이어서 고르게 한다.
   const pickWeight = (weightKg: number) => {
@@ -149,11 +149,11 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
           {plan.isWarmup ? (
             <>
               <Button label="완료" variant="solid" onPress={() => complete(null)} />
-              <Button label="워밍업 건너뛰기" onColor={onColor} onPress={() => setWarmups(item.warmups.length)} />
+              <Button label="워밍업 건너뛰기" onColor={onColor} onPress={skipWarmups} />
             </>
           ) : (
             <>
-              <Txt className={muted}>RPE를 누르면 세트 완료</Txt>
+              <Txt className={muted}>힘든 정도(RPE)를 누르면 세트 완료</Txt>
               <View className="flex-row gap-2">
                 {RPES.map((rpe) => (
                   <Button
@@ -166,12 +166,7 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
                   />
                 ))}
               </View>
-              <View className="-mx-3 flex-row justify-between">
-                <Button label="RPE 없이 완료" onColor={onColor} onPress={() => complete(null)} />
-                {isFirstWorkingSet ? (
-                  <Button label="워밍업 추가" onColor={onColor} onPress={() => setWarmups(item.warmups.length + 1)} />
-                ) : null}
-              </View>
+              <Button label="RPE 없이 완료" className="-ml-3 self-start" onColor={onColor} onPress={() => complete(null)} />
             </>
           )}
         </View>

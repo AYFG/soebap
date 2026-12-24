@@ -226,8 +226,9 @@ export function toFood(draft: FoodDraft): Food | null {
   return { name, amount, kcal, proteinG, carbsG, fatG };
 }
 
-/** 이름에 양이 있으면('계란 2개') 인분을 고를 일이 없다. 이미 다른 인분을 골랐으면 보여준다. */
-export const asksServing = (draft: FoodDraft): boolean => draft.serving !== '1인분' || quantityIn(draft.name) === null;
+/** 중량을 적었거나 이름에 양이 있으면('계란 2개') 인분을 고를 일이 없다. 이미 다른 인분을 골랐으면 보여준다. */
+export const asksServing = (draft: FoodDraft): boolean =>
+  draft.gramsText.trim() === '' && (draft.serving !== '1인분' || quantityIn(draft.name) === null);
 
 /** 고를 수 있는 인분. '1공기'처럼 전에 적은 양이 있으면 함께 보여준다. */
 export const servingChoices = (initial: Food | null): string[] => {

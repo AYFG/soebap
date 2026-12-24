@@ -9,24 +9,19 @@ type Props = Pick<TextInputProps, 'autoFocus' | 'keyboardType' | 'maxLength' | '
   value: string;
   unit?: string;
   placeholder?: string;
-  /** 이름표 옆의 작은 표시 */
-  mark?: string | null;
   loading?: boolean;
   onChange: (text: string) => void;
 };
 
 /** 밑줄만 있는 글자 입력 */
-export function TextField({ label, value, unit, placeholder, mark, loading, onChange, ...props }: Props) {
+export function TextField({ label, value, unit, placeholder, loading, onChange, ...props }: Props) {
   return (
     <View>
-      <View className="flex-row flex-wrap justify-between">
-        <Txt className="text-sm text-muted">{label}</Txt>
-        {mark ? <Txt className="text-sm font-semibold">{mark}</Txt> : null}
-      </View>
+      <Txt className="text-sm text-muted">{label}</Txt>
       <View className="flex-row items-center border-b border-line">
         <TextInput
           {...props}
-          accessibilityLabel={mark ? `${label}, ${mark}` : label}
+          accessibilityLabel={label}
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}

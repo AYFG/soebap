@@ -19,9 +19,9 @@ type Props = {
   onPickExercise: (session: WorkoutSession, swap?: SessionExercise) => void;
 };
 
-const hasSets = (e: SessionExercise) => e.sets.length + e.warmups.length > 0;
+export const hasSets = (e: SessionExercise) => e.sets.length + e.warmups.length > 0;
 
-const remove = (id: string) => showUndo('운동 지움', deleteWorkout(id));
+export const removeWorkout = (id: string) => showUndo('운동 지움', deleteWorkout(id));
 
 export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPickExercise }: Props) {
   const router = useRouter();
@@ -29,10 +29,7 @@ export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPick
     <View className="gap-6 px-6">
       {workouts.map(({ session, exercises, letter }) => (
         <View key={session.id}>
-          <View className="flex-row items-end justify-between">
-            <Txt className="text-5xl font-black">{letter}</Txt>
-            {exercises.some(hasSets) ? <Button label="운동 지우기" className="-mr-3" onPress={() => remove(session.id)} /> : null}
-          </View>
+          <Txt className="text-5xl font-black">{letter}</Txt>
           {session.startedAt !== null && session.endedAt !== null ? (
             <Txt className="text-muted">
               {formatClock((session.endedAt - session.startedAt) / 1000)}
@@ -51,8 +48,8 @@ export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPick
           ))}
           {exercises.some(hasSets) ? null : <Txt className="mt-4">남은 세트가 없습니다. 운동도 지울까요?</Txt>}
           <View className="-ml-3 mt-2 flex-row">
-            {exercises.some(hasSets) ? null : <Button label="운동 지우기" onPress={() => remove(session.id)} />}
-            <Button label="종목 추가" onPress={() => onPickExercise(session)} />
+            {exercises.some(hasSets) ? null : <Button label="운동 지우기" onPress={() => removeWorkout(session.id)} />}
+            {workouts.length > 1 ? <Button label="종목 추가" onPress={() => onPickExercise(session)} /> : null}
           </View>
         </View>
       ))}
@@ -106,12 +103,10 @@ function ExerciseSets({ session, item, selectedSetId, onSelectSet, onPickExercis
             />
           </View>
         ))}
-        <View className="p-1">
-          <Button label="+ 세트" accessibilityLabel={`${name} 세트 추가`} onPress={() => add(false)} />
-        </View>
       </View>
       {editing ? (
         <View className="-ml-3 flex-row flex-wrap">
+          <Button label="+ 세트" accessibilityLabel={`${name} 세트 추가`} onPress={() => add(false)} />
           <Button label="워밍업 추가" onPress={() => add(true)} />
           <Button label="종목 바꾸기" onPress={() => onPickExercise(session, item)} />
           <Button label="종목 빼기" onPress={() => showUndo(`${name} 뺌`, removePastExercise(item))} />

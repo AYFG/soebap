@@ -73,10 +73,6 @@ export function unknownNotes<T extends Nutrients>(foods: readonly T[], wanted: (
 /** 칼로리는 정수, 나머지는 소수 첫째 자리까지 */
 const round = (key: Nutrient, value: number): number => (key === 'kcal' ? Math.round(value) : Math.round(value * 10) / 10);
 
-/** 아직 기록이 없는 아침, 점심, 저녁. 확인하지 않은 사진이 있는 끼니도 기록이 없는 것으로 본다. */
-export const missingSlots = (meals: readonly DayMeal[], pendingPhotoSlots: readonly (MealSlot | null)[]): MealSlot[] =>
-  MAIN_SLOTS.filter((s) => meals.find((m) => m.slot === s)?.status === 'NONE' || pendingPhotoSlots.includes(s));
-
 export const FOOD_AMOUNTS = ['0.5인분', '1인분', '1.5인분', '2인분'] as const;
 export const amountLabel = (amount: string): string => (amount === '0.5인분' ? '반' : amount);
 

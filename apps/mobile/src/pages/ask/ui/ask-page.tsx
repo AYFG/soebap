@@ -13,7 +13,7 @@ import { AskFooter } from './ask-footer';
 /** 새로 묻거나 이전 대화를 고른다. */
 export function AskPage() {
   const router = useRouter();
-  const { data: conversations = [] } = useQuery(conversationsQuery);
+  const { data: conversations } = useQuery(conversationsQuery);
   const asking = useAsk();
   const { state, canAsk } = asking;
   const open = (id: string) => router.push({ pathname: '/ask/[id]', params: { id } });
@@ -29,7 +29,7 @@ export function AskPage() {
       <Header title="질문" onBack={() => router.back()} />
       <ScrollView className="flex-1" contentContainerClassName="pb-6" keyboardShouldPersistTaps="handled">
         <Txt className="px-6 pt-4 text-muted">질문과 답에 필요한 기록은 내 서버를 거쳐 Claude로 전송됩니다. 먹은 음식을 적으면 식단에 넣을 수 있게 정리해 줍니다.</Txt>
-        {state.kind === 'READY' || state.kind === 'LOADING' ? (
+        {conversations?.length === 0 && (state.kind === 'READY' || state.kind === 'LOADING') ? (
           <View className="pt-6">
             <Txt className="px-6 pb-2 text-muted">누르면 바로 묻습니다</Txt>
             {EXAMPLES.map((text) => (
@@ -46,7 +46,7 @@ export function AskPage() {
             ))}
           </View>
         ) : null}
-        {conversations.length > 0 ? (
+        {conversations && conversations.length > 0 ? (
           <View className="pt-8">
             <Txt className="px-6 pb-2 text-muted">이전 대화</Txt>
             {conversations.map((c) => (

@@ -1,6 +1,7 @@
 export { BigValue } from './big-value';
 export { Button } from './button';
 export { DragList } from './drag-list';
+export { FoldRow } from './fold-row';
 export { FormScroll } from './form-scroll';
 export { Header, Screen } from './screen';
 export { Stepper } from './stepper';

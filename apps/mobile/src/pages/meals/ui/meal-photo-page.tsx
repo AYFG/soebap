@@ -9,9 +9,8 @@ import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { estimateFood } from '@/features/estimate-food';
-import { addFoods, copySavedFood, editedSource, FoodForm, FoodList, SlotPicker } from '@/features/log-meal';
+import { addFoods, editedSource, FoodForm, FoodList, SlotPicker } from '@/features/log-meal';
 import { discardPhoto } from '@/features/queue-meal-photo';
-import { SavedFoodPicker } from '@/features/reuse-meal';
 import { formatDate } from '@/shared/lib';
 import { photoUri } from '@/shared/photos';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
@@ -115,12 +114,6 @@ export function MealPhotoPage({ id }: { id: string }) {
             note={(f) => (f.unsure ? ' · 확실하지 않음' : '')}
             onEdit={setEditing}
             onRemove={(i) => change(foods.filter((_, j) => j !== i))}
-          />
-          <SavedFoodPicker
-            onPick={(saved) => {
-              const { guess: _guess, error: _error, ...food } = copySavedFood(saved);
-              add(food);
-            }}
           />
         </View>
       </ScrollView>

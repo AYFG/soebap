@@ -26,7 +26,7 @@ type Props = {
   original: Cardio | null;
   /** 이 날짜의 운동. 없으면 묶을 수 없다. */
   daySessionId: string | null;
-  /** 처음부터 묶어 둘지 */
+  /** 처음부터 묶어 둘지. 새로 적을 때는 묻지 않고 이대로 저장한다. */
   linked: boolean;
   onSaved: (undo: () => void) => void;
 };
@@ -157,7 +157,7 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
         />
       ) : (
         <View className="gap-2">
-          {daySessionId ? (
+          {original && daySessionId ? (
             <View className="flex-row gap-2">
               <Button label="그날 운동에 묶기" variant="line" selected={linked} className="flex-1" onPress={() => setLinked(true)} />
               <Button label="따로 기록" variant="line" selected={!linked} className="flex-1" onPress={() => setLinked(false)} />

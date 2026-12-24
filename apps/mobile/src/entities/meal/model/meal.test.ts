@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { changeAmount, describeNutrition, eatenAtFor, missingSlots, slotAt, sumFoods, unknownNotes, type DayMeal } from './meal';
+import { changeAmount, describeNutrition, eatenAtFor, slotAt, sumFoods, unknownNotes } from './meal';
 
 const at = (hour: number) => new Date(2030, 0, 1, hour, 30).getTime();
 
@@ -24,17 +24,6 @@ test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
   expect(unknownNotes([{ kcal: 0, proteinG: 0, carbsG: 0, fatG: 0 }])).toEqual([]);
   expect(describeNutrition(sum)).toBe('300kcal · 단백질 10.3g · 탄수화물 40.2g');
   expect(describeNutrition(sumFoods([]))).toBe('');
-});
-
-test('확인하지 않은 사진이 있는 끼니는 기록이 없는 것으로 본다', () => {
-  const meals: DayMeal[] = [
-    { slot: 'BREAKFAST', status: 'SKIPPED', items: [] },
-    { slot: 'LUNCH', status: 'EATEN', items: [] },
-    { slot: 'DINNER', status: 'NONE', items: [] },
-    { slot: 'SNACK', status: 'NONE', items: [] },
-  ];
-  expect(missingSlots(meals, [])).toEqual(['DINNER']);
-  expect(missingSlots(meals, ['LUNCH', 'SNACK', null])).toEqual(['LUNCH', 'DINNER']);
 });
 
 test('양을 바꾸면 칼로리와 단백질도 비율대로 바뀐다', () => {

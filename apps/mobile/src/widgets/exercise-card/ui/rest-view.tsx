@@ -4,7 +4,7 @@ import { View, type LayoutChangeEvent } from 'react-native';
 
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { exerciseHistoryQuery } from '@/entities/workout-set';
-import { addTargetSet, TargetSets } from '@/features/adjust-target-sets';
+import { addTargetSet } from '@/features/adjust-target-sets';
 import { undoSet } from '@/features/complete-set';
 import { adjustRestTimer, endRest } from '@/features/control-rest-timer';
 import { restoreDraft, useSetDraft } from '@/features/edit-set';
@@ -66,13 +66,10 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
             <Txt className="text-muted">다음</Txt>
             <Txt className="text-xl font-semibold">{plan ? describeSet(item, plan) : item.exercise.name}</Txt>
             {plan ? (
-              <View className="min-h-[48px] flex-row items-center justify-between">
-                <Txt className="flex-1 text-muted">
-                  {plan.isWarmup ? '워밍업 ' : ''}
-                  {plan.index + 1} / {plan.total} 세트
-                </Txt>
-                {plan.isWarmup ? null : <TargetSets item={item} />}
-              </View>
+              <Txt className="mt-1 text-muted">
+                {plan.isWarmup ? '워밍업 ' : ''}
+                {plan.index + 1} / {plan.total} 세트
+              </Txt>
             ) : null}
             {finished ? <Button label={`${finished.exercise.name} 한 세트 더`} className="-ml-3 self-start" onPress={() => addTargetSet(finished)} /> : null}
           </View>
@@ -96,7 +93,7 @@ const heightOf = (e: LayoutChangeEvent) => e.nativeEvent.layout.height;
 
 /**
  * 가운데에 두되, 아래에 되돌리기 줄이 생겨 자리가 줄어도 움직이지 않게 한다.
- * 움직이면 −/+ 를 이어 누를 때 빗나간다. 내용이 넘칠 때만 위로 올린다.
+ * 내용이 넘칠 때만 위로 올린다.
  */
 function useSteadyCenter() {
   const [{ box, tallest, content }, setHeights] = useState({ box: 0, tallest: 0, content: 0 });

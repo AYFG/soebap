@@ -9,11 +9,13 @@ import { Button, DragList, showUndo, Txt } from '@/shared/ui';
 type Props = {
   active: ActiveWorkout;
   onSwap: (item: SessionExercise) => void;
+  /** 맨 앞 종목에 워밍업을 더한다. 더할 수 없으면 뺀다. */
+  onWarmup?: (item: SessionExercise) => void;
   footer?: ReactElement;
 };
 
 /** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. */
-export function ExerciseOrder({ active, onSwap, footer }: Props) {
+export function ExerciseOrder({ active, onSwap, onWarmup, footer }: Props) {
   // 휴식 타이머가 화면을 다시 그려도 끌고 있는 목록은 그대로 둔다.
   const remaining = useMemo(() => active.exercises.filter(isRemaining), [active.exercises]);
   const skipped = active.exercises.filter((e) => e.status === 'SKIPPED');
@@ -61,6 +63,7 @@ export function ExerciseOrder({ active, onSwap, footer }: Props) {
             <View className="flex-row pl-3">
               <Button label="바꾸기" onPress={() => onSwap(item)} />
               <Button label="건너뛰기" onPress={() => skip(item)} />
+              {onWarmup ? <Button label="워밍업 추가" onPress={() => onWarmup(item)} /> : null}
             </View>
           ) : null}
         </View>

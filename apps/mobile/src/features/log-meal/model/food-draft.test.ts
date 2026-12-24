@@ -110,6 +110,9 @@ test('이름에 양이 있으면 인분을 고르게 하지 않고, 이미 다�
   expect(['계란 2개', '계란2개', '밥 한 공기', '밥 두공기', '소주 1병', '콜라 355ml', '된장찌개 2인분', '계란 2개랑 밥'].filter(asks)).toEqual([]);
   expect(['계란', '7곡밥', '네모 스낵', '한우', '3분 카레', '두부', '세모김밥', '2% 우유'].filter((n) => !asks(n))).toEqual([]);
   expect(asksServing(setName(setServing(startDraft(null), '2인분'), '계란 2개'))).toBe(true);
+  // 중량을 적었으면 고를 일이 없고, 지우면 다시 고른다.
+  const weighed = setGrams(setName(startDraft(null), '계란'), '150');
+  expect([asksServing(weighed), asksServing(setGrams(weighed, ''))]).toEqual([false, true]);
 });
 
 test('저장한 음식의 이름을 고치면 추정한 칸은 다시 추정하고, 직접 적은 칸은 두고 묻는다', () => {

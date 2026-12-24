@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { isTooFast, isTowardTarget, KCAL_STEP, MIN_KCAL, PROTEIN_STEP, saveGoal, type Activity, type Goal, type Sex } from '@/entities/goal';
 import { formatKg1, formatVolume, localDate } from '@/shared/lib';
-import { BigText, Button, ChoiceRow, FormScroll, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
+import { BigText, Button, ChoiceRow, FoldRow, FormScroll, Stepper, Txt, ValueRow, type ValueFormat } from '@/shared/ui';
 
 import { completeGoal, DEFAULT_WEEKLY_LOSS, directionOf, draftFrom, suggest, withPace, type Direction, type GoalDraft } from '../model/goal-draft';
 
@@ -33,6 +33,7 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
   const year = Number(today.slice(0, 4));
   const [draft, setDraft] = useState<GoalDraft>(() => draftFrom(goal, weightKg, year));
   const [open, setOpen] = useState<NumberField | null>(null);
+  const [bodyOpen, setBodyOpen] = useState(false);
   const suggestion = suggest(draft, weightKg, year);
   const values = completeGoal(draft, suggestion);
   const set = (part: Partial<GoalDraft>) => setDraft({ ...draft, ...part });
@@ -43,6 +44,17 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
   const direction = directionOf(draft.weeklyLossKg);
   const gaining = direction === 'GAIN';
   const note = paceNote(draft, weightKg);
+
+  /** 한 번 채우면 바꿀 일이 드물어 접어 둔다. */
+  const body = (
+    <>
+      <ChoiceRow label="성별" options={SEXES} value={draft.sex} onChange={(sex) => set({ sex })} />
+      {row('heightCm')}
+      {row('birthYear')}
+      <ChoiceRow label="활동량" options={ACTIVITIES} value={draft.activity} onChange={(activity) => set({ activity })} />
+      <Txt className="mt-3 text-sm text-muted">활동량은 운동을 포함합니다. 계산한 값은 추정치이므로 실제 체중 변화를 보고 조정하세요.</Txt>
+    </>
+  );
 
   return (
     <View className="flex-1">
@@ -89,16 +101,18 @@ export function GoalForm({ goal, weightKg, today, onSaved }: Props) {
               })}
         </View>
         {note ? <Txt className="mt-3 text-muted">{note}</Txt> : null}
-        <Txt className="pb-2 pt-8 text-muted">몸 정보</Txt>
-        <View className="border-t border-line">
-          <ChoiceRow label="성별" options={SEXES} value={draft.sex} onChange={(sex) => set({ sex })} />
-          {row('heightCm')}
-          {row('birthYear')}
-          <ChoiceRow label="활동량" options={ACTIVITIES} value={draft.activity} onChange={(activity) => set({ activity })} />
-        </View>
-        <Txt className="mt-3 text-sm text-muted">
-          활동량은 운동을 포함합니다. 계산한 값은 추정치이므로 실제 체중 변화를 보고 조정하세요.
-        </Txt>
+        {goal ? (
+          <View className={note ? 'mt-3 border-t border-line' : ''}>
+            <FoldRow label="몸 정보" open={bodyOpen} onToggle={() => setBodyOpen(!bodyOpen)}>
+              {body}
+            </FoldRow>
+          </View>
+        ) : (
+          <>
+            <Txt className="pb-2 pt-8 text-muted">몸 정보</Txt>
+            <View className="border-t border-line">{body}</View>
+          </>
+        )}
       </FormScroll>
       {/* 값을 고르는 동안에는 키보드 위에 '확인'이 보이도록 자리를 비운다. */}
       {open === null ? (

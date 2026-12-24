@@ -16,7 +16,7 @@ import { ExercisePicker } from '@/widgets/exercise-picker';
 
 import { dayQuery } from '../api/history';
 import { DayBody } from './day-body';
-import { DayDetail } from './day-detail';
+import { DayDetail, hasSets, removeWorkout } from './day-detail';
 import { MonthCalendar } from './month-calendar';
 import { Reweigh } from './reweigh';
 
@@ -62,6 +62,13 @@ export function WorkoutHistoryPage() {
     return () => sub.remove();
   }, [picking, reweighing]);
 
+  const pickExercise = (session: WorkoutSession, swap?: SessionExercise) => {
+    setReweighing(null);
+    // 고르는 동안 세트가 되돌아가면 다른 종목에 잘못 옮겨진다.
+    if (swap) dismissUndo();
+    setPicking({ session, swap });
+  };
+
   const own = picking && picking !== 'FREE' ? (day?.workouts.find((w) => w.session.id === picking.session.id)?.exercises ?? []) : [];
   const pick = (ids: string[]) => {
     setPicking(null);
@@ -87,7 +94,7 @@ export function WorkoutHistoryPage() {
       {/* 종목을 고르고 돌아왔을 때 보던 자리에 있도록 아래에 그대로 둔다. */}
       <View className="flex-1" importantForAccessibility={picking ? 'no-hide-descendants' : 'auto'}>
         <Screen>
-          <Header title="지난 기록" onBack={() => router.back()} />
+          <Header title="지난 기록" onBack={() => router.back()} right={<Button label="성장" onPress={() => router.push('/progress')} />} />
           <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
             <MonthCalendar month={month} selected={date} today={today} onChangeMonth={setMonth} onSelect={select} />
             <Txt className="px-6 pb-2 pt-6 text-muted">{formatDate(date)}</Txt>
@@ -96,15 +103,11 @@ export function WorkoutHistoryPage() {
                 <DayDetail workouts={day.workouts} cardio={day.cardio} selectedSetId={setId} onSelectSet={(id) => {
                     setReweighing(null);
                     setSetId(id);
-                  }} onPickExercise={(session, swap) => {
-                    setReweighing(null);
-                    // 고르는 동안 세트가 되돌아가면 다른 종목에 잘못 옮겨진다.
-                    if (swap) dismissUndo();
-                    setPicking({ session, swap });
-                  }} />
+                  }} onPickExercise={pickExercise} />
                 {day.workouts.length + day.cardio.length === 0 ? <Txt className="px-6">운동 기록 없음</Txt> : null}
                 <View className="mt-4 flex-row px-3">
                   {day.workouts.length === 0 ? <Button label="운동 추가" onPress={() => setAdding(!adding)} /> : null}
+                  {day.workouts.length === 1 ? <Button label="종목 추가" onPress={() => pickExercise(day.workouts[0]!.session)} /> : null}
                   <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { date } })} />
                 </View>
                 {adding && day.workouts.length === 0 ? (
@@ -126,6 +129,13 @@ export function WorkoutHistoryPage() {
                   </View>
                 ) : null}
                 <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
+                <View className="items-start px-3 pt-4">
+                  {day.workouts
+                    .filter((w) => w.exercises.some(hasSets))
+                    .map(({ session, letter }) => (
+                      <Button key={session.id} label={day.workouts.length > 1 ? `${letter} 지우기` : '운동 지우기'} onPress={() => removeWorkout(session.id)} />
+                    ))}
+                </View>
               </>
             ) : null}
           </ScrollView>

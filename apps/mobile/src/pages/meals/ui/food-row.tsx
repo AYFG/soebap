@@ -5,7 +5,10 @@ import { Pressable, View } from 'react-native';
 import { amountLabel, canFill, describeBasis, describeFood, ESTIMATE_TEXTS, estimatedNutrients, estimatesQuery, NUTRIENTS, wantEstimate, type MealItem } from '@/entities/meal';
 import { connectionQuery } from '@/entities/server-connection';
 import { describeWanted, fillEstimates, useFillState } from '@/features/estimate-food';
+import { LAYOUT } from '@/shared/config';
 import { Button, Txt } from '@/shared/ui';
+
+import { listed } from '../lib/listed';
 
 /** 등록한 음식. 누르면 고치고, 빈 값이 있으면 채운다. */
 export function FoodRow({ item }: { item: MealItem }) {
@@ -18,7 +21,8 @@ export function FoodRow({ item }: { item: MealItem }) {
   const fillable = estimates !== undefined && canFill(item, own);
   const estimated = estimatedNutrients(item, own).length;
   const mark = estimated === 0 ? null : estimated === NUTRIENTS.filter((key) => item[key] !== null).length ? ESTIMATE_TEXTS.mark : ESTIMATE_TEXTS.partMark;
-  const basis = own && estimated > 0 ? describeBasis(amountLabel(item.amount), own) : null;
+  const basis = own && estimated > 0 ? describeBasis(amountLabel(item.amount), LAYOUT.fullNutritionInMeals ? own : { ...own, grams: null }) : null;
+  const values = describeFood(listed(item));
   const fill = () => {
     wantEstimate(item);
     void fillEstimates();
@@ -27,15 +31,15 @@ export function FoodRow({ item }: { item: MealItem }) {
     <View className="min-h-[64px] flex-row items-center border-b border-line">
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${item.name} ${describeFood(item)}${mark ? `, ${mark}` : ''}${filling ? `, ${filling}` : ''}, 고치기`}
+        accessibilityLabel={`${item.name} ${values}${mark ? `, ${mark}` : ''}${filling ? `, ${filling}` : ''}, 고치기`}
         onPress={() => router.push({ pathname: '/meals/food', params: { id: item.id } })}
         className="min-h-[64px] flex-1 flex-row items-center py-3 active:opacity-60"
       >
         <View className="flex-1">
           <Txt className="text-lg font-semibold">{item.name}</Txt>
           <Txt className="text-sm text-muted">
-            {describeFood(item)}
-            {mark ? <Txt className="font-semibold">{` · ${mark}`}</Txt> : null}
+            {values}
+            {mark ? ` · ${mark}` : ''}
           </Txt>
           {basis ? <Txt className="text-sm text-muted">{basis}</Txt> : null}
           {filling ? (

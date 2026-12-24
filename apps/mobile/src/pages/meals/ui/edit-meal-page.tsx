@@ -8,13 +8,14 @@ import { formatTimeInput, MealPlace, moveMeal, parseEatenAt, removeMeal, timeTex
 import { formatDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, TextField, Txt } from '@/shared/ui';
 
-import { showMeal } from '../lib/show-meal';
+import { showMeal, useShowMealAgain } from '../lib/show-meal';
 
 type Props = { date: string; slot: MealSlot };
 
 /** 등록한 끼니의 날짜, 끼니, 먹은 시각을 고친다. 음식과 사진은 그대로 따라간다. */
 export function EditMealPage({ date, slot }: Props) {
   const router = useRouter();
+  const showAgain = useShowMealAgain();
   const { today } = useToday();
   const [from] = useState({ date, slot });
   const [place, setPlace] = useState(from);
@@ -39,7 +40,10 @@ export function EditMealPage({ date, slot }: Props) {
     const undo = moveMeal(from, place, time === before && (joins || !moved) ? undefined : eaten.eatenAt);
     if (moved) showMeal(router, place);
     else router.back();
-    showUndo(moved ? `${MEAL_SLOT_LABELS[from.slot]}, ${to}으로 옮김` : '먹은 시각 고침', undo);
+    showUndo(moved ? `${MEAL_SLOT_LABELS[from.slot]}, ${to}으로 옮김` : '먹은 시각 고침', () => {
+      undo();
+      if (moved) showAgain(from);
+    });
   };
 
   const remove = () => {

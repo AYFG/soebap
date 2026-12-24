@@ -17,7 +17,8 @@ const ROW = 'min-h-[56px] flex-row items-center justify-between py-2 active:opac
 export function DayBody({ date, meals, bodyWeight }: Props) {
   const router = useRouter();
   const foods = meals.flatMap((m) => m.items);
-  const total = describeNutrition(sumFoods(foods));
+  const sum = sumFoods(foods);
+  const total = [describeNutrition({ ...sum, carbsG: null, fatG: null }), describeNutrition({ ...sum, kcal: null, proteinG: null })].filter(Boolean).join('\n');
   const { data: estimates = [] } = useQuery(estimatesQuery);
   const { data: photos = [] } = useQuery(savedPhotosQuery(date));
   return (

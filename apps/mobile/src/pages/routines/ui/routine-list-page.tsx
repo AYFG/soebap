@@ -29,6 +29,13 @@ export function RoutineListPage() {
             </View>
           </Pressable>
         ))}
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push('/settings/exercises')}
+          className="min-h-[64px] justify-center border-b border-line px-6 active:opacity-60"
+        >
+          <Txt className="text-lg">종목</Txt>
+        </Pressable>
       </ScrollView>
       <View className="px-6 pt-2">
         <Button label="루틴 만들기" variant="solid" onPress={() => router.push('/routines/new')} />

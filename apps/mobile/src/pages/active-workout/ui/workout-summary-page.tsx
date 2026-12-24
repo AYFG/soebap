@@ -27,6 +27,8 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
   const { data: active } = useQuery(activeWorkoutQuery);
   const { data: cardio = [] } = useQuery(sessionCardioQuery(id));
   const [adding, setAdding] = useState(false);
+  /** 이어서 하는 방법을 펼쳤는지 */
+  const [resuming, setResuming] = useState(false);
 
   useEffect(() => {
     if (!adding) return;
@@ -115,15 +117,16 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
       </View>
       <View className="gap-2 px-6">
         <Button label="확인" variant="solid" onPress={() => router.dismissTo('/')} />
-        {active === null ? (
+        {active === null && resuming && endedBySet ? (
           <View className="-mx-3 items-start">
-            {endedBySet && lastOwner ? <Button label={`${lastOwner.exercise.name} 한 세트 더`} onPress={() => oneMore(lastOwner)} /> : null}
-            <Button label="종목 추가하고 이어서 하기" onPress={() => setAdding(true)} />
+            <Button label={`${lastOwner.exercise.name} 한 세트 더`} onPress={() => oneMore(lastOwner)} />
+            <Button label="종목 추가" onPress={() => setAdding(true)} />
+            <Button label="마지막 세트 되돌리기" onPress={resume} />
           </View>
         ) : null}
         <View className="-mx-3 flex-row justify-between">
           <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { sessionId: id } })} />
-          {active === null ? <Button label={endedBySet ? '마지막 세트 되돌리기' : '이어서 하기'} onPress={resume} /> : null}
+          {active === null ? <Button label={resuming && endedBySet ? '닫기' : '이어서 하기'} onPress={endedBySet ? () => setResuming(!resuming) : resume} /> : null}
         </View>
       </View>
     </Screen>

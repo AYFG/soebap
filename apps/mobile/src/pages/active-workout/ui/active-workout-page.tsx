@@ -12,14 +12,16 @@ import {
   type ActiveWorkout,
   type SessionExercise,
 } from '@/entities/workout';
+import { exerciseHistoryQuery } from '@/entities/workout-set';
 import { addExercises } from '@/features/add-exercises';
 import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
 import { confirmOrder } from '@/features/reorder-exercises';
 import { swapExercise } from '@/features/swap-exercise';
+import { LAYOUT } from '@/shared/config';
 import { formatClock } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
-import { ExerciseCard, RestView } from '@/widgets/exercise-card';
+import { ExerciseCard, planSet, RestView } from '@/widgets/exercise-card';
 import { ExerciseOrder } from '@/widgets/exercise-order';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 import { WorkoutTimerBar } from '@/widgets/workout-timer-bar';
@@ -48,7 +50,9 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const startedAt = session.startedAt ?? state.lastInputAt;
   const rest = useRestPhase(state);
   const current = currentExercise(active.exercises);
-  const closeOverlay = useCallback(() => setOverlay((o) => (o && o.kind !== 'ORDER' && state.ordered ? { kind: 'ORDER' } : null)), [state.ordered]);
+  const { data: history } = useQuery({ ...exerciseHistoryQuery(current?.exerciseId ?? '', session.id), enabled: !!current });
+  const started = state.ordered || !LAYOUT.orderBeforeStart;
+  const closeOverlay = useCallback(() => setOverlay((o) => (o && o.kind !== 'ORDER' && started ? { kind: 'ORDER' } : null)), [started]);
 
   useEffect(() => {
     if (!overlay) return;
@@ -71,9 +75,19 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     });
   };
 
+  const openOrder = () => setOverlay({ kind: 'ORDER' });
+
   const openCardio = () => {
     touchState(session.id);
     router.push({ pathname: '/cardio', params: { sessionId: session.id } });
+  };
+
+  const next = current && history && planSet(active, current, history);
+  // 워밍업은 첫 본 세트 앞에만 둔다.
+  const canWarmUp = !!next && !next.isWarmup && next.index === 0;
+  const addWarmup = (item: SessionExercise) => {
+    touchState(session.id, undefined, { warmupCounts: { ...state.warmupCounts, [item.id]: item.warmups.length + 1 } });
+    setOverlay(null);
   };
 
   const excludeIds = active.exercises.filter((e) => e.status !== 'SWAPPED').map((e) => e.exerciseId);
@@ -116,6 +130,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     <ExerciseOrder
       active={active}
       onSwap={(item) => setOverlay({ kind: 'SWAP', item })}
+      onWarmup={canWarmUp ? addWarmup : undefined}
       footer={
         <View>
           {cardio.map((c) => (
@@ -140,7 +155,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     />
   );
 
-  if (!state.ordered) {
+  if (!started) {
     return (
       <Screen>
         <WorkoutTimerBar title="순서" startedAt={startedAt} />
@@ -155,7 +170,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   if (overlay?.kind === 'ORDER' || !current) {
     return (
       <Screen>
-        <WorkoutTimerBar title={current ? '남은 종목' : '남은 종목 없음'} startedAt={startedAt} />
+        <WorkoutTimerBar title={current ? '순서' : '남은 종목 없음'} startedAt={startedAt} />
         {rest.kind === 'RESTING' ? <Txt className="px-6 pb-2 text-muted">휴식 {formatClock(rest.remainingSeconds)} 남음</Txt> : null}
         {order}
         <View className="px-6 pt-2">
@@ -176,8 +191,14 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         title={current.exercise.name}
         startedAt={startedAt}
         onColor={done}
-        action={<Button label="유산소" accessibilityLabel="유산소 추가" onColor={done} onPress={openCardio} />}
-        onPressTitle={() => setOverlay({ kind: 'ORDER' })}
+        action={
+          LAYOUT.cardioDuringWorkout ? (
+            <Button label="유산소" accessibilityLabel="유산소 추가" onColor={done} onPress={openCardio} />
+          ) : (
+            <Button label="순서" onColor={done} onPress={openOrder} />
+          )
+        }
+        onPressTitle={LAYOUT.cardioDuringWorkout ? openOrder : undefined}
       />
       {rest.kind === 'RESTING' ? (
         <RestView

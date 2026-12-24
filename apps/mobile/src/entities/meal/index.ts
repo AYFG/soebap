@@ -46,7 +46,6 @@ export {
   MAIN_SLOTS,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
-  missingSlots,
   NUTRIENTS,
   servings,
   slotAt,

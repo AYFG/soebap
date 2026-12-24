@@ -1,7 +1,9 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
-import { amountLabel, describeBasis, describeNutrition, ESTIMATE_TEXTS, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
+import { amountLabel, describeBasis, describeNutrition, ESTIMATE_TEXTS, listSavedFoods, NUTRIENTS, saveFood, setSavedFoodDeleted, type Food, type MealItem, type Nutrient } from '@/entities/meal';
+import { connectionQuery } from '@/entities/server-connection';
 import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
@@ -44,12 +46,12 @@ type Props = {
   /** initial 이 모르는 음식이라 채우지 못했는지 */
   unknown?: boolean;
   submitLabel: string;
-  /** 음식 값 아래에 둘 것 */
+  /** 고칠 때 '자세히' 안에 둘 것 */
   children?: ReactNode;
   /** 이름과 양으로 칼로리와 영양소를 추정한다. refresh 면 저장해 둔 값을 쓰지 않는다. */
   onEstimate: (target: EstimateTarget, refresh: boolean) => Promise<EstimateResult>;
-  /** source 는 이 화면에서 추정한 값을 넣었을 때만 준다. */
-  onSubmit: (food: Food, source: MealItem['source'] | null, info: SubmitInfo) => void;
+  /** source 는 이 화면에서 추정한 값을 넣었을 때만 준다. undoMenu 는 메뉴에서 뺀 것을 되돌린다. */
+  onSubmit: (food: Food, source: MealItem['source'] | null, info: SubmitInfo, undoMenu: () => void) => void;
 };
 
 const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
@@ -68,18 +70,31 @@ const SETTLE_MS = 1000;
 /** 중량이 없으면 이름을 다 적은 것인지 알기 어려워 조금 더 기다린다. */
 const NAME_SETTLE_MS = 1500;
 
-/** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
+const noop = () => {};
+
+/** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. 새로 적을 때는 이름만 보이고, 고칠 때는 값도 펼쳐 둔다. */
 export function FoodForm({ initial, estimated, guess, filling, unknown = false, submitLabel, children, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial, { estimated, guess, filling }));
   // 글자를 키우면 한 줄에 똑같이 나누는 대신 다음 줄로 넘긴다.
   const { fontScale } = useWindowDimensions();
-  const [toMenu, setToMenu] = useState(false);
+  /** 고치는 음식과 이름이 같은 메뉴 */
+  const [saved] = useState(() => (initial ? (listSavedFoods().find((f) => f.name === initial.name) ?? null) : null));
+  /** 메뉴에 넣을지 직접 골랐을 때만. 고르지 않으면 메뉴를 그대로 둔다. */
+  const [menuPick, setMenuPick] = useState<boolean | null>(null);
+  const toMenu = menuPick ?? saved !== null;
   /** 서버가 모르는 이름. 이름을 고치기 전에는 다시 묻지 않는다. */
   const [unknownName, setUnknownName] = useState(unknown && initial ? initial.name : null);
   const isUnknown = draft.name.trim() === unknownName;
+  const { data: connection } = useQuery(connectionQuery);
+  /** '자세히'를 직접 여닫았을 때만. 계산할 수 없으면 직접 적어야 하므로 펼쳐 둔다. */
+  const [opened, setOpened] = useState<boolean | null>(null);
+  const open = opened ?? (!initial && (isUnknown || connection === null || !!connection?.revoked));
   const estimate = async (target: EstimateTarget, refresh: boolean) => {
     const result = await onEstimate(target, refresh);
-    if ('unknown' in result && result.unknown) setUnknownName(target.name);
+    if ('unknown' in result && result.unknown) {
+      setUnknownName(target.name);
+      if (!initial) setOpened(true);
+    }
     return result;
   };
   const {
@@ -91,7 +106,6 @@ export function FoodForm({ initial, estimated, guess, filling, unknown = false, 
 
   const food = toFood(draft);
   const servings = servingChoices(initial);
-  const serving = draft.gramsText.trim() === '' ? draft.serving : null;
   const wrong = rangeNotice(draft);
   const isBlank = (key: Nutrient) => draft[key].text.trim() === '';
   const loading = (key: Nutrient) => asking !== null && (asking.includes(key) || (isBlank(key) && draft[key].by === 'NONE'));
@@ -100,102 +114,131 @@ export function FoodForm({ initial, estimated, guess, filling, unknown = false, 
   const redo = cellsToRedo(draft, own);
   const canRedo = !wrong && !asking && !isUnknown && estimateTarget(draft) !== null && redo.length > 0 && (own || notice !== null || !estimatesItself(draft));
   const basis = draft.guess && !asking ? describeBasis(amountLabel(draft.serving), draft.guess) : null;
-  const status = wrong ?? (asking ? ESTIMATE_TEXTS.asking : own ? ESTIMATE_TEXTS.askAgain : notice);
+  const warning = wrong ?? (own && !asking ? ESTIMATE_TEXTS.askAgain : null);
 
-  const found = food && draft.kcal.by === 'ESTIMATE' && draft.kcal.text ? `${ESTIMATE_TEXTS.mark} · ${describeNutrition(food)}` : null;
-  /** 키보드가 네 칸을 가리므로 이름 아래에도 적는다. 무엇으로 알아들었는지가 맨 앞이다. */
-  const progress = asking ? ESTIMATE_TEXTS.asking : (notice ?? ([basis, found].filter(Boolean).join(' · ') || null));
+  const guessed = estimatedCells(draft);
+  /** 키보드가 네 칸을 가리므로 추정한 값은 이름 아래에도 적는다. */
+  const found = food && guessed.length > 0 ? describeNutrition(food) : null;
+  const mark = guessed.length === NUTRIENTS.filter((key) => !isBlank(key)).length ? ESTIMATE_TEXTS.mark : ESTIMATE_TEXTS.partMark;
+  // 네 칸이 접혀 있으면 저장할 수 없는 까닭도 여기에 적는다.
+  const progress = (initial || open ? null : wrong) ?? (asking ? ESTIMATE_TEXTS.asking : notice);
+  /** 값은 진하게, 무엇으로 알아들었는지와 근거는 그 아래에 흐리게 */
+  const help = progress ?? (found ? [basis, mark].filter(Boolean).join(' · ') : initial ? null : ESTIMATE_TEXTS.nameHelp);
 
   const submit = () => {
     if (!food) return;
     const info = { toFill: cellsToFill(draft), estimated: estimatedCells(draft), guess: draft.guess, error: isUnknown ? 'UNKNOWN_FOOD' : null };
-    if (toMenu) saveFood(food, { wanted: info.toFill, estimated: info.estimated, error: info.error, ...info.guess });
-    onSubmit(food, sourceOf(draft), info);
+    if (menuPick) saveFood(food, { wanted: info.toFill, estimated: info.estimated, error: info.error, ...info.guess });
+    const removed = menuPick === false ? saved : null;
+    if (removed) setSavedFoodDeleted(removed.id, true);
+    onSubmit(food, sourceOf(draft), info, removed ? () => setSavedFoodDeleted(removed.id, false) : noop);
   };
 
-  return (
-    <View className="flex-1">
-      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
-        <View>
-          <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
-          <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
-            {progress ?? ESTIMATE_TEXTS.nameHelp}
-          </Txt>
-        </View>
-        <View>
-          <TextField
-            label="중량 (선택)"
-            unit="g"
-            keyboardType="number-pad"
-            maxLength={4}
-            value={draft.gramsText}
-            onChange={(t) => setDraft((d) => setGrams(d, t))}
-          />
-          {asksServing(draft) ? (
-            <>
-              <Txt className="mb-2 mt-3 text-sm text-muted">중량을 모르면</Txt>
-              <View className="flex-row flex-wrap gap-2">
-                {servings.map((a) => (
-                  <Button
-                    key={a}
-                    label={amountLabel(a)}
-                    variant="line"
-                    selected={a === serving}
-                    className={servings.length > 4 || fontScale > 1.2 ? '' : 'flex-1'}
-                    onPress={() => setDraft((d) => setServing(d, a))}
-                  />
-                ))}
-              </View>
-            </>
-          ) : null}
-        </View>
-        <View>
-          {isUnknown ? null : <Txt className="mb-3 text-sm text-muted">{ESTIMATE_TEXTS.blankHelp}</Txt>}
-          <View className="gap-4">
-            {FIELDS.map((row) => (
-              <View key={row[0]!.key} className="flex-row gap-6">
-                {row.map(({ key, label, unit }) => (
-                  <View key={key} className="flex-1">
-                    <TextField
-                      label={label}
-                      unit={unit}
-                      keyboardType={key === 'kcal' ? 'number-pad' : 'decimal-pad'}
-                      maxLength={5}
-                      value={draft[key].text}
-                      placeholder={isUnknown ? undefined : loading(key) ? ESTIMATE_TEXTS.loading : ESTIMATE_TEXTS.placeholder}
-                      loading={loading(key)}
-                      mark={!isBlank(key) && draft[key].by === 'ESTIMATE' ? ESTIMATE_TEXTS.mark : null}
-                      onChange={(t) => setDraft((d) => setNutrient(d, key, t))}
-                    />
-                  </View>
-                ))}
+  const amountFields = (
+    <View>
+      <TextField
+        label="중량 (선택)"
+        unit="g"
+        keyboardType="number-pad"
+        maxLength={4}
+        value={draft.gramsText}
+        onChange={(t) => setDraft((d) => setGrams(d, t))}
+      />
+      {asksServing(draft) ? (
+        <>
+          <Txt className="mb-2 mt-3 text-sm text-muted">중량을 모르면</Txt>
+          <View className="flex-row flex-wrap gap-2">
+            {servings.map((a) => (
+              <Button
+                key={a}
+                label={amountLabel(a)}
+                variant="line"
+                selected={a === draft.serving}
+                className={servings.length > 4 || fontScale > 1.2 ? '' : 'flex-1'}
+                onPress={() => setDraft((d) => setServing(d, a))}
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
+    </View>
+  );
+
+  const nutrientFields = (
+    <View>
+      <View className="gap-4">
+        {FIELDS.map((row) => (
+          <View key={row[0]!.key} className="flex-row gap-6">
+            {row.map(({ key, label, unit }) => (
+              <View key={key} className="flex-1">
+                <TextField
+                  label={label}
+                  unit={unit}
+                  keyboardType={key === 'kcal' ? 'number-pad' : 'decimal-pad'}
+                  maxLength={5}
+                  value={draft[key].text}
+                  placeholder={isUnknown ? undefined : loading(key) ? ESTIMATE_TEXTS.loading : ESTIMATE_TEXTS.placeholder}
+                  loading={loading(key)}
+                  onChange={(t) => setDraft((d) => setNutrient(d, key, t))}
+                />
               </View>
             ))}
           </View>
-          {status ? (
-            <Txt className="mt-2 text-sm text-muted">
-              {status}
+        ))}
+      </View>
+      {warning ? <Txt className="mt-2 text-sm text-muted">{warning}</Txt> : null}
+      {canRedo ? (
+        <Button
+          label={notice === null && !own && redo.every(isBlank) ? ESTIMATE_TEXTS.fillBlanks : ESTIMATE_TEXTS.again}
+          variant="line"
+          className="mt-4 self-start"
+          onPress={() => ask(redo)}
+        />
+      ) : null}
+    </View>
+  );
+
+  const more = <Button label={open ? '접기' : '자세히'} accessibilityState={{ expanded: open }} className="-ml-3 self-start" onPress={() => setOpened(!open)} />;
+  const menu = (
+    <Button
+      label="자주 먹는 메뉴에 넣기"
+      accessibilityRole="switch"
+      accessibilityState={{ checked: toMenu }}
+      variant="line"
+      selected={toMenu}
+      className="self-start"
+      onPress={() => setMenuPick(!toMenu)}
+    />
+  );
+
+  return (
+    <View className="flex-1">
+      <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 16 }} keyboardShouldPersistTaps="handled">
+        <View>
+          <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
+          {found && !progress ? <Txt className="mt-2 font-semibold">{found}</Txt> : null}
+          {help ? (
+            <Txt accessibilityLiveRegion="polite" className={`text-sm text-muted ${found && !progress ? 'mt-1' : 'mt-2'}`}>
+              {help}
             </Txt>
           ) : null}
-          {canRedo ? (
-            <Button
-              label={notice === null && !own && redo.every(isBlank) ? ESTIMATE_TEXTS.fillBlanks : ESTIMATE_TEXTS.again}
-              variant="line"
-              className="mt-2 self-start"
-              onPress={() => ask(redo)}
-            />
-          ) : null}
         </View>
-        <Button
-          label="자주 먹는 메뉴에도 넣기"
-          accessibilityRole="switch"
-          accessibilityState={{ checked: toMenu }}
-          variant="line"
-          selected={toMenu}
-          className="self-start"
-          onPress={() => setToMenu(!toMenu)}
-        />
-        {children}
+        {initial ? (
+          <>
+            {amountFields}
+            {nutrientFields}
+            {more}
+            {open ? menu : null}
+            {open ? children : null}
+          </>
+        ) : (
+          <>
+            {more}
+            {open ? amountFields : null}
+            {open ? nutrientFields : null}
+            {open ? menu : null}
+          </>
+        )}
       </ScrollView>
       <View className="px-6 pt-2">
         <Button label={submitLabel} variant="solid" disabled={!food} onPress={submit} />
