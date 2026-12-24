@@ -10,8 +10,11 @@ import {
   cancelIdleReminder,
   cancelRestCountdown,
   cancelRestEnd,
+  cancelRestWarning,
+  REST_WARNING_MS,
   scheduleIdleReminder,
   scheduleRestEnd,
+  scheduleRestWarning,
   showRestCountdown,
 } from '@/shared/notifications';
 import { describeNext } from '@/widgets/exercise-card';
@@ -48,6 +51,14 @@ export function useWorkoutNotifications(): void {
     const show = restEndsAt !== null && settings.restCountdown;
     (show ? showRestCountdown(restEndsAt, next) : cancelRestCountdown()).catch(report);
   }, [loaded, restEndsAt, next, settings?.restCountdown]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    if (restEndsAt !== null && restEndsAt <= Date.now()) return;
+    // 이미 10초 안으로 들어왔으면 끝날 때만 알린다.
+    const schedule = restEndsAt !== null && restEndsAt - REST_WARNING_MS > Date.now() && settings.restWarning;
+    (schedule ? scheduleRestWarning(restEndsAt, next) : cancelRestWarning()).catch(report);
+  }, [loaded, restEndsAt, next, settings?.restWarning]);
 
   useEffect(() => {
     if (!loaded) return;

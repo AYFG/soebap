@@ -19,6 +19,7 @@ import { openNotificationSettings, useNotificationsBlocked } from '@/shared/noti
 import { Button, Header, Screen, Txt } from '@/shared/ui';
 
 const LABELS: Record<NotificationSetting, string> = {
+  restWarning: '휴식 끝 10초 전 소리',
   restEnd: '휴식 끝의 진동과 소리',
   restCountdown: '잠금화면의 남은 시간',
   idleReminder: '운동 종료 확인',
@@ -99,6 +100,7 @@ export function SettingsPage() {
             <Button label="휴대폰 설정 열기" variant="line" className="mt-3" onPress={openNotificationSettings} />
           </View>
         ) : null}
+        <Txt className="border-b border-line px-6 pb-3 text-sm text-muted">휴식 소리는 음악과 같은 음량으로 나고, 무음이나 진동 모드에서도 납니다.</Txt>
         {settings
           ? NOTIFICATION_SETTINGS.map((key) => (
               <Pressable

@@ -6,8 +6,19 @@ import notifee, {
   TriggerType,
 } from 'react-native-notify-kit';
 
-const CHANNEL = { countdown: 'rest-remaining', restEnd: 'rest-end', idle: 'idle-reminder', restEndOpen: 'rest-end-open', idleOpen: 'idle-reminder-open' } as const;
-const ID = { countdown: 'rest-countdown', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
+/** 휴식 알림의 채널은 plugins/with-rest-sounds.js 가 앱을 켤 때 만든다. 라이브러리로는 소리를 음악과 같은 길로 내보낼 수 없다. */
+const CHANNEL = {
+  countdown: 'rest-remaining',
+  restWarning: 'rest-warning',
+  restEnd: 'rest-end-sound',
+  restEndOpen: 'rest-end-sound-open',
+  idle: 'idle-reminder',
+  idleOpen: 'idle-reminder-open',
+} as const;
+const ID = { countdown: 'rest-countdown', restWarning: 'rest-warning', restEnd: 'rest-end', idle: 'idle-reminder' } as const;
+
+/** 휴식이 끝나기 얼마 전에 미리 알리는지 */
+export const REST_WARNING_MS = 10_000;
 
 const OPEN_APP = { id: 'default' } as const;
 const SMALL_ICON = 'ic_notification';
@@ -25,15 +36,6 @@ export async function setupNotifications(): Promise<void> {
       visibility: AndroidVisibility.PUBLIC,
     },
     {
-      id: CHANNEL.restEnd,
-      name: '휴식 끝',
-      importance: AndroidImportance.HIGH,
-      visibility: AndroidVisibility.PUBLIC,
-      sound: 'default',
-      vibration: true,
-      vibrationPattern: [300, 200, 300, 200],
-    },
-    {
       id: CHANNEL.idle,
       name: '운동 종료 확인',
       importance: AndroidImportance.HIGH,
@@ -41,15 +43,6 @@ export async function setupNotifications(): Promise<void> {
       sound: 'default',
     },
     // 앱을 보고 있을 때는 소리와 진동만 낸다. HIGH 가 아니면 화면 위를 덮지 않는다.
-    {
-      id: CHANNEL.restEndOpen,
-      name: '휴식 끝 (앱을 보고 있을 때)',
-      importance: AndroidImportance.DEFAULT,
-      visibility: AndroidVisibility.PUBLIC,
-      sound: 'default',
-      vibration: true,
-      vibrationPattern: [300, 200, 300, 200],
-    },
     {
       id: CHANNEL.idleOpen,
       name: '운동 종료 확인 (앱을 보고 있을 때)',
@@ -92,6 +85,26 @@ export async function showRestCountdown(endsAt: number, next: string): Promise<v
   });
 }
 
+export async function scheduleRestWarning(endsAt: number, next: string): Promise<void> {
+  await notifee.createTriggerNotification(
+    {
+      id: ID.restWarning,
+      title: `휴식 ${REST_WARNING_MS / 1000}초 남음`,
+      body: next,
+      android: {
+        channelId: CHANNEL.restWarning,
+        smallIcon: SMALL_ICON,
+        category: AndroidCategory.ALARM,
+        visibility: AndroidVisibility.PUBLIC,
+        autoCancel: true,
+        timeoutAfter: REST_WARNING_MS,
+        pressAction: OPEN_APP,
+      },
+    },
+    alarmAt(endsAt - REST_WARNING_MS, AlarmType.SET_ALARM_CLOCK),
+  );
+}
+
 export async function scheduleRestEnd(endsAt: number, next: string, appOpen: boolean): Promise<void> {
   await notifee.createTriggerNotification(
     {
@@ -131,8 +144,8 @@ export async function scheduleIdleReminder(at: number, appOpen: boolean): Promis
   );
 }
 
-export const cancelRestNotifications = () => notifee.cancelAllNotifications([ID.countdown, ID.restEnd]);
 export const cancelRestCountdown = () => notifee.cancelNotification(ID.countdown);
+export const cancelRestWarning = () => notifee.cancelNotification(ID.restWarning);
 export const cancelRestEnd = () => notifee.cancelNotification(ID.restEnd);
 export const cancelIdleReminder = () => notifee.cancelNotification(ID.idle);
 
