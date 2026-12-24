@@ -3,6 +3,7 @@ import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { forgetConnection, getConnection, saveConnection } from '@/entities/server-connection';
 import { describeBasis, estimatedNutrients, foodValues, getMealItem, getEstimate, listEstimates, updateMealItem, wantEstimate, type Food } from '@/entities/meal';
 import { describeWanted, estimateFood, fillEstimates, useFillState } from '@/features/estimate-food';
+import { cellsToFill, estimatedCells, setName, setNutrient, sourceOf, startDraft, toFood } from '@/features/log-meal/model/food-draft';
 import { addFoods, removeFood, saveEditedFood } from '@/features/log-meal/model/log-meal';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -197,4 +198,16 @@ test('무엇을 기준으로 계산했는지 한 줄로 적는다', () => {
   expect(describeBasis('반', { grams: 100, understoodAs: '닭가슴살' })).toBe('닭가슴살로 계산 · 반 약 100g 기준');
   expect(['쌀밥', '두부', 'BLT'].map((understoodAs) => describeBasis('1인분', { grams: null, understoodAs }))).toEqual(['쌀밥으로 계산', '두부로 계산', 'BLT(으)로 계산']);
   expect(describeBasis('200g', { grams: null, understoodAs: null })).toBeNull();
+});
+
+test('추정한 값을 직접 고쳐 저장하면 추정 표시가 빠지고, 다시 열어 이름을 바꿔도 그 값은 남는다', async () => {
+  saveConnection({ url: 'https://soebap.example', token: 't' });
+  const id = addFoods(target, [{ ...food, ...NONE, amount: '1인분' }]).itemIds[0]!;
+  answer = () => reply({ ...VALUES, gramsEstimated: true });
+  await fillEstimates();
+  const open = () => startDraft(getMealItem(id)!, { estimated: estimatedNutrients(getMealItem(id)!, getEstimate(id)), guess: getEstimate(id) });
+  const edited = setNutrient(open(), 'kcal', '99');
+  saveEditedFood(getMealItem(id)!, { food: toFood(edited)!, source: sourceOf(edited), toFill: cellsToFill(edited), estimated: estimatedCells(edited), guess: edited.guess });
+  expect(getEstimate(id)).toMatchObject({ estimated: ['proteinG', 'carbsG', 'fatG'], grams: 210 });
+  expect(toFood(setName(open(), '현미밥'))).toMatchObject({ kcal: 99, proteinG: null });
 });
