@@ -9,6 +9,8 @@ import {
   dayMealsQuery,
   describeMeal,
   describeNutrition,
+  ESTIMATE_TEXTS,
+  estimatesQuery,
   foodValues,
   lastMealQuery,
   MEAL_SLOT_LABELS,
@@ -17,7 +19,6 @@ import {
   slotAt,
   sumFoods,
   unknownNotes,
-  wantedEstimatesQuery,
   wantEstimate,
   type DayMeal,
   type Food,
@@ -64,7 +65,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const { data: pending = [] } = useQuery(pendingPhotosQuery);
   const { data: saved = [] } = useQuery(savedPhotosQuery(day));
 
-  const { data: wanted = [] } = useQuery(wantedEstimatesQuery);
+  const { data: estimates = [] } = useQuery(estimatesQuery);
   const { data: last } = useQuery(lastMealQuery(day, slot));
   /** 방금 다시 기록한 끼니. 두 번 들어가지 않게 단추를 감추고, 감추기 전에 또 누른 것은 ref 로 막는다. */
   const [repeated, setRepeated] = useState<string | null>(null);
@@ -91,9 +92,9 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const unlinked = meal.items.filter((i) => !photos.some((p) => p.itemIds?.includes(i.id)));
 
   /** 값이 비었고 채우는 중이 아닌 음식 */
-  const blank = meal.items.filter((i) => blankNutrients(i).length > 0 && !wanted.some((w) => w.itemId === i.id && w.error === null));
+  const blank = meal.items.filter((i) => blankNutrients(i).length > 0 && !estimates.some((e) => e.itemId === i.id && e.wanted.length > 0 && e.error === null));
   const fillBlanks = () => {
-    for (const i of blank) wantEstimate(i.id, blankNutrients(i));
+    for (const i of blank) wantEstimate(i);
     void fillEstimates();
   };
 
@@ -175,7 +176,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         </View>
         {meal.items.length > 1 && slotTotal ? <Txt className="pt-3 text-sm text-muted">{`${name} 합계 ${slotTotal}`}</Txt> : null}
         {blank.length > 0 ? (
-          <Button label="빈 칼로리와 영양소 계산" accessibilityLabel={`${name}의 빈 칼로리와 영양소 계산`} variant="line" className="mt-3" onPress={fillBlanks} />
+          <Button label={ESTIMATE_TEXTS.fillBlanks} accessibilityLabel={`${name} 음식의 ${ESTIMATE_TEXTS.fillBlanks}`} variant="line" className="mt-3" onPress={fillBlanks} />
         ) : null}
         <Button
           label="음식 추가"
@@ -186,8 +187,8 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
         />
         {meal.items.length > 0 ? (
           <Button
-            label="끼니·시각 바꾸기"
-            accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기`}
+            label="끼니 바꾸기 · 지우기"
+            accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기, 지우기`}
             variant="line"
             className="mt-3"
             onPress={() => router.push({ pathname: '/meals/edit', params: { date: day, slot } })}

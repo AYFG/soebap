@@ -1,10 +1,20 @@
+import { ESTIMATE_TEXTS } from '@/entities/meal';
 import { getConnection, setRevoked } from '@/entities/server-connection';
 import { ApiError, estimateFoods } from '@/shared/api';
 
-export type Estimate = { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null };
+export type Estimate = {
+  kcal: number | null;
+  proteinG: number | null;
+  carbsG: number | null;
+  fatG: number | null;
+  /** 중량을 모르고 물어 서버가 짐작한 전체 중량(g) */
+  grams: number | null;
+  /** 서버가 다르게 알아들은 이름 */
+  understoodAs: string | null;
+};
 export type FoodToEstimate = { name: string; amount: string };
-/** code 는 서버가 준 것이거나 NOT_CONNECTED, NEED_GRAMS, UNKNOWN_FOOD */
-type Failure = { code: string; status: number; retryAfterSeconds: number | null };
+/** code 는 서버가 준 것이거나 NOT_CONNECTED, NEED_GRAMS, UNKNOWN_FOOD, OLD_SERVER */
+export type Failure = { code: string; status: number; retryAfterSeconds: number | null };
 
 const failure = (code: string): Failure => ({ code, status: 0, retryAfterSeconds: null });
 
@@ -25,14 +35,17 @@ export function toQuestion({ name, amount }: FoodToEstimate): Question {
 const times = (value: number | null | undefined, by: number, decimals: 0 | 1, max: number): number | null =>
   value == null ? null : Math.min(max, Number((value * by).toFixed(decimals)));
 
-/** 이름과 양으로 칼로리와 영양소를 추정한다. */
-export async function requestEstimate(asked: FoodToEstimate): Promise<{ estimate: Estimate } | Failure> {
+/**
+ * 이름과 양으로 칼로리와 영양소를 추정한다.
+ * @param refresh 서버가 저장해 둔 값을 쓰지 않고 새로 추정한다
+ */
+export async function requestEstimate(asked: FoodToEstimate, refresh = false): Promise<{ estimate: Estimate } | Failure> {
   const connection = getConnection();
   if (!connection || connection.revoked) return failure('NOT_CONNECTED');
   const { server } = connection;
   const { food, times: by } = toQuestion(asked);
   try {
-    const found = (await estimateFoods(server, { foods: [food] })).foods[0];
+    const found = (await estimateFoods(server, { foods: [refresh ? { ...food, refresh } : food] })).foods[0];
     if (found?.kcal == null) return failure('UNKNOWN_FOOD');
     return {
       estimate: {
@@ -40,47 +53,35 @@ export async function requestEstimate(asked: FoodToEstimate): Promise<{ estimate
         proteinG: times(found.proteinG, by, 1, 999.9),
         carbsG: times(found.carbsG, by, 1, 999.9),
         fatG: times(found.fatG, by, 1, 999.9),
+        grams: food.grams === undefined && found.grams ? Math.round(found.grams * by) : null,
+        understoodAs: found.understoodAs && found.understoodAs !== food.name ? found.understoodAs : null,
       },
     };
   } catch (e) {
     if (!(e instanceof ApiError)) throw e;
-    // 중량 없이 묻는 것을 모르는 옛 서버
+    // 새로 추정하거나 중량 없이 묻는 것을 모르는 옛 서버
+    if (e.status === 400 && refresh) return requestEstimate(asked);
     if (e.status === 400 && food.grams === undefined) return failure('NEED_GRAMS');
+    if (e.status === 404) return failure('OLD_SERVER');
     if (e.code === 'UNAUTHORIZED' && getConnection()?.server.token === server.token) setRevoked();
     return { code: e.code, status: e.status, retryAfterSeconds: e.retryAfterSeconds };
   }
 }
 
-/** 음식을 적는 화면에서 추정한다. 하지 못하면 까닭을 돌려주고 직접 적게 둔다. retry 는 다시 물으면 될 수도 있는지 */
-export async function estimateFood(food: FoodToEstimate): Promise<{ estimate: Estimate } | { notice: string; retry: boolean }> {
-  const result = await requestEstimate(food);
-  return 'estimate' in result ? result : describe(result);
-}
+const reason = (code: string): string => ESTIMATE_TEXTS.failures[code] ?? ESTIMATE_TEXTS.failed;
 
-function describe({ code, status }: Failure): { notice: string; retry: boolean } {
-  if (code === 'NOT_CONNECTED') return { notice: '서버에 연결하면 칼로리와 영양소를 추정해 채웁니다.', retry: false };
-  if (code === 'NEED_GRAMS') return { notice: '중량(g)을 적으면 칼로리와 영양소를 추정해 채웁니다.', retry: false };
-  if (code === 'UNKNOWN_FOOD') return { notice: '무슨 음식인지 몰라 추정하지 못했습니다. 직접 적으세요.', retry: false };
-  if (code === 'ESTIMATE_NOT_CONFIGURED') return { notice: '서버에 Claude API 키가 없어 추정할 수 없습니다. 직접 적으세요.', retry: false };
-  if (code === 'DAILY_LIMIT_REACHED') return { notice: '오늘 추정할 수 있는 횟수를 다 썼습니다. 저장하면 내일 채웁니다.', retry: false };
-  if (code === 'UNAUTHORIZED') return { notice: '서버가 이 휴대폰을 받지 않습니다. 설정에서 다시 연결하세요.', retry: false };
-  if (status === 404) return { notice: '서버를 새 버전으로 올리면 추정할 수 있습니다. 직접 적으세요.', retry: false };
-  if (code === 'ESTIMATE_BUSY') return { notice: '서버가 다른 음식을 추정하고 있습니다. 저장하면 나중에 채웁니다.', retry: true };
-  if (code === 'NETWORK' || code === 'TIMEOUT') return { notice: '서버의 답을 받지 못했습니다. 저장하면 나중에 채웁니다.', retry: true };
-  return { notice: '추정하지 못했습니다. 다시 하거나 직접 적으세요.', retry: true };
+/** 음식을 적는 화면에서 추정한다. 하지 못하면 까닭을 돌려준다. */
+export async function estimateFood(food: FoodToEstimate, refresh = false): Promise<{ estimate: Estimate } | { notice: string }> {
+  const result = await requestEstimate(food, refresh);
+  return 'estimate' in result ? result : { notice: reason(result.code) };
 }
 
 type State = { connected: boolean; running: boolean; paused: string | null };
 
-/** 값을 채우지 못한 음식의 상태를 한 줄로 */
+/** 뒤에서 채우는 음식의 상태를 한 줄로 */
 export function describeWanted(error: string | null, { connected, running, paused }: State): string {
-  if (error === 'NEED_GRAMS') return '중량(g)을 적으면 칼로리를 계산합니다';
-  if (error === 'UNKNOWN_FOOD') return '무슨 음식인지 몰라 계산하지 못함';
-  if (error) return '칼로리를 계산하지 못함';
-  if (!connected) return '서버에 연결하면 칼로리를 계산합니다';
-  if (running) return '칼로리와 영양소 계산하는 중';
-  if (paused === 'DAILY_LIMIT_REACHED') return '오늘 계산 횟수를 다 써서 내일 계산합니다';
-  if (paused === 'ESTIMATE_NOT_CONFIGURED') return '서버에 Claude API 키가 없어 계산할 수 없음';
-  if (paused === 'NETWORK' || paused === 'TIMEOUT') return '서버의 답이 없어 나중에 다시 계산합니다';
-  return paused ? '지금은 계산할 수 없어 나중에 다시 합니다' : '칼로리 계산을 기다리는 중';
+  if (error) return reason(error);
+  if (!connected) return reason('NOT_CONNECTED');
+  if (running) return ESTIMATE_TEXTS.running;
+  return paused ? reason(paused) : ESTIMATE_TEXTS.waiting;
 }

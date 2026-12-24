@@ -1,17 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScrollView, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, useWindowDimensions, View, type TextInput } from 'react-native';
 
-import { amountLabel, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
+import { amountLabel, describeBasis, ESTIMATE_TEXTS, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
-  allowBlanks,
+  asksAgain,
   cellsToFill,
+  cellsToRedo,
   estimatedCells,
   estimatesItself,
   estimateTarget,
   fillEstimate,
-  isEstimated,
   rangeNotice,
   servingChoices,
   setGrams,
@@ -23,32 +23,40 @@ import {
   toFood,
   type Estimate,
   type EstimateTarget,
+  type FoodDraft,
 } from '../model/food-draft';
 
-/** 추정한 값이나, 추정하지 못한 까닭. retry 면 다시 시킬 수 있다. */
-type EstimateResult = { estimate: Estimate } | { notice: string; retry: boolean };
+/** 추정한 값이나, 추정하지 못한 까닭 */
+type EstimateResult = { estimate: Estimate } | { notice: string };
+
+/** 저장할 때 음식과 함께 주는 것. toFill 은 뒤에서 채울 빈 칸, estimated 는 추정한 값인 칸 */
+type SubmitInfo = { toFill: Nutrient[]; estimated: Nutrient[]; guess: FoodDraft['guess'] };
 
 type Props = {
   initial: Food | null;
   /** initial 에서 추정한 값 */
   estimated?: readonly Nutrient[];
+  /** initial 을 무엇을 기준으로 추정했는지 */
+  guess?: FoodDraft['guess'];
+  /** initial 의 빈 칸을 채우는 중이었는지 */
+  filling?: boolean;
   submitLabel: string;
   /** 음식 값 아래에 둘 것 */
   children?: ReactNode;
-  /** 이름과 양으로 칼로리와 영양소를 추정한다. 빼면 직접 적기만 한다. */
-  onEstimate?: (target: EstimateTarget) => Promise<EstimateResult>;
-  /** source 는 추정한 값을 넣었을 때만 준다. estimated 는 저장할 값 가운데 추정한 것, toFill 은 뒤에서 채울 빈 칸 */
-  onSubmit: (food: Food, source: MealItem['source'] | null, estimated: Nutrient[], toFill: Nutrient[]) => void;
+  /** 이름과 양으로 칼로리와 영양소를 추정한다. refresh 면 저장해 둔 값을 쓰지 않는다. */
+  onEstimate: (target: EstimateTarget, refresh: boolean) => Promise<EstimateResult>;
+  /** source 는 이 화면에서 추정한 값을 넣었을 때만 준다. */
+  onSubmit: (food: Food, source: MealItem['source'] | null, info: SubmitInfo) => void;
 };
 
 const FIELDS: { key: Nutrient; label: string; unit: string }[][] = [
   [
-    { key: 'kcal', label: '칼로리 (선택)', unit: 'kcal' },
-    { key: 'proteinG', label: '단백질 (선택)', unit: 'g' },
+    { key: 'kcal', label: '칼로리', unit: 'kcal' },
+    { key: 'proteinG', label: '단백질', unit: 'g' },
   ],
   [
-    { key: 'carbsG', label: '탄수화물 (선택)', unit: 'g' },
-    { key: 'fatG', label: '지방 (선택)', unit: 'g' },
+    { key: 'carbsG', label: '탄수화물', unit: 'g' },
+    { key: 'fatG', label: '지방', unit: 'g' },
   ],
 ];
 
@@ -58,33 +66,51 @@ const SETTLE_MS = 1000;
 const NAME_SETTLE_MS = 1500;
 
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
-export function FoodForm({ initial, estimated = [], submitLabel, children, onEstimate, onSubmit }: Props) {
-  const [draft, setDraft] = useState(() => startDraft(initial));
+export function FoodForm({ initial, estimated, guess, filling, submitLabel, children, onEstimate, onSubmit }: Props) {
+  const [draft, setDraft] = useState(() => startDraft(initial, { estimated, guess, filling }));
   // 글자를 키우면 한 줄에 똑같이 나누는 대신 다음 줄로 넘긴다.
   const { fontScale } = useWindowDimensions();
   const [toMenu, setToMenu] = useState(false);
-  const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate) =>
-    setDraft((d) => fillEstimate(d, target, estimate)),
+  const weight = useRef<ComponentRef<typeof TextInput>>(null);
+  const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate, redo) =>
+    setDraft((d) => fillEstimate(d, target, estimate, redo)),
   );
 
   const food = toFood(draft);
   const servings = servingChoices(initial);
   const serving = draft.gramsText.trim() === '' ? draft.serving : null;
-  const status = rangeNotice(draft) ?? (asking ? '칼로리와 영양소를 추정하는 중. 기다리지 않고 저장해도 됩니다.' : isEstimated(draft) ? '빈 칸을 추정한 값으로 채웠습니다. 다르면 고치세요.' : notice);
+  const wrong = rangeNotice(draft);
+  const isBlank = (key: Nutrient) => draft[key].text.trim() === '';
+  const loading = (key: Nutrient) => asking !== null && (asking.includes(key) || (isBlank(key) && draft[key].by === 'NONE'));
+  /** 이름을 바꿨는데 직접 적은 값이 남아 있으면, 그 값도 바꿀지 묻는다. */
+  const own = asksAgain(draft, initial?.name ?? null);
+  const redo = cellsToRedo(draft, own);
+  const canRedo = !wrong && !asking && estimateTarget(draft) !== null && redo.length > 0 && (own || notice !== null || !estimatesItself(draft));
+  const basis = draft.guess && !asking ? describeBasis(amountLabel(draft.serving), draft.guess) : null;
+  const status = wrong ?? (asking ? ESTIMATE_TEXTS.asking : own ? ESTIMATE_TEXTS.askAgain : notice);
+
+  const correctWeight = () => {
+    if (draft.guess?.grams) setDraft(setGrams(draft, String(draft.guess.grams)));
+    weight.current?.focus();
+  };
 
   const submit = () => {
     if (!food) return;
     if (toMenu) saveFood(food);
-    onSubmit(food, sourceOf(draft), estimatedCells(draft, estimated), cellsToFill(draft));
+    onSubmit(food, sourceOf(draft), { toFill: cellsToFill(draft), estimated: estimatedCells(draft), guess: draft.guess });
   };
 
   return (
     <View className="flex-1">
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
-        <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
+        <View>
+          <TextField label="음식 이름" value={draft.name} autoFocus={!initial} maxLength={100} onChange={(t) => setDraft((d) => setName(d, t))} />
+          <Txt className="mt-2 text-sm text-muted">{ESTIMATE_TEXTS.nameHelp}</Txt>
+        </View>
         <View>
           <TextField
             label="중량 (선택)"
+            inputRef={weight}
             unit="g"
             keyboardType="number-pad"
             maxLength={4}
@@ -106,6 +132,7 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
           </View>
         </View>
         <View>
+          <Txt className="mb-3 text-sm text-muted">{ESTIMATE_TEXTS.blankHelp}</Txt>
           <View className="gap-4">
             {FIELDS.map((row) => (
               <View key={row[0]!.key} className="flex-row gap-6">
@@ -117,6 +144,9 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
                       keyboardType={key === 'kcal' ? 'number-pad' : 'decimal-pad'}
                       maxLength={5}
                       value={draft[key].text}
+                      placeholder={loading(key) ? ESTIMATE_TEXTS.loading : ESTIMATE_TEXTS.placeholder}
+                      loading={loading(key)}
+                      mark={!isBlank(key) && draft[key].by === 'ESTIMATE' ? ESTIMATE_TEXTS.mark : null}
                       onChange={(t) => setDraft((d) => setNutrient(d, key, t))}
                     />
                   </View>
@@ -124,20 +154,23 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
               </View>
             ))}
           </View>
+          {basis ? (
+            <Pressable accessibilityRole="button" onPress={correctWeight} className="mt-3 min-h-[48px] justify-center active:opacity-60">
+              <Txt className="font-semibold">{basis}</Txt>
+              <Txt className="text-sm text-muted">{ESTIMATE_TEXTS.basisHint}</Txt>
+            </Pressable>
+          ) : null}
           {status ? (
             <Txt accessibilityLiveRegion="polite" className="mt-2 text-sm text-muted">
               {status}
             </Txt>
           ) : null}
-          {ask ? (
+          {canRedo ? (
             <Button
-              label="칼로리와 영양소 추정"
+              label={notice === null && !own && redo.every(isBlank) ? ESTIMATE_TEXTS.fillBlanks : ESTIMATE_TEXTS.again}
               variant="line"
               className="mt-2 self-start"
-              onPress={() => {
-                setDraft(allowBlanks);
-                ask();
-              }}
+              onPress={() => ask(redo)}
             />
           ) : null}
         </View>
@@ -163,9 +196,14 @@ export function FoodForm({ initial, estimated = [], submitLabel, children, onEst
  * 입력이 끝나면 한 번만 추정한다. 같은 이름과 양은 다시 시킬 때만 또 묻고, 받아 둔 값이 있으면 그것을 쓴다. 기다리는 동안에도 저장할 수 있다.
  * @param auto 시키지 않아도 추정할지. 아니면 ask 를 부를 때만 한다
  */
-function useEstimate(target: EstimateTarget | null, auto: boolean, onEstimate: Props['onEstimate'], onFill: (target: EstimateTarget, estimate: Estimate) => void) {
-  /** 마지막으로 물은 것. failed 가 없으면 답을 기다리는 중 */
-  const [state, setState] = useState<{ key: string; failed: { notice: string; retry: boolean } | null } | null>(null);
+function useEstimate(
+  target: EstimateTarget | null,
+  auto: boolean,
+  onEstimate: Props['onEstimate'],
+  onFill: (target: EstimateTarget, estimate: Estimate, redo: readonly Nutrient[]) => void,
+) {
+  /** 마지막으로 물은 것. redo 는 값이 있어도 바꿀 칸이고, notice 가 없으면 답을 기다리는 중 */
+  const [state, setState] = useState<{ key: string; redo: readonly Nutrient[]; notice: string | null } | null>(null);
   const latest = useRef({ onEstimate, onFill });
   /** 물은 것과 받은 값. 받지 못했으면 null */
   const asked = useRef(new Map<string, Estimate | null>());
@@ -173,37 +211,39 @@ function useEstimate(target: EstimateTarget | null, auto: boolean, onEstimate: P
     latest.current = { onEstimate, onFill };
   });
 
-  const ask = async (key: string, food: EstimateTarget) => {
+  const ask = async (key: string, food: EstimateTarget, redo: readonly Nutrient[]) => {
     asked.current.set(key, null);
-    setState({ key, failed: null });
-    const result = await latest.current.onEstimate!(food);
+    const mine = { key, redo, notice: null };
+    setState(mine);
+    // 사용자가 다시 시켰으면 저장해 둔 값을 되풀이하지 않는다.
+    const result = await latest.current.onEstimate(food, redo.length > 0);
     if ('estimate' in result) {
       asked.current.set(key, result.estimate);
-      latest.current.onFill(food, result.estimate);
+      latest.current.onFill(food, result.estimate, redo);
     }
-    setState((s) => (s?.key !== key ? s : 'estimate' in result ? null : { key, failed: result }));
+    setState((s) => (s !== mine ? s : 'estimate' in result ? null : { ...mine, notice: result.notice }));
   };
   const askRef = useRef(ask);
 
-  const enabled = !!onEstimate && auto;
   const name = target?.name;
   const amount = target?.amount;
   const key = target ? `${name}|${amount}` : null;
   useEffect(() => {
-    if (!enabled || !key || !name || !amount) return;
+    if (!auto || !key || !name || !amount) return;
     const known = asked.current.get(key);
     if (known === null) return;
     const timer = known
-      ? setTimeout(() => latest.current.onFill({ name, amount }, known), 0)
-      : setTimeout(() => void askRef.current(key, { name, amount }), amount.endsWith('g') ? SETTLE_MS : NAME_SETTLE_MS);
+      ? setTimeout(() => latest.current.onFill({ name, amount }, known, []), 0)
+      : setTimeout(() => void askRef.current(key, { name, amount }, []), amount.endsWith('g') ? SETTLE_MS : NAME_SETTLE_MS);
     return () => clearTimeout(timer);
-  }, [enabled, key, name, amount]);
+  }, [auto, key, name, amount]);
 
   const current = state && state.key === key ? state : null;
-  const canAsk = !!onEstimate && target && key && (current ? current.failed?.retry : !auto);
   return {
-    asking: current !== null && current.failed === null,
-    notice: current?.failed?.notice ?? null,
-    ask: canAsk ? () => void ask(key, target) : null,
+    asking: current && current.notice === null ? current.redo : null,
+    notice: current?.notice ?? null,
+    ask: (redo: readonly Nutrient[]) => {
+      if (key && target) void ask(key, target, redo);
+    },
   };
 }

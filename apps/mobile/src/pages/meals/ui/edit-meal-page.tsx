@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { dayMealsQuery, describeMeal, findMeal, MEAL_SLOT_LABELS, type MealSlot } from '@/entities/meal';
-import { formatTimeInput, MealPlace, moveMeal, parseEatenAt, timeText } from '@/features/log-meal';
+import { formatTimeInput, MealPlace, moveMeal, parseEatenAt, removeMeal, timeText } from '@/features/log-meal';
 import { formatDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo, TextField, Txt } from '@/shared/ui';
 
@@ -37,9 +37,19 @@ export function EditMealPage({ date, slot }: Props) {
     showUndo(moved ? `${MEAL_SLOT_LABELS[from.slot]}, ${to}으로 옮김` : '먹은 시각 고침', undo);
   };
 
+  const remove = () => {
+    const undo = removeMeal(from);
+    router.back();
+    showUndo(`${MEAL_SLOT_LABELS[from.slot]} 식단 지움`, undo);
+  };
+
   return (
     <Screen>
-      <Header title={`${from.date === today ? '' : `${formatDate(from.date)} `}${MEAL_SLOT_LABELS[from.slot]} 고치기`} onBack={() => router.back()} />
+      <Header
+        title={`${from.date === today ? '' : `${formatDate(from.date)} `}${MEAL_SLOT_LABELS[from.slot]} 고치기`}
+        onBack={() => router.back()}
+        right={<Button label="모두 지우기" onPress={remove} />}
+      />
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
         <Txt className="text-lg font-semibold">{meal ? describeMeal(meal) : ''}</Txt>
         <MealPlace value={place} today={today} onChange={setPlace} />

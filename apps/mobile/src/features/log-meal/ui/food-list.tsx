@@ -36,7 +36,7 @@ export function FoodList<T extends Food>({ foods, estimated, note, onEdit, onRem
           <Button label="빼기" accessibilityLabel={`${f.name} 빼기`} onPress={() => onRemove(i)} />
         </View>
       ))}
-      {estimated ? <Txt className="pt-3 text-sm text-muted">칼로리와 영양소는 추정한 값입니다.</Txt> : null}
+      {estimated ? <Txt className="pt-3 text-sm text-muted">칼로리와 영양소는 AI가 추정한 값입니다.</Txt> : null}
       <Button label="음식 추가" variant="line" className="mt-3" onPress={() => onEdit('new')} />
     </View>
   );

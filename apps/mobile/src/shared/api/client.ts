@@ -87,7 +87,7 @@ export const uploadChanges = ({ url, token }: Server, changes: SyncRecord[]): Pr
 export const analyzeMealPhoto = ({ url, token }: Server, jpeg: Uint8Array<ArrayBuffer>): Promise<Schemas['MealAnalysis']> =>
   request(`${url}/api/v1/meal-analyses`, { method: 'POST', token, jpeg, timeoutMs: ANALYSIS_TIMEOUT_MS });
 
-export const estimateFoods = ({ url, token }: Server, body: { foods: { name: string; grams?: number }[] }): Promise<Schemas['FoodEstimates']> =>
+export const estimateFoods = ({ url, token }: Server, body: { foods: { name: string; grams?: number; refresh?: boolean }[] }): Promise<{ foods: (Omit<Schemas['EstimatedFood'], 'grams'> & { grams?: number | null; understoodAs?: string | null })[] }> =>
   request(`${url}/api/v1/food-estimates`, { method: 'POST', token, body, timeoutMs: ESTIMATE_TIMEOUT_MS });
 
 export const askQuestion = ({ url, token }: Server, body: Schemas['AskQuestion']): Promise<Schemas['Question']> =>

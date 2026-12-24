@@ -10,7 +10,7 @@ import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { removeBodyWeight, saveBodyWeight } from '@/features/log-body-weight/model/log-body-weight';
 import { addFoods, editFood, recordFoods, removeFood } from '@/features/log-meal/model/log-meal';
 import { moveFood } from '@/features/log-meal/model/move-food';
-import { moveMeal } from '@/features/log-meal/model/move-meal';
+import { moveMeal, removeMeal } from '@/features/log-meal/model/move-meal';
 import { applyHabitualSkips, setHabitualSkip, skipMeal } from '@/features/skip-meal';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
@@ -286,4 +286,13 @@ test('자리를 두고 먹은 시각만 고치거나 비운다', () => {
   expect(findMeal(DAY, 'LUNCH')?.eatenAt).toBe(5);
   moveMeal(at, at, null);
   expect(findMeal(DAY, 'LUNCH')?.eatenAt).toBeNull();
+});
+
+test('끼니를 통째로 지우면 기록이 없는 것으로 돌아가고, 되돌리면 모두 돌아온다', () => {
+  recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: 5 }, [rice, { ...rice, name: '우유' }]);
+  recordFoods({ date: DAY, slot: 'DINNER', eatenAt: 6 }, [rice]);
+  const undo = removeMeal({ date: DAY, slot: 'LUNCH' });
+  expect([meal('LUNCH').status, meal('LUNCH').items, meal('DINNER').items.length]).toEqual(['NONE', [], 1]);
+  undo();
+  expect([meal('LUNCH').status, meal('LUNCH').items.map((i) => i.name), findMeal(DAY, 'LUNCH')?.eatenAt]).toEqual(['EATEN', ['김밥', '우유'], 5]);
 });

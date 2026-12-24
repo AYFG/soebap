@@ -157,13 +157,12 @@ test('직접 말한 값에는 추정 표시를 붙이지 않고, 칼로리와 �
 });
 
 test('제안을 고치면 직접 적은 칸은 추정한 값에서 빠지고, 다시 추정한 칸은 들어간다', () => {
-  const draft = startDraft({ name: '빵', amount: '100g', kcal: 200, proteinG: 5, carbsG: null, fatG: 3 });
-  const before = ['proteinG', 'fatG'] as const;
-  expect(estimatedCells(draft, before)).toEqual(['proteinG', 'fatG']);
-  expect(estimatedCells(setGrams(draft, '200'), before)).toEqual(['proteinG', 'fatG']);
-  expect(estimatedCells(setNutrient(draft, 'proteinG', '7'), before)).toEqual(['fatG']);
-  const filled = fillEstimate(draft, { name: '빵', amount: '100g' }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1 });
-  expect(estimatedCells(filled, before)).toEqual(['proteinG', 'carbsG', 'fatG']);
+  const draft = startDraft({ name: '빵', amount: '100g', kcal: 200, proteinG: 5, carbsG: null, fatG: 3 }, { estimated: ['proteinG', 'fatG'] });
+  expect(estimatedCells(draft)).toEqual(['proteinG', 'fatG']);
+  expect(estimatedCells(setGrams(draft, '200'))).toEqual(['proteinG', 'fatG']);
+  expect(estimatedCells(setNutrient(draft, 'proteinG', '7'))).toEqual(['fatG']);
+  const filled = fillEstimate(draft, { name: '빵', amount: '100g' }, { kcal: 1, proteinG: 1, carbsG: 40, fatG: 1, grams: null, understoodAs: null });
+  expect(estimatedCells(filled)).toEqual(['proteinG', 'carbsG', 'fatG']);
 });
 
 test('같은 끼니가 두 줄인 날에도 바꾼 것을 되돌리면 원래 음식이 돌아온다', async () => {

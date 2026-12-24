@@ -1,13 +1,15 @@
 export {
   blankNutrients,
-  dropEstimate,
-  failEstimate,
-  listWantedEstimates,
+  estimatedNutrients,
+  estimatesQuery,
+  getEstimate,
+  listEstimates,
   nextWantedEstimate,
+  setEstimate,
   wantEstimate,
-  wantedEstimatesQuery,
-  type WantedEstimate,
+  type FoodEstimate,
 } from './api/estimates';
+export { describeBasis, ESTIMATE_TEXTS } from './config/estimate-texts';
 export {
   createMeal,
   createMealItem,
@@ -40,6 +42,7 @@ export {
   MEAL_SLOTS,
   missingSlots,
   NUTRIENTS,
+  servings,
   slotAt,
   sumFoods,
   unknownNotes,

@@ -2,15 +2,18 @@ import {
   blankNutrients,
   createMeal,
   createMealItem,
+  estimatedNutrients,
   findMeal,
   foodValues,
+  getEstimate,
   getMealItem,
   listMealItems,
   NUTRIENTS,
   updateMeal,
   updateMealItem,
-  wantEstimate,
+  setEstimate,
   type Food,
+  type FoodEstimate,
   type MealItem,
   type MealSlot,
   type Nutrient,
@@ -22,7 +25,10 @@ type Target = { date: string; slot: MealSlot; /** 먹은 시각. 모르면 null 
 type NewFood = Food & {
   source?: MealItem['source'];
   /** 뒤에서 추정해 채울 칸. 빼면 칼로리나 단백질을 모를 때 빈 칸을 모두 채운다. */
-  toFill?: readonly Nutrient[];
+  toFill?: Nutrient[];
+  /** 추정한 값인 칸 */
+  estimated?: Nutrient[];
+  guess?: Pick<FoodEstimate, 'grams' | 'understoodAs'> | null;
 };
 
 /** 끼니에 음식을 더하고, 되돌리는 함수를 돌려준다. '안 먹음'이었으면 먹은 것으로 바꾼다. */
@@ -34,9 +40,13 @@ export function addFoods({ date, slot, eatenAt }: Target, foods: readonly NewFoo
     const before = findMeal(date, slot);
     const mealId = before?.id ?? createMeal({ date, slot, status: 'EATEN', eatenAt });
     if (before?.status === 'SKIPPED') updateMeal(mealId, { status: 'EATEN', eatenAt });
-    const itemIds = foods.map(({ toFill, ...f }) => {
+    const itemIds = foods.map(({ toFill, estimated, guess, ...f }) => {
       const id = createMealItem(mealId, f);
-      wantEstimate(id, toFill ?? (f.kcal === null || f.proteinG === null ? blankNutrients(f) : []));
+      setEstimate(id, {
+        wanted: toFill ?? (f.kcal === null || f.proteinG === null ? blankNutrients(f) : []),
+        estimated: estimated ?? estimatedNutrients({ source: 'MANUAL', ...f }, null),
+        ...guess,
+      });
       return id;
     });
     const undo = () =>
@@ -73,14 +83,6 @@ export function editedSource(before: Food & Pick<MealItem, 'source'>, food: Food
   return isSame(food, before) || before.source !== 'AI' ? before.source : 'AI_EDITED';
 }
 
-/** 고치는 화면을 연 사이 뒤에서 채운 값은, 이름과 양이 그대로면 빈 칸으로 덮지 않는다. */
-export function keepFilled(opened: Food, food: Food, now: Food | null): Food {
-  if (!now || now.name !== food.name || now.amount !== food.amount) return food;
-  const next = { ...food };
-  for (const key of NUTRIENTS) if (opened[key] === null) next[key] ??= now[key];
-  return next;
-}
-
 /** estimated 는 이번에 추정한 값을 넣었을 때의 출처 */
 export function editFood(itemId: string, food: Food, estimated: MealItem['source'] | null = null): () => void {
   const before = getMealItem(itemId);
@@ -91,3 +93,29 @@ export function editFood(itemId: string, food: Food, estimated: MealItem['source
   return () => updateMealItem(itemId, { ...foodValues(before), source: before.source });
 }
 
+
+type Edited = { food: Food; source: MealItem['source'] | null } & Required<Pick<NewFood, 'toFill' | 'estimated' | 'guess'>>;
+
+/**
+ * 고치는 화면에서 저장한다. 연 사이 뒤에서 채운 값은, 이름과 양이 그대로면 빈 칸으로 덮지 않는다.
+ * @param opened 화면을 열 때의 음식
+ */
+export function saveEditedFood(opened: MealItem, { food, source, toFill, estimated, guess }: Edited): () => void {
+  return transact(() => {
+    const now = getMealItem(opened.id) ?? opened;
+    const before = getEstimate(opened.id);
+    const same = now.name === food.name && now.amount === food.amount;
+    const kept = same ? NUTRIENTS.filter((key) => opened[key] === null && food[key] === null && now[key] !== null) : [];
+    const next = { ...food, ...Object.fromEntries(kept.map((key) => [key, now[key]])) };
+    const undoEdit = editFood(opened.id, next, source);
+    // 고치지 않은 음식은 채우던 것을 이어서 채운다.
+    const wanted = (toFill.length > 0 || !same ? toFill : (before?.wanted ?? [])).filter((key) => next[key] === null);
+    const basis = guess ?? (kept.length > 0 && before ? { grams: before.grams, understoodAs: before.understoodAs } : null);
+    setEstimate(opened.id, { wanted, error: same && toFill.length === 0 ? (before?.error ?? null) : null, estimated: [...estimated, ...kept], ...basis });
+    return () =>
+      transact(() => {
+        undoEdit();
+        setEstimate(opened.id, before);
+      });
+  });
+}

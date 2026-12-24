@@ -1,6 +1,8 @@
 import { schema } from '@/shared/db';
 import { formatVolume } from '@/shared/lib';
 
+import { ESTIMATE_TEXTS } from '../config/estimate-texts';
+
 export type Meal = typeof schema.nutritionMeal.$inferSelect;
 export type MealItem = typeof schema.nutritionMealItem.$inferSelect;
 export type SavedFood = typeof schema.nutritionSavedFood.$inferSelect;
@@ -66,7 +68,7 @@ export const FOOD_AMOUNTS = ['0.5인분', '1인분', '1.5인분', '2인분'] as 
 export const amountLabel = (amount: string): string => (amount === '0.5인분' ? '반' : amount);
 
 /** '1공기', '약 150g'처럼 적은 양은 그 양을 1인분으로 본다. */
-const servings = (amount: string): number => {
+export const servings = (amount: string): number => {
   const m = /^(\d+(?:\.\d+)?)인분$/.exec(amount);
   return (m && Number(m[1])) || 1;
 };
@@ -97,5 +99,6 @@ export function describeMeal(meal: DayMeal): string {
   if (meal.status === 'NONE') return '기록 없음';
   if (meal.status === 'SKIPPED') return '안 먹음';
   const { kcal } = sumFoods(meal.items);
-  return meal.items.map((i) => i.name).join(', ') + (kcal ? ` · ${formatVolume(kcal)}kcal` : '');
+  const estimated = meal.items.some((i) => i.source === 'AI' && i.kcal !== null);
+  return meal.items.map((i) => i.name).join(', ') + (kcal ? ` · ${formatVolume(kcal)}kcal${estimated ? ` (${ESTIMATE_TEXTS.mark})` : ''}` : '');
 }

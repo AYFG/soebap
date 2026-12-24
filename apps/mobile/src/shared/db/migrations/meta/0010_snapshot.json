@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1ccda854-be6e-48c4-ad20-2321b090763b",
+  "id": "4d47fba7-7ef8-4bf0-a269-80bdd0bf1a81",
   "prevId": "9b0799ff-2212-4f6e-97b0-8e836d0eca4b",
   "tables": {
     "body_goal": {
@@ -188,8 +188,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "nutrients": {
-          "name": "nutrients",
+        "wanted": {
+          "name": "wanted",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -197,6 +197,27 @@
         },
         "error": {
           "name": "error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "estimated": {
+          "name": "estimated",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "grams": {
+          "name": "grams",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "understood_as": {
+          "name": "understood_as",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

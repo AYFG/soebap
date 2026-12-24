@@ -54,7 +54,7 @@ export function SuggestionPage({ question: questionId, index: rawIndex }: { ques
           estimated={original ? estimatedOf(original) : []}
           onEstimate={estimateFood}
           submitLabel={original ? '고치기' : '추가'}
-          onSubmit={(food, source, stillEstimated) => {
+          onSubmit={(food, source, { estimated: stillEstimated }) => {
             if (original) {
               const amountGuessed = original.amountGuessed && food.amount === original.amount;
               change(foods.map((f) => (f === original ? { ...food, source: editedSource(original, food, source), amountGuessed, estimated: stillEstimated } : f)));

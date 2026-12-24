@@ -31,7 +31,7 @@ export function SuggestionCard({ target, suggestion }: { target: SuggestionRef; 
         </View>
       ))}
       {foods.length > 1 ? <Txt className="mt-3 text-sm text-muted">{`합계 ${describeNutrition(sumFoods(foods)) || '모름'}`}</Txt> : null}
-      {estimated.all ? <Txt className="mt-1 text-sm text-muted">칼로리와 영양소는 추정한 값입니다.</Txt> : null}
+      {estimated.all ? <Txt className="mt-1 text-sm text-muted">칼로리와 영양소는 AI가 추정한 값입니다.</Txt> : null}
       {state === null ? (
         <>
           {slot === null ? (

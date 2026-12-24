@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { BackHandler, Image, ScrollView, View } from 'react-native';
 
+import { estimatedNutrients } from '@/entities/meal';
 import { pendingPhotosQuery, photoFoods, updatePhoto, type PhotoFood } from '@/entities/meal-photo';
 import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
@@ -56,6 +57,7 @@ export function MealPhotoPage({ id }: { id: string }) {
         <Header title={original ? '음식 고치기' : '음식 추가'} onBack={() => setEditing(null)} />
         <FoodForm
           initial={original}
+          estimated={original ? estimatedNutrients(original, null) : []}
           onEstimate={estimateFood}
           submitLabel={original ? '고치기' : '추가'}
           onSubmit={(food, estimated) => {

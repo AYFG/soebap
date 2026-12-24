@@ -242,13 +242,21 @@ export const localMealPhoto = sqliteTable('local_meal_photo', {
   analysisError: text('analysis_error'),
 });
 
-/** 값을 비운 채 저장해, 뒤에서 칼로리와 영양소를 추정해 채울 음식. 채우면 지운다. */
+type NutrientKey = 'kcal' | 'proteinG' | 'carbsG' | 'fatG';
+
+/** 음식마다 추정에 관해 적어 두는 것. 추정한 적도 할 것도 없는 음식에는 없다. */
 export const localFoodEstimate = sqliteTable('local_food_estimate', {
   itemId: text('item_id').primaryKey(),
-  /** 채울 칸. 사용자가 일부러 비운 칸은 빠진다. */
-  nutrients: text('nutrients', { mode: 'json' }).$type<('kcal' | 'proteinG' | 'carbsG' | 'fatG')[]>().notNull(),
+  /** 뒤에서 추정해 채울 칸. 다 채웠으면 빈 배열 */
+  wanted: text('wanted', { mode: 'json' }).$type<NutrientKey[]>().notNull(),
   /** 추정하지 못한 까닭. 있으면 사용자가 다시 시킬 때까지 묻지 않는다. */
   error: text('error'),
+  /** 값이 추정한 그대로인 칸. 직접 고치면 빠진다. */
+  estimated: text('estimated', { mode: 'json' }).$type<NutrientKey[]>().notNull(),
+  /** 중량을 적지 않아 서버가 짐작한 전체 중량(g) */
+  grams: integer('grams'),
+  /** 서버가 다르게 알아들은 이름 */
+  understoodAs: text('understood_as'),
 });
 
 /** 서버가 거절한 기록. 받아들여지면 지운다. */

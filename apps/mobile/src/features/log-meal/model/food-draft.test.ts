@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest';
 
-import { allowBlanks, cellsToFill, estimatesItself, estimateTarget, fillEstimate, isEstimated, setGrams, setName, setNutrient, setServing, sourceOf, startDraft, toFood } from './food-draft';
+import { asksAgain, cellsToFill, cellsToRedo, estimatedCells, estimatesItself, estimateTarget, fillEstimate, setGrams, setName, setNutrient, setServing, sourceOf, startDraft, toFood } from './food-draft';
 
 const typed = (name: string, grams: string) => setGrams(setName(startDraft(null), name), grams);
-const ESTIMATE = { kcal: 300, proteinG: 6.4, carbsG: 66, fatG: 1.2 };
+const ESTIMATE = { kcal: 300, proteinG: 6.4, carbsG: 66, fatG: 1.2, grams: null, understoodAs: null };
 const target = { name: '현미밥', amount: '200g' };
 const filled = () => fillEstimate(typed('현미밥', '200'), target, ESTIMATE);
 
@@ -19,7 +19,7 @@ test('이름과 빈 칸이 있을 때만 추정하고, 중량이 없으면 인�
   expect(estimateTarget(typed('현미밥', ''))).toEqual({ name: '현미밥', amount: '1인분' });
   expect(estimateTarget(typed('현미밥', '0'))).toBeNull();
   expect(estimateTarget(typed(' 현미밥 ', '200'))).toEqual(target);
-  expect(estimateTarget(filled())).toBeNull();
+  expect([estimatesItself(typed('현미밥', '')), estimatesItself(filled())]).toEqual([true, false]);
 });
 
 test('추정한 값은 빈 칸에만 넣고, 직접 적은 값은 덮어쓰지 않는다', () => {
@@ -30,8 +30,8 @@ test('추정한 값은 빈 칸에만 넣고, 직접 적은 값은 덮어쓰지 �
 });
 
 test('늦게 온 추정은 이름이나 중량이 바뀌었으면 버린다', () => {
-  expect(isEstimated(fillEstimate(typed('현미밥', '300'), target, ESTIMATE))).toBe(false);
-  expect(isEstimated(fillEstimate(typed('쌀밥', '200'), target, ESTIMATE))).toBe(false);
+  expect(estimatedCells(fillEstimate(typed('현미밥', '300'), target, ESTIMATE))).toEqual([]);
+  expect(estimatedCells(fillEstimate(typed('쌀밥', '200'), target, ESTIMATE))).toEqual([]);
 });
 
 test('중량을 바꾸면 추정한 값도 비례해 바뀌고, 이름을 바꾸면 비우고 다시 추정한다', () => {
@@ -46,7 +46,7 @@ test('중량을 바꾸면 추정한 값도 비례해 바뀌고, 이름을 바꾸
 test('저장한 음식은 다시 추정하지 않고, 중량을 바꾸면 비례해 바꾼다', () => {
   const saved = startDraft({ name: '두부', amount: '약 150g', kcal: 180, proteinG: 13, carbsG: 8, fatG: 10 });
   expect(toFood(saved)?.amount).toBe('약 150g');
-  expect(estimateTarget(setName(saved, '두부조림'))).toBeNull();
+  expect(estimatesItself(setName(saved, '두부조림'))).toBe(false);
   expect(toFood(setGrams(saved, '300'))).toEqual({ name: '두부', amount: '300g', kcal: 360, proteinG: 26, carbsG: 16, fatG: 20 });
   expect(toFood(setGrams(startDraft({ name: '밥', amount: '1공기', kcal: 300, proteinG: 6, carbsG: 65, fatG: 1 }), '210'))).toMatchObject({ amount: '210g', kcal: 300 });
 });
@@ -54,7 +54,7 @@ test('저장한 음식은 다시 추정하지 않고, 중량을 바꾸면 비례
 test('탄수화물과 지방이 없던 때의 기록은 열거나 고쳐도 저절로 추정하지 않고, 시키면 그 칸만 채운다', () => {
   const old = startDraft({ name: '현미밥', amount: '200g', kcal: 280, proteinG: 6, carbsG: null, fatG: null });
   expect([estimatesItself(old), estimatesItself(setGrams(old, '100')), estimateTarget(old)]).toEqual([false, false, target]);
-  const asked = fillEstimate(allowBlanks(old), target, ESTIMATE);
+  const asked = fillEstimate(old, target, ESTIMATE, cellsToRedo(old, false));
   expect(toFood(asked)).toEqual({ name: '현미밥', amount: '200g', kcal: 280, proteinG: 6, carbsG: 66, fatG: 1.2 });
   expect(sourceOf(asked)).toBeNull();
   const empty = startDraft({ name: '현미밥', amount: '200g', kcal: null, proteinG: null, carbsG: null, fatG: null });
@@ -65,11 +65,11 @@ test('추정한 값을 지우면 비운 채로 두고, 시킬 때만 다시 채�
   const cleared = setNutrient(filled(), 'kcal', '');
   expect([toFood(cleared)?.kcal, estimatesItself(cleared), toFood(fillEstimate(cleared, target, ESTIMATE))?.kcal]).toEqual([null, false, null]);
   expect(toFood(setGrams(cleared, '100'))).toMatchObject({ kcal: null, proteinG: 3.2 });
-  expect(toFood(fillEstimate(allowBlanks(cleared), target, ESTIMATE))?.kcal).toBe(300);
+  expect(toFood(fillEstimate(cleared, target, ESTIMATE, cellsToRedo(cleared, false)))?.kcal).toBe(300);
 });
 
 test('기록할 수 있는 범위를 넘는 추정은 최댓값으로 둔다', () => {
-  const huge = fillEstimate(typed('설탕', '9999'), { name: '설탕', amount: '9999g' }, { kcal: 39_996, proteinG: 0, carbsG: 9999, fatG: 0 });
+  const huge = fillEstimate(typed('설탕', '9999'), { name: '설탕', amount: '9999g' }, { ...ESTIMATE, kcal: 39_996, proteinG: 0, carbsG: 9999, fatG: 0 });
   expect(toFood(huge)).toMatchObject({ kcal: 20_000, carbsG: 999.9, fatG: 0 });
 });
 
@@ -88,4 +88,34 @@ test('기다리지 않고 저장하면 빈 칸을 뒤에서 채우고, 일부러
   expect(cellsToFill(setNutrient(typed('현미밥', ''), 'kcal', '280'))).toEqual(['proteinG', 'carbsG', 'fatG']);
   expect([cellsToFill(filled()), cellsToFill(setNutrient(filled(), 'kcal', ''))]).toEqual([[], []]);
   expect(cellsToFill(startDraft({ name: '현미밥', amount: '200g', kcal: null, proteinG: null, carbsG: null, fatG: null }))).toEqual([]);
+});
+
+test('짐작한 중량을 알면 그 중량으로 고쳐 적을 때 비례해 바꾼다', () => {
+  const guessed = { ...ESTIMATE, grams: 200, understoodAs: '현미밥' };
+  const draft = fillEstimate(setName(startDraft(null), '혐미밥'), { name: '혐미밥', amount: '1인분' }, guessed);
+  expect(draft.guess).toEqual({ grams: 200, understoodAs: '현미밥' });
+  expect(setServing(draft, '2인분').guess?.grams).toBe(400);
+  expect(toFood(setGrams(setServing(draft, '2인분'), '100'))).toMatchObject({ amount: '100g', kcal: 150 });
+  const weighed = setGrams(draft, '300');
+  expect([toFood(weighed), weighed.guess]).toEqual([{ name: '혐미밥', amount: '300g', kcal: 450, proteinG: 9.6, carbsG: 99, fatG: 1.8 }, { grams: null, understoodAs: '현미밥' }]);
+  expect(setName(draft, '현미밥').guess).toBeNull();
+});
+
+test('저장한 음식의 이름을 고치면 추정한 칸은 다시 추정하고, 직접 적은 칸은 두고 묻는다', () => {
+  const food = { name: '닭가슴쌀', amount: '200g', kcal: 500, proteinG: 6, carbsG: 66, fatG: 1.2 };
+  const all = setName(startDraft(food, { estimated: ['kcal', 'proteinG', 'carbsG', 'fatG'] }), '현미밥');
+  expect([toFood(all)?.kcal, estimatesItself(all), asksAgain(all, food.name)]).toEqual([null, true, false]);
+  const some = setName(startDraft(food, { estimated: ['proteinG', 'carbsG', 'fatG'] }), '현미밥');
+  const refilled = fillEstimate(some, target, { ...ESTIMATE, proteinG: 7 });
+  expect(toFood(refilled)).toMatchObject({ kcal: 500, proteinG: 7 });
+  expect([asksAgain(refilled, food.name), asksAgain(startDraft(food), food.name), asksAgain(refilled, null)]).toEqual([true, false, false]);
+  // 다시 계산하겠다고 하면 직접 적은 칸도 바꾼다.
+  const redone = fillEstimate(refilled, target, ESTIMATE, cellsToRedo(refilled, true));
+  expect([toFood(redone)?.kcal, estimatedCells(redone).length, asksAgain(redone, food.name)]).toEqual([300, 4, false]);
+});
+
+test('다시 계산은 추정한 칸만 바꾸고 직접 고친 칸은 두며, 고친 칸은 추정 표시가 빠진다', () => {
+  const draft = setNutrient(filled(), 'kcal', '280');
+  expect([estimatedCells(draft), cellsToRedo(draft, false)]).toEqual([['proteinG', 'carbsG', 'fatG'], ['proteinG', 'carbsG', 'fatG']]);
+  expect(toFood(fillEstimate(draft, target, { ...ESTIMATE, proteinG: 9 }, cellsToRedo(draft, false)))).toMatchObject({ kcal: 280, proteinG: 9 });
 });
