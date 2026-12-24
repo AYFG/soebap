@@ -1,9 +1,11 @@
 import { queryOptions } from '@tanstack/react-query';
 import { and, asc, desc, eq, lt, sql } from 'drizzle-orm';
 
-import { db, insertRow, schema, updateRow } from '@/shared/db';
+import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
 
 import { foodValues, MEAL_SLOTS, type DayMeal, type Food, type Meal, type MealItem, type MealSlot, type SavedFood } from '../model/meal';
+
+import { setEstimate, type FoodEstimate } from './estimates';
 
 const { nutritionMeal, nutritionMealItem, nutritionSavedFood } = schema;
 export const MEAL_TABLES = ['nutrition_meal', 'nutrition_meal_item'];
@@ -100,12 +102,28 @@ export function listSavedFoods(): SavedFood[] {
     .all();
 }
 
-/** 같은 이름이 있으면 그 메뉴의 양과 칼로리를 바꾼다. */
-export function saveFood(food: Food): void {
+/**
+ * 같은 이름이 있으면 그 메뉴의 양과 칼로리를 바꾼다.
+ * @param estimate 추정한 값인 칸과 뒤에서 채울 칸. 메뉴에는 출처를 적는 칸이 없어 따로 적어 둔다.
+ */
+export function saveFood(food: Food, estimate: Partial<Omit<FoodEstimate, 'itemId'>> | null = null): void {
   const { name, ...values } = foodValues(food);
-  const existing = listSavedFoods().find((f) => f.name === name);
-  if (existing) updateRow(nutritionSavedFood, existing.id, values);
-  else insertRow(nutritionSavedFood, { name, ...values });
+  transact(() => {
+    const existing = listSavedFoods().find((f) => f.name === name);
+    if (existing) updateRow(nutritionSavedFood, existing.id, values);
+    setEstimate(existing?.id ?? insertRow(nutritionSavedFood, { name, ...values }), estimate);
+  });
+}
+
+export const getSavedFood = (id: string): SavedFood | null => db.select().from(nutritionSavedFood).where(eq(nutritionSavedFood.id, id)).get() ?? null;
+
+export const updateSavedFood = (id: string, values: Partial<Food>): void => updateRow(nutritionSavedFood, id, values);
+
+/** 같은 양과 값으로 가장 최근에 기록한 음식 */
+export function findSameItem(food: Food): MealItem | null {
+  const { name, amount, kcal, proteinG, carbsG, fatG } = nutritionMealItem;
+  const same = [eq(name, food.name), eq(amount, food.amount), sql`${kcal} is ${food.kcal}`, sql`${proteinG} is ${food.proteinG}`, sql`${carbsG} is ${food.carbsG}`, sql`${fatG} is ${food.fatG}`];
+  return db.select().from(nutritionMealItem).where(and(eq(nutritionMealItem.deleted, false), ...same)).orderBy(desc(nutritionMealItem.id)).limit(1).get() ?? null;
 }
 
 export function setSavedFoodDeleted(id: string, deleted: boolean): void {

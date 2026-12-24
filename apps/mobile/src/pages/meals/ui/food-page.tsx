@@ -2,11 +2,13 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { estimatedNutrients, getEstimate, getMeal, getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
+import { eatenAtFor, estimatedNutrients, getEstimate, getMeal, getMealItem, MEAL_SLOT_LABELS, slotAt, type MealSlot } from '@/entities/meal';
 import { estimateFood } from '@/features/estimate-food';
 import { FoodForm, MealPlace, moveFood, recordFoods, removeFood, saveEditedFood, SlotPicker } from '@/features/log-meal';
 import { formatDate, localDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
+
+import { showMeal } from '../lib/show-meal';
 
 type Props = {
   /** 고칠 음식. 빼면 새로 적는다. */
@@ -30,8 +32,10 @@ export function FoodPage({ id, date, slot }: Props) {
   const day = date ?? localDate(opened);
   const [target, setTarget] = useState(() => slot ?? slotAt(opened));
 
-  const leave = (message: string, undo: () => void) => {
-    router.back();
+  /** to 는 처음과 다른 끼니에 적었을 때 보여줄 끼니 */
+  const leave = (message: string, undo: () => void, to?: { date: string; slot: MealSlot }) => {
+    if (to) showMeal(router, to);
+    else router.back();
     showUndo(message, undo);
   };
 
@@ -52,6 +56,7 @@ export function FoodPage({ id, date, slot }: Props) {
         estimated={original ? estimatedNutrients(original, estimate) : []}
         guess={estimate}
         filling={!!estimate && estimate.wanted.length > 0 && estimate.error === null}
+        unknown={estimate?.error === 'UNKNOWN_FOOD'}
         onEstimate={estimateFood}
         submitLabel={original ? '저장' : '추가'}
         onSubmit={(food, source, info) => {
@@ -60,13 +65,14 @@ export function FoodPage({ id, date, slot }: Props) {
             if (!place || !from || (place.date === from.date && place.slot === from.slot)) return leave(`${food.name} 고침`, undoEdit);
             const undoMove = moveFood(original.id, place);
             const to = `${place.date === from.date ? '' : `${formatDate(place.date)} `}${MEAL_SLOT_LABELS[place.slot]}`;
-            return leave(`${food.name}, ${to}으로 옮김`, () => {
+            const undo = () => {
               undoMove();
               undoEdit();
-            });
+            };
+            return leave(`${food.name}, ${to}으로 옮김`, undo, place);
           }
-          const eatenAt = day === localDate(Date.now()) ? Date.now() : null;
-          leave(`${MEAL_SLOT_LABELS[target]}에 ${food.name} 기록함`, recordFoods({ date: day, slot: target, eatenAt }, [{ ...food, source: source ?? 'MANUAL', ...info }]));
+          const undo = recordFoods({ date: day, slot: target, eatenAt: eatenAtFor(day, target) }, [{ ...food, source: source ?? 'MANUAL', ...info }]);
+          leave(`${MEAL_SLOT_LABELS[target]}에 ${food.name} 기록함`, undo, target === slot ? undefined : { date: day, slot: target });
         }}
       >
         {place ? <MealPlace value={place} today={today} onChange={setPlace} /> : null}

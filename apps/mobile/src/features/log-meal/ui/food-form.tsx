@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, useWindowDimensions, View, type TextInput } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { amountLabel, describeBasis, describeNutrition, ESTIMATE_TEXTS, saveFood, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 import { Button, TextField, Txt } from '@/shared/ui';
 
 import {
+  asksServing,
   asksAgain,
   cellsToFill,
   cellsToRedo,
@@ -27,10 +28,10 @@ import {
 } from '../model/food-draft';
 
 /** 추정한 값이나, 추정하지 못한 까닭 */
-type EstimateResult = { estimate: Estimate } | { notice: string };
+type EstimateResult = { estimate: Estimate } | { notice: string; /** 이름을 고치기 전에는 다시 물어도 같은지 */ unknown: boolean };
 
-/** 저장할 때 음식과 함께 주는 것. toFill 은 뒤에서 채울 빈 칸, estimated 는 추정한 값인 칸 */
-type SubmitInfo = { toFill: Nutrient[]; estimated: Nutrient[]; guess: FoodDraft['guess'] };
+/** 저장할 때 음식과 함께 주는 것. toFill 은 뒤에서 채울 빈 칸, estimated 는 추정한 값인 칸, error 는 채울 수 없는 것을 이미 아는 까닭 */
+type SubmitInfo = { toFill: Nutrient[]; estimated: Nutrient[]; guess: FoodDraft['guess']; error: string | null };
 
 type Props = {
   initial: Food | null;
@@ -40,6 +41,8 @@ type Props = {
   guess?: FoodDraft['guess'];
   /** initial 의 빈 칸을 채우는 중이었는지 */
   filling?: boolean;
+  /** initial 이 모르는 음식이라 채우지 못했는지 */
+  unknown?: boolean;
   submitLabel: string;
   /** 음식 값 아래에 둘 것 */
   children?: ReactNode;
@@ -66,15 +69,25 @@ const SETTLE_MS = 1000;
 const NAME_SETTLE_MS = 1500;
 
 /** 음식 이름과 양. 칼로리와 영양소는 몰라도 된다. */
-export function FoodForm({ initial, estimated, guess, filling, submitLabel, children, onEstimate, onSubmit }: Props) {
+export function FoodForm({ initial, estimated, guess, filling, unknown = false, submitLabel, children, onEstimate, onSubmit }: Props) {
   const [draft, setDraft] = useState(() => startDraft(initial, { estimated, guess, filling }));
   // 글자를 키우면 한 줄에 똑같이 나누는 대신 다음 줄로 넘긴다.
   const { fontScale } = useWindowDimensions();
   const [toMenu, setToMenu] = useState(false);
-  const weight = useRef<ComponentRef<typeof TextInput>>(null);
-  const { asking, notice, ask } = useEstimate(estimateTarget(draft), estimatesItself(draft), onEstimate, (target, estimate, redo) =>
-    setDraft((d) => fillEstimate(d, target, estimate, redo)),
-  );
+  /** 서버가 모르는 이름. 이름을 고치기 전에는 다시 묻지 않는다. */
+  const [unknownName, setUnknownName] = useState(unknown && initial ? initial.name : null);
+  const isUnknown = draft.name.trim() === unknownName;
+  const estimate = async (target: EstimateTarget, refresh: boolean) => {
+    const result = await onEstimate(target, refresh);
+    if ('unknown' in result && result.unknown) setUnknownName(target.name);
+    return result;
+  };
+  const {
+    asking,
+    notice: failed,
+    ask,
+  } = useEstimate(estimateTarget(draft), estimatesItself(draft) && !isUnknown, estimate, (target, found, redo) => setDraft((d) => fillEstimate(d, target, found, redo)));
+  const notice = isUnknown ? ESTIMATE_TEXTS.failures.UNKNOWN_FOOD! : failed;
 
   const food = toFood(draft);
   const servings = servingChoices(initial);
@@ -85,22 +98,19 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
   /** 이름을 바꿨는데 직접 적은 값이 남아 있으면, 그 값도 바꿀지 묻는다. */
   const own = asksAgain(draft, initial?.name ?? null);
   const redo = cellsToRedo(draft, own);
-  const canRedo = !wrong && !asking && estimateTarget(draft) !== null && redo.length > 0 && (own || notice !== null || !estimatesItself(draft));
+  const canRedo = !wrong && !asking && !isUnknown && estimateTarget(draft) !== null && redo.length > 0 && (own || notice !== null || !estimatesItself(draft));
   const basis = draft.guess && !asking ? describeBasis(amountLabel(draft.serving), draft.guess) : null;
   const status = wrong ?? (asking ? ESTIMATE_TEXTS.asking : own ? ESTIMATE_TEXTS.askAgain : notice);
 
-  /** 키보드가 네 칸을 가리므로 이름 아래에도 적는다. */
-  const progress = asking ? ESTIMATE_TEXTS.asking : (notice ?? (food && draft.kcal.by === 'ESTIMATE' && draft.kcal.text ? `${ESTIMATE_TEXTS.mark} · ${describeNutrition(food)}` : null));
-
-  const correctWeight = () => {
-    if (draft.guess?.grams) setDraft(setGrams(draft, String(draft.guess.grams)));
-    weight.current?.focus();
-  };
+  const found = food && draft.kcal.by === 'ESTIMATE' && draft.kcal.text ? `${ESTIMATE_TEXTS.mark} · ${describeNutrition(food)}` : null;
+  /** 키보드가 네 칸을 가리므로 이름 아래에도 적는다. 무엇으로 알아들었는지가 맨 앞이다. */
+  const progress = asking ? ESTIMATE_TEXTS.asking : (notice ?? ([basis, found].filter(Boolean).join(' · ') || null));
 
   const submit = () => {
     if (!food) return;
-    if (toMenu) saveFood(food);
-    onSubmit(food, sourceOf(draft), { toFill: cellsToFill(draft), estimated: estimatedCells(draft), guess: draft.guess });
+    const info = { toFill: cellsToFill(draft), estimated: estimatedCells(draft), guess: draft.guess, error: isUnknown ? 'UNKNOWN_FOOD' : null };
+    if (toMenu) saveFood(food, { wanted: info.toFill, estimated: info.estimated, error: info.error, ...info.guess });
+    onSubmit(food, sourceOf(draft), info);
   };
 
   return (
@@ -115,29 +125,32 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
         <View>
           <TextField
             label="중량 (선택)"
-            inputRef={weight}
             unit="g"
             keyboardType="number-pad"
             maxLength={4}
             value={draft.gramsText}
             onChange={(t) => setDraft((d) => setGrams(d, t))}
           />
-          <Txt className="mb-2 mt-3 text-sm text-muted">중량을 모르면</Txt>
-          <View className="flex-row flex-wrap gap-2">
-            {servings.map((a) => (
-              <Button
-                key={a}
-                label={amountLabel(a)}
-                variant="line"
-                selected={a === serving}
-                className={servings.length > 4 || fontScale > 1.2 ? '' : 'flex-1'}
-                onPress={() => setDraft((d) => setServing(d, a))}
-              />
-            ))}
-          </View>
+          {asksServing(draft) ? (
+            <>
+              <Txt className="mb-2 mt-3 text-sm text-muted">중량을 모르면</Txt>
+              <View className="flex-row flex-wrap gap-2">
+                {servings.map((a) => (
+                  <Button
+                    key={a}
+                    label={amountLabel(a)}
+                    variant="line"
+                    selected={a === serving}
+                    className={servings.length > 4 || fontScale > 1.2 ? '' : 'flex-1'}
+                    onPress={() => setDraft((d) => setServing(d, a))}
+                  />
+                ))}
+              </View>
+            </>
+          ) : null}
         </View>
         <View>
-          <Txt className="mb-3 text-sm text-muted">{ESTIMATE_TEXTS.blankHelp}</Txt>
+          {isUnknown ? null : <Txt className="mb-3 text-sm text-muted">{ESTIMATE_TEXTS.blankHelp}</Txt>}
           <View className="gap-4">
             {FIELDS.map((row) => (
               <View key={row[0]!.key} className="flex-row gap-6">
@@ -149,7 +162,7 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
                       keyboardType={key === 'kcal' ? 'number-pad' : 'decimal-pad'}
                       maxLength={5}
                       value={draft[key].text}
-                      placeholder={loading(key) ? ESTIMATE_TEXTS.loading : ESTIMATE_TEXTS.placeholder}
+                      placeholder={isUnknown ? undefined : loading(key) ? ESTIMATE_TEXTS.loading : ESTIMATE_TEXTS.placeholder}
                       loading={loading(key)}
                       mark={!isBlank(key) && draft[key].by === 'ESTIMATE' ? ESTIMATE_TEXTS.mark : null}
                       onChange={(t) => setDraft((d) => setNutrient(d, key, t))}
@@ -159,12 +172,6 @@ export function FoodForm({ initial, estimated, guess, filling, submitLabel, chil
               </View>
             ))}
           </View>
-          {basis ? (
-            <Pressable accessibilityRole="button" onPress={correctWeight} className="mt-3 min-h-[48px] justify-center active:opacity-60">
-              <Txt>{basis}</Txt>
-              {draft.guess?.grams ? <Txt className="text-sm text-muted">{ESTIMATE_TEXTS.basisHint}</Txt> : null}
-            </Pressable>
-          ) : null}
           {status ? (
             <Txt className="mt-2 text-sm text-muted">
               {status}

@@ -5,29 +5,25 @@ import { AppState, Pressable, ScrollView, View } from 'react-native';
 
 import { goalQuery } from '@/entities/goal';
 import {
-  blankNutrients,
   dayMealsQuery,
   describeMeal,
   describeNutrition,
-  ESTIMATE_TEXTS,
+  eatenAtFor,
   estimatesQuery,
-  foodValues,
   lastMealQuery,
   MEAL_SLOT_LABELS,
   MEAL_SLOTS,
   missingSlots,
   slotAt,
   sumFoods,
-  unknownNotes,
-  wantEstimate,
+  totalNotes,
   type DayMeal,
-  type Food,
   type MealItem,
   type MealSlot,
+  type SavedFood,
 } from '@/entities/meal';
 import { pendingPhotosQuery, savedPhotosQuery, type MealPhoto } from '@/entities/meal-photo';
-import { fillEstimates } from '@/features/estimate-food';
-import { recordFoods } from '@/features/log-meal';
+import { copyFood, copySavedFood, recordFoods } from '@/features/log-meal';
 import { pickFromAlbum, queuePhotos } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { skipMeal, unskipMeal } from '@/features/skip-meal';
@@ -42,15 +38,22 @@ type Props = {
   date?: string;
   /** 빼면 지금 시각에 맞는 끼니 */
   slot?: MealSlot;
+  /** 옮긴 끼니를 보여주려고 돌아올 때마다 다른 값 */
+  at?: string;
 };
 
-export function MealsPage({ date, slot: initialSlot }: Props) {
+export function MealsPage({ date, slot: initialSlot, at }: Props) {
   const router = useRouter();
   const { today, since } = useToday();
   const day = date ?? today;
   const isToday = day === today;
   /** 고른 끼니. 날짜가 바뀌면 버리고 지금 시각의 끼니로 연다. */
   const [picked, setPicked] = useState(initialSlot ? { day, slot: initialSlot } : null);
+  const [shownAt, setShownAt] = useState(at);
+  if (at !== shownAt) {
+    setShownAt(at);
+    setPicked(initialSlot ? { day, slot: initialSlot } : null);
+  }
   // 화면을 열어 둔 채 나갔다가 다음 끼니에 돌아와도 그때의 끼니로 연다.
   const [resumed, setResumed] = useState(since);
   useEffect(() => {
@@ -91,15 +94,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   /** 사진 없이 적은 음식 */
   const unlinked = meal.items.filter((i) => !photos.some((p) => p.itemIds?.includes(i.id)));
 
-  /** 값이 비었고 채우는 중이 아닌 음식 */
-  const blank = meal.items.filter((i) => blankNutrients(i).length > 0 && !estimates.some((e) => e.itemId === i.id && e.wanted.length > 0 && e.error === null));
-  const fillBlanks = () => {
-    for (const i of blank) wantEstimate(i);
-    void fillEstimates();
-  };
-
-  const record = (food: Food) =>
-    showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, [food]));
+  const record = (food: SavedFood) => showUndo(`${name}에 ${food.name} 기록함`, recordFoods({ date: day, slot, eatenAt: eatenAtFor(day, slot) }, [copySavedFood(food)]));
 
   const mark = (value: string | null) => {
     repeatedRef.current = value;
@@ -108,7 +103,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
   const repeat = (foods: readonly MealItem[]) => {
     if (repeatedRef.current === place) return;
     mark(place);
-    const undo = recordFoods({ date: day, slot, eatenAt: isToday ? Date.now() : null }, foods.map((f) => ({ ...foodValues(f), source: f.source })));
+    const undo = recordFoods({ date: day, slot, eatenAt: eatenAtFor(day, slot) }, foods.map(copyFood));
     showUndo(`${name}에 음식 ${foods.length}개 기록함`, () => {
       undo();
       mark(null);
@@ -174,9 +169,15 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
             <Txt className="py-5 text-lg text-muted">{meal.status === 'SKIPPED' ? '안 먹음' : '기록 없음'}</Txt>
           ) : null}
         </View>
-        {meal.items.length > 1 && slotTotal ? <Txt className="pt-3 text-sm text-muted">{`${name} 합계 ${slotTotal}`}</Txt> : null}
-        {blank.length > 0 ? (
-          <Button label={ESTIMATE_TEXTS.fillBlanks} accessibilityLabel={`${name} 음식의 ${ESTIMATE_TEXTS.fillBlanks}`} variant="line" className="mt-3" onPress={fillBlanks} />
+        {meal.items.length > 0 ? (
+          <View className="-mr-3 flex-row items-center justify-end">
+            {meal.items.length > 1 && slotTotal ? <Txt className="flex-1 py-3 text-sm text-muted">{`${name} 합계 ${slotTotal}`}</Txt> : null}
+            <Button
+              label="끼니 바꾸기 · 지우기"
+              accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기, 지우기`}
+              onPress={() => router.push({ pathname: '/meals/edit', params: { date: day, slot } })}
+            />
+          </View>
         ) : null}
         <Button
           label="음식 추가"
@@ -185,15 +186,6 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
           className="mt-3"
           onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
         />
-        {meal.items.length > 0 ? (
-          <Button
-            label="끼니 바꾸기 · 지우기"
-            accessibilityLabel={`${name} 식단의 끼니와 시각 바꾸기, 지우기`}
-            variant="line"
-            className="mt-3"
-            onPress={() => router.push({ pathname: '/meals/edit', params: { date: day, slot } })}
-          />
-        ) : null}
 
         {last && repeated !== place ? (
           <Pressable
@@ -244,7 +236,7 @@ export function MealsPage({ date, slot: initialSlot }: Props) {
           {total.carbsG !== null || total.fatG !== null ? (
             <Txt className="text-xl font-semibold">{describeNutrition({ ...total, kcal: null, proteinG: null })}</Txt>
           ) : null}
-          {unknownNotes(foods).map((note) => (
+          {totalNotes(foods, estimates).map((note) => (
             <Txt key={note} className="text-sm text-muted">
               {note}
             </Txt>

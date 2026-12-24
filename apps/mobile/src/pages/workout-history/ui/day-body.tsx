@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import type { BodyWeight } from '@/entities/body-weight';
-import { describeMeal, describeNutrition, MEAL_SLOT_LABELS, sumFoods, unknownNotes, type DayMeal } from '@/entities/meal';
+import { describeMeal, describeNutrition, estimatesQuery, MEAL_SLOT_LABELS, sumFoods, totalNotes, type DayMeal } from '@/entities/meal';
 import { savedPhotosQuery } from '@/entities/meal-photo';
 import { formatKg1 } from '@/shared/lib';
 import { Txt } from '@/shared/ui';
@@ -18,6 +18,7 @@ export function DayBody({ date, meals, bodyWeight }: Props) {
   const router = useRouter();
   const foods = meals.flatMap((m) => m.items);
   const total = describeNutrition(sumFoods(foods));
+  const { data: estimates = [] } = useQuery(estimatesQuery);
   const { data: photos = [] } = useQuery(savedPhotosQuery(date));
   return (
     <View className="mt-6 border-t border-line px-6">
@@ -53,7 +54,7 @@ export function DayBody({ date, meals, bodyWeight }: Props) {
             <Txt className="text-muted">식단 합계</Txt>
             <Txt className="ml-6 flex-1 text-right font-semibold">{total}</Txt>
           </View>
-          {unknownNotes(foods).map((note) => (
+          {totalNotes(foods, estimates).map((note) => (
             <Txt key={note} className="text-right text-sm text-muted">
               {note}
             </Txt>

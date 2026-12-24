@@ -9,7 +9,7 @@ import { connectionQuery } from '@/entities/server-connection';
 import { describeAnalysis, retryAnalysis, useAnalysisState } from '@/features/analyze-meal-photo';
 import { confirmPhoto } from '@/features/confirm-meal-photo';
 import { estimateFood } from '@/features/estimate-food';
-import { addFoods, editedSource, FoodForm, FoodList, SlotPicker } from '@/features/log-meal';
+import { addFoods, copySavedFood, editedSource, FoodForm, FoodList, SlotPicker } from '@/features/log-meal';
 import { discardPhoto } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { formatDate } from '@/shared/lib';
@@ -57,14 +57,14 @@ export function MealPhotoPage({ id }: { id: string }) {
         <Header title={original ? '음식 고치기' : '음식 추가'} onBack={() => setEditing(null)} />
         <FoodForm
           initial={original}
-          estimated={original ? estimatedNutrients(original, null) : []}
+          estimated={original ? estimatedNutrients(original, original.estimated ? { estimated: original.estimated } : null) : []}
           onEstimate={estimateFood}
           submitLabel={original ? '고치기' : '추가'}
-          onSubmit={(food, estimated) => {
+          onSubmit={(food, source, { estimated }) => {
             if (original) {
-              change(foods.map((f) => (f === original ? { ...food, source: editedSource(original, food, estimated) } : f)));
+              change(foods.map((f) => (f === original ? { ...food, source: editedSource(original, food, source), estimated } : f)));
             } else {
-              add({ ...food, source: estimated ?? 'MANUAL' });
+              add({ ...food, source: source ?? 'MANUAL', estimated });
             }
             setEditing(null);
           }}
@@ -116,7 +116,12 @@ export function MealPhotoPage({ id }: { id: string }) {
             onEdit={setEditing}
             onRemove={(i) => change(foods.filter((_, j) => j !== i))}
           />
-          <SavedFoodPicker onPick={(food) => add({ ...food, source: 'MANUAL' })} />
+          <SavedFoodPicker
+            onPick={(saved) => {
+              const { guess: _guess, error: _error, ...food } = copySavedFood(saved);
+              add(food);
+            }}
+          />
         </View>
       </ScrollView>
       <View className="px-6 pt-2">

@@ -1,3 +1,4 @@
+export { copyFood, copySavedFood } from './model/copy-food';
 export { formatTimeInput, parseEatenAt, timeText } from './model/eaten-time';
 export { addFoods, editedSource, editFood, recordFoods, removeFood, saveEditedFood } from './model/log-meal';
 export { findAddedAt, findAddedElsewhere, logSuggestion, type SuggestionRef } from './model/log-suggestion';

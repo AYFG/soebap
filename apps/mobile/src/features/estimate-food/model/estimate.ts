@@ -71,9 +71,9 @@ export async function requestEstimate(asked: FoodToEstimate, refresh = false): P
 const reason = (code: string): string => ESTIMATE_TEXTS.failures[code] ?? ESTIMATE_TEXTS.failed;
 
 /** 음식을 적는 화면에서 추정한다. 하지 못하면 까닭을 돌려준다. */
-export async function estimateFood(food: FoodToEstimate, refresh = false): Promise<{ estimate: Estimate } | { notice: string }> {
+export async function estimateFood(food: FoodToEstimate, refresh = false): Promise<{ estimate: Estimate } | { notice: string; unknown: boolean }> {
   const result = await requestEstimate(food, refresh);
-  return 'estimate' in result ? result : { notice: reason(result.code) };
+  return 'estimate' in result ? result : { notice: reason(result.code), unknown: result.code === 'UNKNOWN_FOOD' };
 }
 
 type State = { connected: boolean; running: boolean; paused: string | null };

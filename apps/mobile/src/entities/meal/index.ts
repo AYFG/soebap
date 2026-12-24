@@ -1,11 +1,13 @@
 export {
   blankNutrients,
+  canFill,
   estimatedNutrients,
   estimatesQuery,
   getEstimate,
   listEstimates,
   nextWantedEstimate,
   setEstimate,
+  totalNotes,
   wantEstimate,
   type FoodEstimate,
 } from './api/estimates';
@@ -16,8 +18,10 @@ export {
   dayMealsQuery,
   findLastMeal,
   findMeal,
+  findSameItem,
   getMeal,
   getMealItem,
+  getSavedFood,
   lastMealQuery,
   listDayMeals,
   listMealItems,
@@ -28,6 +32,7 @@ export {
   setSavedFoodDeleted,
   updateMeal,
   updateMealItem,
+  updateSavedFood,
 } from './api/meals';
 export {
   amountLabel,
@@ -35,6 +40,7 @@ export {
   describeFood,
   describeMeal,
   describeNutrition,
+  eatenAtFor,
   FOOD_AMOUNTS,
   foodValues,
   MAIN_SLOTS,
@@ -44,8 +50,8 @@ export {
   NUTRIENTS,
   servings,
   slotAt,
+  sourceFrom,
   sumFoods,
-  unknownNotes,
   type DayMeal,
   type Food,
   type Meal,
@@ -54,3 +60,4 @@ export {
   type Nutrient,
   type SavedFood,
 } from './model/meal';
+export { quantityIn } from './model/quantity';

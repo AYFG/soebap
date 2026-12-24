@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { amountLabel, foodValues, savedFoodsQuery, setSavedFoodDeleted, type Food } from '@/entities/meal';
+import { amountLabel, savedFoodsQuery, setSavedFoodDeleted, type Food, type SavedFood } from '@/entities/meal';
 import { Button, showUndo, Txt } from '@/shared/ui';
 
-const label = (f: Food) => `${f.name} ${amountLabel(f.amount)}${f.kcal === null ? '' : ` ${f.kcal}kcal`}`;
+const label = (f: Food) => [f.name, amountLabel(f.amount), f.kcal === null ? null : `${f.kcal}kcal`].filter(Boolean).join(' ');
 
 /** 자주 먹는 메뉴. 한 번 누르면 고른 것이다. */
-export function SavedFoodPicker({ onPick }: { onPick: (food: Food) => void }) {
+export function SavedFoodPicker({ onPick }: { onPick: (food: SavedFood) => void }) {
   const { data: foods = [] } = useQuery(savedFoodsQuery);
   const [removing, setRemoving] = useState(false);
   if (foods.length === 0) return null;
@@ -26,7 +26,7 @@ export function SavedFoodPicker({ onPick }: { onPick: (food: Food) => void }) {
             accessibilityLabel={removing ? `${f.name} 메뉴에서 빼기` : `${f.name} 기록`}
             variant="line"
             onPress={() => {
-              if (!removing) return onPick(foodValues(f));
+              if (!removing) return onPick(f);
               setSavedFoodDeleted(f.id, true);
               showUndo(`${f.name} 메뉴에서 뺌`, () => setSavedFoodDeleted(f.id, false));
             }}

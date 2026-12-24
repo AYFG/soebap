@@ -1,4 +1,4 @@
-import { changeAmount, FOOD_AMOUNTS, NUTRIENTS, servings, type Food, type MealItem, type Nutrient } from '@/entities/meal';
+import { changeAmount, FOOD_AMOUNTS, NUTRIENTS, quantityIn, servings, sourceFrom, type Food, type MealItem, type Nutrient } from '@/entities/meal';
 
 /** 칸의 값이 어디서 왔는지. 직접 적거나 지운 칸(HAND)은 추정이나 중량을 바꿔도 덮어쓰지 않는다. */
 type Cell = { text: string; by: 'NONE' | 'SAVED' | 'HAND' | 'ESTIMATE' };
@@ -25,6 +25,8 @@ export type FoodDraft = {
   guess: Guess | null;
   /** 이 화면에서 추정한 값을 넣었는지 */
   fresh: boolean;
+  /** 이름이나 중량이 바뀌어 추정한 값을 비웠는지. 비운 칸은 모두 다시 추정한다. */
+  cleared: boolean;
   /** 이 중량일 때의 값. 중량을 바꾸면 여기에 비례해 바꾼다. */
   basis: ({ grams: number } & Record<Nutrient, number | null>) | null;
 } & Record<Nutrient, Cell>;
@@ -89,6 +91,7 @@ export function startDraft(initial: Food | null, { estimated = [], guess = null,
     // 적어 둔 줄을 통째로 받아도 이 둘만 쓴다.
     guess: guess && (guess.grams || guess.understoodAs) ? { grams: guess.grams, understoodAs: guess.understoodAs } : null,
     fresh: false,
+    cleared: false,
     kcal: cell('kcal'),
     proteinG: cell('proteinG'),
     carbsG: cell('carbsG'),
@@ -100,26 +103,31 @@ export function startDraft(initial: Food | null, { estimated = [], guess = null,
 /** 이름을 바꾸면 전 이름으로 추정한 값은 버린다. */
 export function setName(draft: FoodDraft, name: string): FoodDraft {
   if (name.trim() === draft.name.trim()) return { ...draft, name };
-  const next: FoodDraft = { ...draft, name, touched: true, guess: null };
+  return { ...withoutEstimates(draft), name, touched: true, guess: null };
+}
+
+/** 추정한 칸을 비운다. 추정한 칸이 있었으면 기준 중량도 버린다. */
+function withoutEstimates(draft: FoodDraft): FoodDraft {
+  const next = { ...draft };
   for (const key of NUTRIENTS) {
     if (draft[key].by !== 'ESTIMATE') continue;
     next[key] = toCell(null, 'NONE');
     next.basis = null;
+    next.cleared = true;
   }
   return next;
 }
 
+/**
+ * 직접 적은 중량을 바꾸면 값을 비례해 바꾼다.
+ * 서버가 짐작한 중량이었으면 비우고 다시 추정한다. 라면 550g(끓인 뒤)과 120g(끓이기 전)처럼 같은 음식이라도 비례하지 않는다.
+ */
 export function setGrams(draft: FoodDraft, gramsText: string): FoodDraft {
+  if (gramsText === draft.gramsText) return draft;
+  if (!draft.basis || draft.guess?.grams) return { ...withoutEstimates(draft), gramsText, touched: true, guess: null, basis: null };
   const next: FoodDraft = { ...draft, gramsText, touched: true };
   const grams = parseGrams(gramsText);
-  // 인분으로 추정한 값은 중량에 맞춰 바꿀 수 없으므로 버리고 다시 추정한다.
-  if (!draft.basis) {
-    for (const key of NUTRIENTS) if (draft[key].by === 'ESTIMATE') next[key] = toCell(null, 'NONE');
-  }
   if (!grams) return next;
-  // 적은 중량이 기준이 되므로 짐작한 중량은 버린다.
-  next.guess = draft.guess?.understoodAs ? { ...draft.guess, grams: null } : null;
-  if (!draft.basis) return next;
   for (const key of NUTRIENTS) {
     const base = draft.basis[key];
     if (base === null || draft[key].by === 'HAND' || draft[key].by === 'NONE') continue;
@@ -160,7 +168,8 @@ export function estimateTarget(draft: FoodDraft): EstimateTarget | null {
 const hasOwn = (draft: FoodDraft) => NUTRIENTS.some((key) => !isBlank(draft[key]) && (draft[key].by === 'SAVED' || draft[key].by === 'HAND'));
 
 /** 이름을 바꿨지만 직접 적은 값이 남아 있어, 그 값도 다시 계산할지 물어야 하는지 */
-export const asksAgain = (draft: FoodDraft, opened: string | null): boolean => opened !== null && draft.name.trim() !== opened && estimateTarget(draft) !== null && hasOwn(draft);
+export const asksAgain = (draft: FoodDraft, opened: string | null): boolean =>
+  opened !== null && draft.name.trim() !== opened && estimateTarget(draft) !== null && hasOwn(draft);
 
 /** '다시 계산'이 바꿀 칸. own 이면 직접 적은 값도 바꾼다. */
 export const cellsToRedo = (draft: FoodDraft, own: boolean): Nutrient[] => NUTRIENTS.filter((key) => own || isBlank(draft[key]) || draft[key].by === 'ESTIMATE');
@@ -171,7 +180,7 @@ export const cellsToFill = (draft: FoodDraft): Nutrient[] =>
 
 /** 시키지 않아도 추정할지. 탄수화물과 지방만 비어 있는 이전 음식이나 일부러 지운 칸은 시킬 때만 채운다. */
 export const estimatesItself = (draft: FoodDraft): boolean =>
-  draft.touched && estimateTarget(draft) !== null && (['kcal', 'proteinG'] as const).some((key) => draft[key].by === 'NONE' && isBlank(draft[key]));
+  draft.touched && estimateTarget(draft) !== null && (draft.cleared ? NUTRIENTS : (['kcal', 'proteinG'] as const)).some((key) => draft[key].by === 'NONE' && isBlank(draft[key]));
 
 /**
  * 추정한 값으로 빈 칸을 채운다. 그 사이 이름이나 양이 바뀌었으면 버린다.
@@ -181,7 +190,7 @@ export function fillEstimate(draft: FoodDraft, target: EstimateTarget, estimate:
   const now = estimateTarget(draft);
   if (now?.name !== target.name || now.amount !== target.amount) return draft;
   const { grams: guessed, understoodAs } = estimate;
-  const next: FoodDraft = { ...draft, fresh: true, guess: guessed || understoodAs ? { grams: guessed, understoodAs } : null };
+  const next: FoodDraft = { ...draft, fresh: true, cleared: false, guess: guessed || understoodAs ? { grams: guessed, understoodAs } : null };
   for (const key of NUTRIENTS) {
     const value = estimate[key];
     if ((draft[key].by === 'NONE' || redo.includes(key)) && value !== null) next[key] = toCell(clamp(key, value), 'ESTIMATE');
@@ -192,10 +201,9 @@ export function fillEstimate(draft: FoodDraft, target: EstimateTarget, estimate:
   return next;
 }
 
-/** 칼로리나 단백질을 추정했으면 음식의 출처. 네 값 가운데 하나라도 추정한 그대로가 아니면 고친 것으로 본다. */
+/** 이 화면에서 추정한 값을 넣었으면 음식의 출처 */
 export function sourceOf(draft: FoodDraft): Exclude<MealItem['source'], 'MANUAL'> | null {
-  if (!draft.fresh || (draft.kcal.by !== 'ESTIMATE' && draft.proteinG.by !== 'ESTIMATE')) return null;
-  return NUTRIENTS.every((key) => draft[key].by === 'ESTIMATE') ? 'AI' : 'AI_EDITED';
+  return draft.fresh ? sourceFrom(estimatedCells(draft)) : null;
 }
 
 /** 저장할 때 추정한 값인 칸 */
@@ -217,6 +225,9 @@ export function toFood(draft: FoodDraft): Food | null {
   if (!name || amount === null || kcal === undefined || proteinG === undefined || carbsG === undefined || fatG === undefined) return null;
   return { name, amount, kcal, proteinG, carbsG, fatG };
 }
+
+/** 이름에 양이 있으면('계란 2개') 인분을 고를 일이 없다. 이미 다른 인분을 골랐으면 보여준다. */
+export const asksServing = (draft: FoodDraft): boolean => draft.serving !== '1인분' || quantityIn(draft.name) === null;
 
 /** 고를 수 있는 인분. '1공기'처럼 전에 적은 양이 있으면 함께 보여준다. */
 export const servingChoices = (initial: Food | null): string[] => {

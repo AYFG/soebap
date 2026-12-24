@@ -221,7 +221,7 @@ export const localSetting = sqliteTable('local_setting', {
 export type AnalyzedFood = { name: string; amount: string; kcal: number; proteinG: number; carbsG?: number; fatG?: number; confidence: 'HIGH' | 'MEDIUM' | 'LOW' };
 
 /** 사진 확인 화면에서 고친 음식. unsure 는 분석이 자신 없어 한 음식 */
-export type PhotoFood = { name: string; amount: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; source: (typeof FOOD_SOURCES)[number]; unsure?: boolean };
+export type PhotoFood = { name: string; amount: string; kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; source: (typeof FOOD_SOURCES)[number]; unsure?: boolean; /** 추정한 값인 칸. 없으면 출처로 안다. */ estimated?: ('kcal' | 'proteinG' | 'carbsG' | 'fatG')[] };
 
 /** 음식 사진. 파일은 앱의 문서 폴더에 있고, 확인하기 전에는 기록으로 치지 않는다. */
 export const localMealPhoto = sqliteTable('local_meal_photo', {
@@ -272,7 +272,7 @@ export const localSyncRejection = sqliteTable('local_sync_rejection', {
  * 제안한 음식. amountGuessed 는 말하지 않아 짐작한 중량
  * estimated 는 추정한 값. 직접 말하거나 적은 값은 빠진다. 이것을 적기 전에 받은 제안에는 없다.
  */
-export type SuggestedFood = Omit<PhotoFood, 'unsure'> & { amountGuessed: boolean; estimated?: ('kcal' | 'proteinG' | 'carbsG' | 'fatG')[] };
+export type SuggestedFood = Omit<PhotoFood, 'unsure'> & { amountGuessed: boolean };
 
 /** 답과 함께 온 식단 제안. 고친 값도 여기에 적는다. */
 export type MealSuggestion = {

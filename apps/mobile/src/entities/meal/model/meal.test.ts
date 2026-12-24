@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { changeAmount, describeNutrition, missingSlots, slotAt, sumFoods, unknownNotes, type DayMeal } from './meal';
+import { changeAmount, describeNutrition, eatenAtFor, missingSlots, slotAt, sumFoods, unknownNotes, type DayMeal } from './meal';
 
 const at = (hour: number) => new Date(2030, 0, 1, hour, 30).getTime();
 
@@ -8,6 +8,10 @@ test('끼니는 시각에 맞춰 고른다', () => {
   expect([3, 4, 10, 11, 14, 15, 17, 20, 21].map((h) => slotAt(at(h)))).toEqual([
     'SNACK', 'BREAKFAST', 'BREAKFAST', 'LUNCH', 'LUNCH', 'SNACK', 'DINNER', 'DINNER', 'SNACK',
   ]);
+});
+
+test('지금 시각의 끼니가 아니거나 지난 날이면 먹은 시각을 비운다', () => {
+  expect([eatenAtFor('2030-01-01', 'DINNER', at(20)), eatenAtFor('2030-01-01', 'BREAKFAST', at(20)), eatenAtFor('2029-12-31', 'DINNER', at(20))]).toEqual([at(20), null, null]);
 });
 
 test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {

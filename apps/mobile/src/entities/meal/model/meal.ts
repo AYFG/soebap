@@ -1,5 +1,5 @@
 import { schema } from '@/shared/db';
-import { formatVolume } from '@/shared/lib';
+import { formatVolume, localDate } from '@/shared/lib';
 
 import { ESTIMATE_TEXTS } from '../config/estimate-texts';
 
@@ -11,6 +11,12 @@ export const NUTRIENTS = ['kcal', 'proteinG', 'carbsG', 'fatG'] as const;
 export type Nutrient = (typeof NUTRIENTS)[number];
 type Nutrients = Pick<MealItem, Nutrient>;
 export type Food = Pick<MealItem, 'name' | 'amount'> & Nutrients;
+
+/** 추정한 칸으로 본 음식의 출처. 칼로리도 단백질도 추정하지 않았으면 null, 직접 적은 값이 섞였으면 고친 것으로 본다. */
+export function sourceFrom(estimated: readonly Nutrient[]): Exclude<MealItem['source'], 'MANUAL'> | null {
+  if (!estimated.includes('kcal') && !estimated.includes('proteinG')) return null;
+  return estimated.length === NUTRIENTS.length ? 'AI' : 'AI_EDITED';
+}
 
 /** 음식의 값만. id 같은 다른 칸은 뺀다. */
 export const foodValues = ({ name, amount, kcal, proteinG, carbsG, fatG }: Food): Food => ({ name, amount, kcal, proteinG, carbsG, fatG });
@@ -33,6 +39,9 @@ export function slotAt(ms: number): MealSlot {
   return 'SNACK';
 }
 
+/** 지금 적는 음식을 먹은 시각. 지난 날이거나 지금 시각의 끼니가 아니면 언제 먹었는지 모르므로 null */
+export const eatenAtFor = (date: string, slot: MealSlot, now = Date.now()): number | null => (date === localDate(now) && slot === slotAt(now) ? now : null);
+
 /** 적힌 값만 더한 합계. 한 음식도 적지 않은 영양소는 0 이 아니라 null */
 export function sumFoods(foods: readonly Nutrients[]): Nutrients {
   const sum: Nutrients = { kcal: null, proteinG: null, carbsG: null, fatG: null };
@@ -45,11 +54,15 @@ export function sumFoods(foods: readonly Nutrients[]): Nutrients {
   return sum;
 }
 
-/** 합계가 실제보다 적을 수 있음을 알리는 말 */
-export function unknownNotes(foods: readonly Nutrients[]): string[] {
-  const kcal = foods.filter((f) => f.kcal === null).length;
-  const protein = foods.filter((f) => f.proteinG === null).length;
-  const carbsFat = foods.filter((f) => f.carbsG === null || f.fatG === null).length;
+/**
+ * 합계가 실제보다 적을 수 있음을 알리는 말
+ * @param wanted 아직 계산하고 있는 칸. 적지 않은 것으로 세지 않는다.
+ */
+export function unknownNotes<T extends Nutrients>(foods: readonly T[], wanted: (food: T) => readonly Nutrient[] = () => []): string[] {
+  const isLeft = (food: T, key: Nutrient) => food[key] === null && !wanted(food).includes(key);
+  const kcal = foods.filter((f) => isLeft(f, 'kcal')).length;
+  const protein = foods.filter((f) => isLeft(f, 'proteinG')).length;
+  const carbsFat = foods.filter((f) => isLeft(f, 'carbsG') || isLeft(f, 'fatG')).length;
   return [
     ...(kcal > 0 ? [`칼로리를 적지 않은 음식 ${kcal}개는 뺐습니다.`] : []),
     ...(protein > 0 ? [`단백질을 적지 않은 음식 ${protein}개는 그 값을 뺐습니다.`] : []),

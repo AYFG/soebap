@@ -12,7 +12,6 @@ export const ESTIMATE_TEXTS = {
   /** 일부만 추정한 음식 */
   partMark: '일부 AI 추정',
   asking: '계산하는 중입니다. 기다리지 않고 저장해도 됩니다.',
-  basisHint: '눌러서 중량을 고치면 다시 계산합니다.',
   askAgain: '직접 적은 값은 그대로 두었습니다. 다시 계산할까요?',
   again: '다시 계산',
   fillBlanks: '빈 칸 계산',
@@ -30,6 +29,8 @@ export const ESTIMATE_TEXTS = {
     UNAUTHORIZED: '서버가 이 휴대폰을 받지 않습니다. 설정에서 다시 연결하세요.',
     ESTIMATE_BUSY: '서버가 바쁩니다. 잠시 뒤 다시 계산합니다.',
     ESTIMATE_UNAVAILABLE: '지금은 계산할 수 없습니다. 나중에 다시 계산합니다.',
+    ESTIMATE_TIMEOUT: '서버의 답이 늦습니다. 나중에 다시 계산합니다.',
+    ESTIMATE_FAILED: '지금은 계산할 수 없습니다. 나중에 다시 계산합니다.',
     NETWORK: '서버에 연결되지 않습니다. 나중에 다시 계산합니다.',
     TIMEOUT: '서버의 답이 늦습니다. 나중에 다시 계산합니다.',
   } as Record<string, string>,

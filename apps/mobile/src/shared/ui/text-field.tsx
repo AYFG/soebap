@@ -1,4 +1,3 @@
-import type { ComponentRef, Ref } from 'react';
 import { ActivityIndicator, TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors, fonts } from '@/shared/config';
@@ -13,12 +12,11 @@ type Props = Pick<TextInputProps, 'autoFocus' | 'keyboardType' | 'maxLength' | '
   /** 이름표 옆의 작은 표시 */
   mark?: string | null;
   loading?: boolean;
-  inputRef?: Ref<ComponentRef<typeof TextInput>>;
   onChange: (text: string) => void;
 };
 
 /** 밑줄만 있는 글자 입력 */
-export function TextField({ label, value, unit, placeholder, mark, loading, inputRef, onChange, ...props }: Props) {
+export function TextField({ label, value, unit, placeholder, mark, loading, onChange, ...props }: Props) {
   return (
     <View>
       <View className="flex-row flex-wrap justify-between">
@@ -28,7 +26,6 @@ export function TextField({ label, value, unit, placeholder, mark, loading, inpu
       <View className="flex-row items-center border-b border-line">
         <TextInput
           {...props}
-          ref={inputRef}
           accessibilityLabel={mark ? `${label}, ${mark}` : label}
           value={value}
           onChangeText={onChange}
