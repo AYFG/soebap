@@ -46,7 +46,7 @@ type Props = {
 
 export function MealsPage({ date, slot: initialSlot, at }: Props) {
   const router = useRouter();
-  // 글씨가 크면 음식 줄이 길어 '음식 추가'가 화면 밖으로 밀린다. 아래에 붙이고, 고른 탭과 겹치는 큰 이름을 뺀다.
+  // 글씨가 크면 음식이 보일 자리가 모자라므로, 고른 탭과 겹치는 큰 이름을 뺀다.
   const bigFont = useWindowDimensions().fontScale > 1.2;
   const { today, since } = useToday();
   const day = date ?? today;
@@ -114,16 +114,6 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
       setMessage('사진을 가져오지 못했습니다.');
     }
   };
-
-  const addFood = (
-    <Button
-      label="음식 추가"
-      accessibilityLabel={`${name}에 음식 추가`}
-      variant="line"
-      className={bigFont ? 'mb-2' : 'mt-4'}
-      onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
-    />
-  );
 
   return (
     <Screen>
@@ -206,7 +196,6 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
             </Txt>
           ))}
         </View>
-        {bigFont ? null : addFood}
 
         {last && meal.items.length === 0 ? (
           // 음식 이름을 누르면 지난 기록이 열릴 것 같아 보이므로 글자와 버튼을 나눈다. 글씨가 크면 버튼을 아래로 내린다.
@@ -230,7 +219,14 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
 
       <View className="px-6 pt-2">
         {message ? <Txt className="mb-2 text-muted">{message}</Txt> : null}
-        {bigFont ? addFood : null}
+        {/* 음식이 많아도 밀지 않고 누르게 목록 밖에 둔다. */}
+        <Button
+          label="음식 추가"
+          accessibilityLabel={`${name}에 음식 추가`}
+          variant="line"
+          className="mb-2"
+          onPress={() => router.push({ pathname: '/meals/food', params: { date: day, slot } })}
+        />
         {isToday ? (
           <Button label="사진 찍기" variant="solid" onPress={() => router.push({ pathname: '/meals/camera', params: { slot } })} />
         ) : null}
