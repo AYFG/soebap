@@ -23,7 +23,7 @@ import {
   type SavedFood,
 } from '@/entities/meal';
 import { pendingPhotosQuery, savedPhotosQuery, type MealPhoto } from '@/entities/meal-photo';
-import { copyFood, copySavedFood, recordFoods } from '@/features/log-meal';
+import { copyFood, copySavedFood, DayRow, recordFoods } from '@/features/log-meal';
 import { pickFromAlbum, queuePhotos } from '@/features/queue-meal-photo';
 import { SavedFoodPicker } from '@/features/reuse-meal';
 import { skipMeal, unskipMeal } from '@/features/skip-meal';
@@ -32,6 +32,7 @@ import { BigText, Button, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { PhotoThumb } from '@/widgets/photo-thumb';
 
 import { listed } from '../lib/listed';
+import { showMeal } from '../lib/show-meal';
 import { FoodRow } from './food-row';
 
 type Props = {
@@ -76,6 +77,7 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
   if (!meals || !meal) return <Screen>{null}</Screen>;
 
   const name = MEAL_SLOT_LABELS[slot];
+  const eatenAgain = isToday ? '오늘도 먹음' : '이날도 먹음';
   const photoSlots = pending.filter((p) => p.date === day).map((p) => p.slot);
   const foods = meals.flatMap((m) => m.items);
   const total = sumFoods(foods);
@@ -95,7 +97,7 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
     // 단추가 사라지기 전에 또 눌러도 두 번 들어가지 않게 한다.
     if (listDayMeals(day).some((m) => m.slot === slot && m.items.length > 0)) return;
     const undo = recordFoods({ date: day, slot, eatenAt: eatenAtFor(day, slot) }, foods.map(copyFood));
-    showUndo(`${name}에 음식 ${foods.length}개 기록함`, undo);
+    showUndo(`${isToday ? '오늘' : formatDate(day)} ${name}에 음식 ${foods.length}개 기록함`, undo);
   };
 
   const fromAlbum = async () => {
@@ -114,10 +116,19 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
   return (
     <Screen>
       <Header
-        title={isToday ? undefined : formatDate(day)}
         onBack={() => router.back()}
         right={pending.length > 0 ? <Button label={`확인할 사진 ${pending.length}`} onPress={() => router.push('/meals/photos')} /> : undefined}
       />
+      <View className="px-6">
+        <DayRow
+          date={day}
+          today={today}
+          onChange={(next) => {
+            setMessage(null);
+            showMeal(router, { date: next, slot });
+          }}
+        />
+      </View>
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }}>
         <BigText max={120}>{name}</BigText>
         <View className="-mx-3 mt-2 flex-row">
@@ -192,17 +203,18 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
         />
 
         {last && meal.items.length === 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`${isToday ? '오늘' : '이날'} ${name}도 똑같이 기록, ${formatDate(last.date)} · ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
-            onPress={() => repeat(last.items)}
-            className="mt-3 min-h-[64px] justify-center border border-line px-4 py-2 active:opacity-60"
-          >
-            <Txt className="font-semibold">{`${isToday ? '오늘' : '이날'} ${name}도 똑같이 기록`}</Txt>
-            <Txt numberOfLines={2} className="text-sm text-muted">
-              {`${formatDate(last.date)} · ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
+          // 음식 이름을 누르면 지난 기록이 열릴 것 같아 보이므로 글자와 버튼을 나눈다. 글씨가 크면 버튼을 아래로 내린다.
+          <View className="mt-3 flex-row flex-wrap items-center justify-end gap-2">
+            <Txt numberOfLines={3} className="flex-shrink flex-grow basis-[55%] text-sm text-muted">
+              {`지난번 ${name} · ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
             </Txt>
-          </Pressable>
+            <Button
+              label={eatenAgain}
+              accessibilityLabel={`${eatenAgain}, 지난번 ${name}과 똑같이 기록, ${last.items.map((i) => i.name).join(', ')}`}
+              variant="line"
+              onPress={() => repeat(last.items)}
+            />
+          </View>
         ) : null}
 
         <View className="mt-3">

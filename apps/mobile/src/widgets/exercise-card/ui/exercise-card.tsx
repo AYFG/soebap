@@ -153,11 +153,12 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
             </>
           ) : (
             <>
-              <Txt className={muted}>힘든 정도를 누르면 세트 완료 (10이 가장 힘듦)</Txt>
+              <Txt className={muted}>누르면 세트 완료 (10이 가장 힘듦)</Txt>
               <View className="flex-row gap-2">
                 {RPES.map((rpe) => (
                   <Button
                     key={rpe}
+                    caption="힘듦"
                     label={String(rpe)}
                     accessibilityLabel={`힘든 정도 ${rpe}${rpe === 10 ? '으로' : '로'} 세트 완료`}
                     variant="solid"

@@ -6,5 +6,6 @@ export { moveFood } from './model/move-food';
 export { moveMeal, removeMeal } from './model/move-meal';
 export { FoodForm } from './ui/food-form';
 export { FoodList } from './ui/food-list';
+export { DayRow } from './ui/day-row';
 export { MealPlace } from './ui/meal-place';
 export { SlotPicker } from './ui/slot-picker';
