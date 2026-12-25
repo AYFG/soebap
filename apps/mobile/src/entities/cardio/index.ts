@@ -15,7 +15,6 @@ export {
   CARDIO_KIND_LABELS,
   CARDIO_KINDS,
   cardioPace,
-  needsDistance,
   describeCardio,
   formatKm,
   formatPace,

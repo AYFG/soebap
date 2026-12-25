@@ -8,7 +8,6 @@ import {
   cardioPace,
   formatKm,
   metersAtSpeed,
-  needsDistance,
   speedKmh,
   type Cardio,
   type CardioField,
@@ -28,7 +27,7 @@ type Props = {
   daySessionId: string | null;
   /** 처음부터 묶어 둘지. 새로 적을 때는 묻지 않고 이대로 저장한다. */
   linked: boolean;
-  onSaved: (undo: () => void) => void;
+  onSaved: (undo: () => void, saved: Pick<Cardio, 'kind' | 'durationSeconds'>) => void;
 };
 
 /** 러닝머신의 속도는 저장하지 않고 거리로 바꾼다. */
@@ -69,9 +68,6 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
   const typing = useKeyboardVisible() && picking !== null;
   const { main, extra } = CARDIO_FIELDS[kind];
   const pace = cardioPace(kind, values);
-  // 거리 없이 가져온 예전 기록은 거리를 몰라도 다른 값을 고칠 수 있다.
-  const wasWithoutDistance = original?.kind === kind && !original.distanceMeters;
-  const missingDistance = needsDistance(kind, values) && !wasWithoutDistance;
 
   const changeKind = (next: CardioKind) => {
     setKind(next);
@@ -100,7 +96,10 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
   };
 
   const save = () =>
-    onSaved(saveCardio({ ...values, kind, date, sessionId: linked ? daySessionId : null }, original));
+    onSaved(saveCardio({ ...values, kind, date, sessionId: linked ? daySessionId : null }, original), {
+      kind,
+      durationSeconds: values.durationSeconds,
+    });
 
   return (
     <View className="flex-1 px-6">
@@ -163,10 +162,7 @@ export function CardioForm({ date, original, daySessionId, linked: initiallyLink
               <Button label="따로 기록" variant="line" selected={!linked} className="flex-1" onPress={() => setLinked(false)} />
             </View>
           ) : null}
-          {missingDistance ? (
-            <Txt className="text-muted">{kind === 'TREADMILL' ? '거리나 속도를' : '거리를'} 적으면 저장할 수 있습니다.</Txt>
-          ) : null}
-          <Button label="저장" variant="solid" disabled={missingDistance} onPress={save} />
+          <Button label="저장" variant="solid" onPress={save} />
         </View>
       )}
     </View>

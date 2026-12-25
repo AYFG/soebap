@@ -148,20 +148,19 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
           <View className="items-start px-3 pt-4">
             <Button label="종목 추가" onPress={() => setOverlay({ kind: 'ADD' })} />
             <Button label="유산소 추가" onPress={openCardio} />
-            <Button label="운동 끝내기" onPress={finish} />
           </View>
         </View>
       }
     />
   );
 
-  if (!started) {
+  if (!started && current) {
     return (
       <Screen>
         <WorkoutTimerBar title="순서" startedAt={startedAt} />
         {order}
         <View className="px-6 pt-2">
-          <Button label="시작" variant="solid" disabled={!current} onPress={() => confirmOrder(session.id)} />
+          <Button label="시작" variant="solid" onPress={() => confirmOrder(session.id)} />
         </View>
       </Screen>
     );
@@ -177,7 +176,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
           {current ? (
             <Button label="돌아가기" variant="solid" onPress={closeOverlay} />
           ) : (
-            <Button label="운동 끝" variant="solid" onPress={finish} />
+            <Button label="운동 끝내기" variant="solid" onPress={finish} />
           )}
         </View>
       </Screen>
@@ -192,11 +191,14 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
         startedAt={startedAt}
         onColor={done}
         action={
-          LAYOUT.cardioDuringWorkout ? (
-            <Button label="유산소" accessibilityLabel="유산소 추가" onColor={done} onPress={openCardio} />
-          ) : (
-            <Button label="순서" onColor={done} onPress={openOrder} />
-          )
+          <>
+            {LAYOUT.cardioDuringWorkout ? (
+              <Button label="유산소" accessibilityLabel="유산소 추가" onColor={done} onPress={openCardio} />
+            ) : (
+              <Button label="순서" onColor={done} onPress={openOrder} />
+            )}
+            <Button label="끝내기" accessibilityLabel="운동 끝내기" onColor={done} onPress={finish} />
+          </>
         }
         onPressTitle={LAYOUT.cardioDuringWorkout ? openOrder : undefined}
       />

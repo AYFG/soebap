@@ -14,23 +14,24 @@ type Props = {
   action?: ReactNode;
 };
 
-/** 지금 종목과 전체 운동 시간. 시간은 저장된 시작 시각으로 계산한다. */
+/**
+ * 지금 종목과 전체 운동 시간. 시간은 저장된 시작 시각으로 계산한다.
+ * 한 줄에 들어가지 않으면 이름을 자르지 않고 버튼과 시간을 아래 줄로 내린다.
+ */
 export function WorkoutTimerBar({ title, startedAt, onColor, onPressTitle, action }: Props) {
   const now = useNow(1000);
   return (
-    <View className="min-h-[56px] flex-row items-center justify-between px-6">
+    <View className="min-h-[56px] flex-row flex-wrap items-center px-6">
       <Pressable
         accessibilityRole={onPressTitle ? 'button' : 'text'}
         accessibilityHint={onPressTitle ? '남은 종목의 순서를 바꿉니다' : undefined}
         disabled={!onPressTitle}
         onPress={onPressTitle}
-        className="min-h-touch flex-shrink justify-center active:opacity-60"
+        className="min-h-touch max-w-full justify-center active:opacity-60"
       >
-        <Txt className="text-xl font-semibold" numberOfLines={1}>
-          {title}
-        </Txt>
+        <Txt className="text-xl font-semibold">{title}</Txt>
       </Pressable>
-      <View className="flex-row items-center pl-2">
+      <View className="ml-auto flex-row items-center pl-2">
         {action}
         <Txt className={`pl-1 ${onColor ? 'text-rest-done-text' : 'text-muted'}`} accessibilityLabel="전체 운동 시간">
           {formatClock((now - startedAt) / 1000)}

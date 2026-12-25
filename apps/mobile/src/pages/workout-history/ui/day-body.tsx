@@ -13,7 +13,7 @@ type Props = { date: string; meals: DayMeal[]; bodyWeight: BodyWeight | null };
 
 const ROW = 'min-h-[56px] flex-row items-center justify-between py-2 active:opacity-60';
 
-/** 그날의 체중과 식단. 누르면 그날의 화면이 열려 채우거나 고친다. */
+/** 그날의 식단과 체중. 누르면 그날의 화면이 열려 채우거나 고친다. */
 export function DayBody({ date, meals, bodyWeight }: Props) {
   const router = useRouter();
   const foods = meals.flatMap((m) => m.items);
@@ -23,10 +23,6 @@ export function DayBody({ date, meals, bodyWeight }: Props) {
   const { data: photos = [] } = useQuery(savedPhotosQuery(date));
   return (
     <View className="mt-6 border-t border-line px-6">
-      <Pressable accessibilityRole="button" className={`${ROW} border-b border-line`} onPress={() => router.push({ pathname: '/body-weight', params: { date } })}>
-        <Txt className="text-muted">체중</Txt>
-        <Txt className={bodyWeight ? 'font-semibold' : 'text-muted'}>{bodyWeight ? `${formatKg1(bodyWeight.weightKg)}kg` : '기록 없음'}</Txt>
-      </Pressable>
       {meals.map((m) => {
         const nutrients = describeNutrition({ ...sumFoods(m.items), kcal: null });
         const own = photos.filter((p) => p.slot === m.slot);
@@ -62,6 +58,10 @@ export function DayBody({ date, meals, bodyWeight }: Props) {
           ))}
         </View>
       ) : null}
+      <Pressable accessibilityRole="button" className={`${ROW} border-b border-line`} onPress={() => router.push({ pathname: '/body-weight', params: { date } })}>
+        <Txt className="text-muted">체중</Txt>
+        <Txt className={bodyWeight ? 'font-semibold' : 'text-muted'}>{bodyWeight ? `${formatKg1(bodyWeight.weightKg)}kg` : '기록 없음'}</Txt>
+      </Pressable>
     </View>
   );
 }

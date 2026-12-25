@@ -194,13 +194,13 @@ export function MealsPage({ date, slot: initialSlot, at }: Props) {
         {last && meal.items.length === 0 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${formatDate(last.date)} ${name} 다시 기록, ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
+            accessibilityLabel={`${isToday ? '오늘' : '이날'} ${name}도 똑같이 기록, ${formatDate(last.date)} · ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
             onPress={() => repeat(last.items)}
             className="mt-3 min-h-[64px] justify-center border border-line px-4 py-2 active:opacity-60"
           >
-            <Txt className="font-semibold">{`${formatDate(last.date)} ${name} 다시 기록`}</Txt>
+            <Txt className="font-semibold">{`${isToday ? '오늘' : '이날'} ${name}도 똑같이 기록`}</Txt>
             <Txt numberOfLines={2} className="text-sm text-muted">
-              {describeMeal({ slot, status: 'EATEN', items: last.items })}
+              {`${formatDate(last.date)} · ${describeMeal({ slot, status: 'EATEN', items: last.items })}`}
             </Txt>
           </Pressable>
         ) : null}

@@ -1,10 +1,10 @@
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 
-import { getCardio } from '@/entities/cardio';
+import { CARDIO_KIND_LABELS, getCardio } from '@/entities/cardio';
 import { getDaySessionId, getWorkout } from '@/entities/workout';
 import { CardioForm, deleteCardio } from '@/features/log-cardio';
-import { formatDate, useToday } from '@/shared/lib';
+import { formatClock, formatDate, useToday } from '@/shared/lib';
 import { Button, Header, Screen, showUndo } from '@/shared/ui';
 
 type Props = {
@@ -42,7 +42,9 @@ export function CardioPage({ id, date, sessionId }: Props) {
         original={original}
         daySessionId={daySessionId}
         linked={original ? original.sessionId !== null : sessionId !== undefined}
-        onSaved={(undo) => leave(original ? '유산소 고침' : '유산소 기록함', undo)}
+        onSaved={(undo, { kind, durationSeconds }) =>
+          leave(original ? '유산소 고침' : `${CARDIO_KIND_LABELS[kind]} ${formatClock(durationSeconds)} 기록함`, undo)
+        }
       />
     </Screen>
   );

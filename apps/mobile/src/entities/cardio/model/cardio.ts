@@ -41,10 +41,6 @@ export function normalizeCardio(kind: CardioKind, v: CardioValues): CardioValues
   };
 }
 
-/** 거리를 재는 종류는 거리가 있어야 페이스와 성장을 볼 수 있다. */
-export const needsDistance = (kind: CardioKind, v: Pick<CardioValues, 'distanceMeters'>): boolean =>
-  CARDIO_FIELDS[kind].main === 'distanceMeters' && !v.distanceMeters;
-
 /** 자동 계산한 값. 달리기는 1km당 초, 로잉은 500m당 초, 사이클은 시속(km). 계산할 수 없으면 null */
 export function paceValue(kind: CardioKind, { durationSeconds, distanceMeters }: Pick<CardioValues, 'durationSeconds' | 'distanceMeters'>): number | null {
   if (kind === 'STAIR_CLIMBER' || !distanceMeters || durationSeconds <= 0) return null;

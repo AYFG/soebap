@@ -80,9 +80,9 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           <Button label="−15초" variant="line" className="min-h-[56px] flex-1" onPress={() => adjustRestTimer(-15)} />
           <Button label="+15초" variant="line" className="min-h-[56px] flex-1" onPress={() => adjustRestTimer(15)} />
         </View>
-        <View className="-mx-3 flex-row justify-between">
+        <View className="-mx-3 flex-row flex-wrap justify-between">
           <Button label="방금 세트 되돌리기" onPress={undo} />
-          <Button label="휴식 끝내기" onPress={() => endRest()} />
+          <Button label="휴식 건너뛰기" onPress={() => endRest()} />
         </View>
       </View>
     </View>

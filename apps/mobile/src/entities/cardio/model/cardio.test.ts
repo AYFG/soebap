@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { cardioPace, describeCardio, metersAtSpeed, normalizeCardio, needsDistance, speedKmh } from './cardio';
+import { cardioPace, describeCardio, metersAtSpeed, normalizeCardio, speedKmh } from './cardio';
 
 const v = { durationSeconds: 1800, distanceMeters: 5000, speedLevel: 7, incline: 1.5, resistance: 8 };
 
@@ -24,9 +24,10 @@ test('한 줄로 요약한다', () => {
   expect(describeCardio({ kind: 'CYCLE', ...normalizeCardio('CYCLE', { ...v, distanceMeters: null }) })).toBe('30:00 · 저항 8');
 });
 
-test('거리를 재는 종류는 거리가 없으면 저장하지 않고, 사이클과 천국의 계단은 없어도 된다', () => {
-  expect([needsDistance('TREADMILL', { distanceMeters: 0 }), needsDistance('ROWING', { distanceMeters: null })]).toEqual([true, true]);
-  expect([needsDistance('CYCLE', { distanceMeters: null }), needsDistance('STAIR_CLIMBER', { distanceMeters: null })]).toEqual([false, false]);
+test('거리를 적지 않은 달리기는 거리를 비우고 시간만 보인다', () => {
+  const saved = normalizeCardio('TREADMILL', { ...v, durationSeconds: 1200, distanceMeters: 0, incline: null });
+  expect(saved.distanceMeters).toBeNull();
+  expect(describeCardio({ kind: 'TREADMILL', ...saved })).toBe('20:00');
 });
 
 test('러닝머신의 속도와 거리는 시간으로 서로 바꾼다', () => {

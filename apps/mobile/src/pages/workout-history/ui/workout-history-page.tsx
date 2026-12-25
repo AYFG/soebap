@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { BackHandler, ScrollView, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { BackHandler, ScrollView, View, type ScrollViewInstance } from 'react-native';
 
 import { getExercise } from '@/entities/exercise';
 import { routinesQuery } from '@/entities/routine';
@@ -27,6 +27,7 @@ export function WorkoutHistoryPage() {
   const [month, setMonth] = useState(date.slice(0, 7));
   const [setId, setSetId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const scroll = useRef<ScrollViewInstance>(null);
   const [picking, setPicking] = useState<{ session: WorkoutSession; swap?: SessionExercise } | 'FREE' | null>(null);
   /** 무게를 다시 적은 뒤에 바꿀 종목 */
   const [reweighing, setReweighing] = useState<{ item: SessionExercise; exerciseId: string; sets: WorkoutSet[]; weights: Record<string, number> } | null>(null);
@@ -95,7 +96,7 @@ export function WorkoutHistoryPage() {
       <View className="flex-1" importantForAccessibility={picking ? 'no-hide-descendants' : 'auto'}>
         <Screen>
           <Header title="지난 기록" onBack={() => router.back()} right={<Button label="성장" onPress={() => router.push('/progress')} />} />
-          <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
+          <ScrollView ref={scroll} className="flex-1" contentContainerStyle={{ paddingBottom: 24 }}>
             <MonthCalendar month={month} selected={date} today={today} onChangeMonth={setMonth} onSelect={select} />
             <Txt className="px-6 pb-2 pt-6 text-muted">{formatDate(date)}</Txt>
             {day ? (
@@ -104,14 +105,15 @@ export function WorkoutHistoryPage() {
                     setReweighing(null);
                     setSetId(id);
                   }} onPickExercise={pickExercise} />
-                {day.workouts.length + day.cardio.length === 0 ? <Txt className="px-6">운동 기록 없음</Txt> : null}
+                <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
                 <View className="mt-4 flex-row px-3">
                   {day.workouts.length === 0 ? <Button label="운동 추가" onPress={() => setAdding(!adding)} /> : null}
                   {day.workouts.length === 1 ? <Button label="종목 추가" onPress={() => pickExercise(day.workouts[0]!.session)} /> : null}
                   <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { date } })} />
                 </View>
                 {adding && day.workouts.length === 0 ? (
-                  <View className="flex-row flex-wrap gap-2 px-6 pt-2">
+                  // 맨 아래에서 펼쳐지므로 고를 루틴이 보이게 내린다.
+                  <View className="flex-row flex-wrap gap-2 px-6 pt-2" onLayout={() => scroll.current?.scrollToEnd()}>
                     {routines?.routines.map((r) =>
                       r.exercises.length > 0 ? (
                         <Button
@@ -128,7 +130,6 @@ export function WorkoutHistoryPage() {
                     <Button label="자유 운동" variant="line" onPress={() => setPicking('FREE')} />
                   </View>
                 ) : null}
-                <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
                 <View className="items-start px-3 pt-4">
                   {day.workouts
                     .filter((w) => w.exercises.some(hasSets))
