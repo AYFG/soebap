@@ -1,0 +1,42 @@
+import type { ImageSourcePropType } from 'react-native';
+
+import type { ExercisePicture } from '@/entities/exercise';
+
+/** 기본 종목의 자세 그림. 48dp 의 세 배인 144px 이다. */
+export const PICTURES: Record<ExercisePicture, ImageSourcePropType> = {
+  'bench-press': require('../../../../assets/exercises/bench-press.png'),
+  'incline-bench-press': require('../../../../assets/exercises/incline-bench-press.png'),
+  'incline-dumbbell-press': require('../../../../assets/exercises/incline-dumbbell-press.png'),
+  'dumbbell-fly': require('../../../../assets/exercises/dumbbell-fly.png'),
+  'chest-press': require('../../../../assets/exercises/chest-press.png'),
+  'cable-crossover': require('../../../../assets/exercises/cable-crossover.png'),
+  dips: require('../../../../assets/exercises/dips.png'),
+  deadlift: require('../../../../assets/exercises/deadlift.png'),
+  'lat-pulldown': require('../../../../assets/exercises/lat-pulldown.png'),
+  'barbell-row': require('../../../../assets/exercises/barbell-row.png'),
+  'seated-cable-row': require('../../../../assets/exercises/seated-cable-row.png'),
+  'one-arm-dumbbell-row': require('../../../../assets/exercises/one-arm-dumbbell-row.png'),
+  'pull-up': require('../../../../assets/exercises/pull-up.png'),
+  'overhead-press': require('../../../../assets/exercises/overhead-press.png'),
+  'dumbbell-shoulder-press': require('../../../../assets/exercises/dumbbell-shoulder-press.png'),
+  'dumbbell-lateral-raise': require('../../../../assets/exercises/dumbbell-lateral-raise.png'),
+  'rear-delt-fly': require('../../../../assets/exercises/rear-delt-fly.png'),
+  'face-pull': require('../../../../assets/exercises/face-pull.png'),
+  squat: require('../../../../assets/exercises/squat.png'),
+  'leg-press': require('../../../../assets/exercises/leg-press.png'),
+  'leg-curl': require('../../../../assets/exercises/leg-curl.png'),
+  'leg-extension': require('../../../../assets/exercises/leg-extension.png'),
+  lunge: require('../../../../assets/exercises/lunge.png'),
+  'romanian-deadlift': require('../../../../assets/exercises/romanian-deadlift.png'),
+  'hip-thrust': require('../../../../assets/exercises/hip-thrust.png'),
+  'calf-raise': require('../../../../assets/exercises/calf-raise.png'),
+  'barbell-curl': require('../../../../assets/exercises/barbell-curl.png'),
+  'dumbbell-curl': require('../../../../assets/exercises/dumbbell-curl.png'),
+  'hammer-curl': require('../../../../assets/exercises/hammer-curl.png'),
+  'cable-pushdown': require('../../../../assets/exercises/cable-pushdown.png'),
+  'lying-triceps-extension': require('../../../../assets/exercises/lying-triceps-extension.png'),
+  'overhead-extension': require('../../../../assets/exercises/overhead-extension.png'),
+  crunch: require('../../../../assets/exercises/crunch.png'),
+  'cable-crunch': require('../../../../assets/exercises/cable-crunch.png'),
+  legraise: require('../../../../assets/exercises/legraise.png'),
+};

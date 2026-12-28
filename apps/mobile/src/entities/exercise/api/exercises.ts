@@ -4,7 +4,7 @@ import { asc, eq } from 'drizzle-orm';
 import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
 import { nameKey } from '@/shared/lib/name';
 
-import { DEFAULT_EXERCISES } from '../model/default-exercises';
+import { DEFAULT_EXERCISES, type ExercisePicture } from '../model/default-exercises';
 import { MAX_REST_SECONDS, REST_STEP_SECONDS, type BodyPart, type Equipment, type Exercise } from '../model/types';
 
 const table = schema.workoutExercise;
@@ -62,7 +62,31 @@ export function updateExercise(
   id: string,
   values: Partial<Pick<Exercise, 'name' | 'bodyPart' | 'restSeconds' | 'incrementKg' | 'barWeightKg' | 'deleted'>>,
 ): void {
+  const before = getExercise(id);
+  if (values.name !== undefined && values.name !== before.name) keepPicture(before);
   updateRow(table, id, values);
+}
+
+const pictureSetting = (id: string) => `exercisePicture:${id}`;
+
+const defaultPicture = ({ name, equipment }: Exercise): ExercisePicture | undefined =>
+  DEFAULT_EXERCISES.find((d) => d[1] === equipment && nameKey(d[2]) === nameKey(name))?.[3];
+
+/** 기본 종목의 이름을 고치면 이름으로 그림을 찾을 수 없으므로, 고치기 전에 어느 그림인지 이 휴대폰에 적어 둔다. */
+function keepPicture(exercise: Exercise): void {
+  const picture = defaultPicture(exercise);
+  if (picture) db.insert(schema.localSetting).values({ key: pictureSetting(exercise.id), value: picture }).onConflictDoNothing().run();
+}
+
+/** 종목 id 마다 자세 그림. 직접 만든 종목은 없다. */
+export function listExercisePictures(): Map<string, ExercisePicture> {
+  const kept = new Map(db.select().from(schema.localSetting).all().map((r) => [r.key, r.value]));
+  return new Map(
+    listExercises().flatMap((e) => {
+      const picture = (kept.get(pictureSetting(e.id)) as ExercisePicture | undefined) ?? defaultPicture(e);
+      return picture ? [[e.id, picture] as const] : [];
+    }),
+  );
 }
 
 /** 바뀐 만큼(초)을 돌려준다. 15초와 한 시간 사이에서만 바꾼다. */
@@ -77,6 +101,12 @@ export const hiddenExercisesQuery = queryOptions({
   queryKey: ['exercises', 'hidden'],
   queryFn: () => listHiddenExercises(),
   meta: { tables: ['workout_exercise', 'workout_routine_exercise', 'workout_session_exercise'] },
+});
+
+export const exercisePicturesQuery = queryOptions({
+  queryKey: ['exercises', 'pictures'],
+  queryFn: () => listExercisePictures(),
+  meta: { tables: ['workout_exercise', 'local_setting'] },
 });
 
 export const exercisesQuery = queryOptions({

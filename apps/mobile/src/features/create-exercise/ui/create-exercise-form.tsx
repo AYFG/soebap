@@ -15,8 +15,10 @@ import {
 import { colors, fonts } from '@/shared/config';
 import { Button, Txt } from '@/shared/ui';
 
-export function CreateExerciseForm({ onCreated }: { onCreated: (id: string) => void }) {
-  const [name, setName] = useState('');
+type Props = { initialName?: string; onCreated: (id: string) => void };
+
+export function CreateExerciseForm({ initialName = '', onCreated }: Props) {
+  const [name, setName] = useState(initialName);
   const [bodyPart, setBodyPart] = useState<BodyPart>('CHEST');
   const [equipment, setEquipment] = useState<Equipment>('BARBELL');
   const trimmed = name.trim();
