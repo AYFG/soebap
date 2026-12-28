@@ -78,11 +78,11 @@ function keepPicture(exercise: Exercise): void {
   if (picture) db.insert(schema.localSetting).values({ key: pictureSetting(exercise.id), value: picture }).onConflictDoNothing().run();
 }
 
-/** 종목 id 마다 자세 그림. 직접 만든 종목은 없다. */
+/** 종목 id 마다 자세 그림. 직접 만든 종목은 없다. 숨긴 종목도 지금 하는 운동에는 나오므로 함께 찾는다. */
 export function listExercisePictures(): Map<string, ExercisePicture> {
   const kept = new Map(db.select().from(schema.localSetting).all().map((r) => [r.key, r.value]));
   return new Map(
-    listExercises().flatMap((e) => {
+    db.select().from(table).all().flatMap((e) => {
       const picture = (kept.get(pictureSetting(e.id)) as ExercisePicture | undefined) ?? defaultPicture(e);
       return picture ? [[e.id, picture] as const] : [];
     }),

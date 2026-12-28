@@ -1,10 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo, type ReactElement } from 'react';
-import { Pressable, View } from 'react-native';
+import { Image, Pressable, View } from 'react-native';
 
+import { exercisePicturesQuery } from '@/entities/exercise';
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
 import { Button, DragList, showUndo, Txt } from '@/shared/ui';
+
+import { PICTURES } from './pictures';
+
+const PICTURE_SIZE = 161;
 
 type Props = {
   active: ActiveWorkout;
@@ -18,6 +24,8 @@ type Props = {
 export function ExerciseOrder({ active, onSwap, onWarmup, footer }: Props) {
   // 휴식 타이머가 화면을 다시 그려도 끌고 있는 목록은 그대로 둔다.
   const remaining = useMemo(() => active.exercises.filter(isRemaining), [active.exercises]);
+  const { data: pictures } = useQuery(exercisePicturesQuery);
+  const picture = pictures?.get(remaining[0]?.exerciseId ?? '');
   const skipped = active.exercises.filter((e) => e.status === 'SKIPPED');
   const reorder = (items: SessionExercise[]) =>
     reorderExercises(
@@ -59,6 +67,9 @@ export function ExerciseOrder({ active, onSwap, onWarmup, footer }: Props) {
               {item.targetSets}세트 · {item.minReps}–{item.maxReps}회
             </Txt>
           </Pressable>
+          {index === 0 && picture ? (
+            <Image source={PICTURES[picture]} fadeDuration={0} style={{ width: PICTURE_SIZE, height: PICTURE_SIZE, marginLeft: 24 }} />
+          ) : null}
           {index === 0 ? (
             <View className="flex-row pl-3">
               <Button label="바꾸기" onPress={() => onSwap(item)} />

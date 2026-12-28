@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { beforeAll, beforeEach, expect, test } from 'vitest';
 
 import { createExercise, getExercise, listExercisePictures, listExercises, seedExercises } from '@/entities/exercise';
-import { saveExercise } from '@/features/edit-exercise/model/edit-exercise';
+import { hideExercise, saveExercise } from '@/features/edit-exercise/model/edit-exercise';
 import { db, migrateDatabase, schema } from '@/shared/db';
 
 const idOf = (name: string) => listExercises().find((e) => e.name === name)!.id;
@@ -18,7 +18,7 @@ beforeEach(() => {
 test('기본 종목에는 저마다 다른 그림이 있고, 그림 파일과 남거나 모자라지 않는다', () => {
   const pictures = [...listExercisePictures().values()];
   expect(pictures).toHaveLength(listExercises().length);
-  expect(pictures.map((p) => `${p}.png`).sort()).toEqual(readdirSync('assets/exercises').sort());
+  for (const size of ['thumb', 'main']) expect(readdirSync(`assets/exercises/${size}`).sort()).toEqual(pictures.map((p) => `${p}.png`).sort());
 });
 
 test('기본 종목은 이름을 몇 번 고치고 되돌려도 그림이 그대로다', () => {
@@ -28,6 +28,9 @@ test('기본 종목은 이름을 몇 번 고치고 되돌려도 그림이 그대
   rename(id, '평벤치');
   expect(listExercisePictures().get(id)).toBe('bench-press');
   undo();
+  expect(listExercisePictures().get(id)).toBe('bench-press');
+  // 숨겨도 지금 하는 운동에는 남는다.
+  hideExercise(id);
   expect(listExercisePictures().get(id)).toBe('bench-press');
 });
 
