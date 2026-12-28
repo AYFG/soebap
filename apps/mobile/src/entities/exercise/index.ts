@@ -12,5 +12,5 @@ export {
   seedExercises,
   updateExercise,
 } from './api/exercises';
-export type { ExercisePicture } from './model/default-exercises';
+export type { ExercisePicture } from './model/exercise-pictures';
 export * from './model/types';

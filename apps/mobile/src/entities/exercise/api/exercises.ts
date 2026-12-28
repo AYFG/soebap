@@ -4,7 +4,8 @@ import { asc, eq } from 'drizzle-orm';
 import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
 import { nameKey } from '@/shared/lib/name';
 
-import { DEFAULT_EXERCISES, type ExercisePicture } from '../model/default-exercises';
+import { DEFAULT_EXERCISES } from '../model/default-exercises';
+import { pictureOf, poseByName, type ExercisePicture } from '../model/exercise-pictures';
 import { MAX_REST_SECONDS, REST_STEP_SECONDS, type BodyPart, type Equipment, type Exercise } from '../model/types';
 
 const table = schema.workoutExercise;
@@ -69,22 +70,24 @@ export function updateExercise(
 
 const pictureSetting = (id: string) => `exercisePicture:${id}`;
 
-const defaultPicture = ({ name, equipment }: Exercise): ExercisePicture | undefined =>
-  DEFAULT_EXERCISES.find((d) => d[1] === equipment && nameKey(d[2]) === nameKey(name))?.[3];
-
-/** 기본 종목의 이름을 고치면 이름으로 그림을 찾을 수 없으므로, 고치기 전에 어느 그림인지 이 휴대폰에 적어 둔다. */
-function keepPicture(exercise: Exercise): void {
-  const picture = defaultPicture(exercise);
-  if (picture) db.insert(schema.localSetting).values({ key: pictureSetting(exercise.id), value: picture }).onConflictDoNothing().run();
+/** 이름을 고치면 이름으로 그림을 찾을 수 없으므로, 고치기 전에 어느 자세인지 이 휴대폰에 적어 둔다. */
+function keepPicture({ id, name }: Exercise): void {
+  const value = poseByName(name);
+  if (!value) return;
+  const { localSetting } = schema;
+  db.insert(localSetting).values({ key: pictureSetting(id), value }).onConflictDoUpdate({ target: localSetting.key, set: { value } }).run();
 }
 
-/** 종목 id 마다 자세 그림. 직접 만든 종목은 없다. 숨긴 종목도 지금 하는 운동에는 나오므로 함께 찾는다. */
+/**
+ * 종목 id 마다 자세 그림. 지금 이름과 같은 것을 먼저 쓰고, 없으면 이름을 고치기 전의 것을 쓴다.
+ * 숨긴 종목도 지금 하는 운동에는 나오므로 함께 찾는다.
+ */
 export function listExercisePictures(): Map<string, ExercisePicture> {
   const kept = new Map(db.select().from(schema.localSetting).all().map((r) => [r.key, r.value]));
   return new Map(
-    db.select().from(table).all().flatMap((e) => {
-      const picture = (kept.get(pictureSetting(e.id)) as ExercisePicture | undefined) ?? defaultPicture(e);
-      return picture ? [[e.id, picture] as const] : [];
+    db.select().from(table).all().flatMap(({ id, name }) => {
+      const pose = poseByName(name) ?? kept.get(pictureSetting(id));
+      return pose ? [[id, pictureOf(pose)] as const] : [];
     }),
   );
 }

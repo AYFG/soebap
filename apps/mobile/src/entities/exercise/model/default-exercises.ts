@@ -38,5 +38,3 @@ export const DEFAULT_EXERCISES = [
   ['ABS', 'OTHER', '케이블 크런치', 'cable-crunch'],
   ['ABS', 'BODYWEIGHT', '레그레이즈', 'legraise'],
 ] as const satisfies readonly (readonly [BodyPart, Equipment, string, string])[];
-
-export type ExercisePicture = (typeof DEFAULT_EXERCISES)[number][3];

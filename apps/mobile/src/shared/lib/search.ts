@@ -1,12 +1,10 @@
-import { nameKey } from './name';
+import { compactNameKey } from './name';
 
 const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 /** 받침의 순서대로, 그 받침이 다음 글자의 첫소리일 때의 자모. 겹받침은 따지지 않는다. */
 const FINALS = ' ㄱㄲ ㄴ  ㄷㄹ       ㅁㅂ ㅅㅆㅇㅈㅊㅋㅌㅍㅎ';
 const FINAL_COUNT = 28;
 const FIRST_SYLLABLE = 0xac00;
-
-const searchKey = (text: string) => nameKey(text).replace(/\s/g, '');
 
 /** 한글 글자의 번호. 한글 글자가 아니면 -1 */
 const syllable = (char: string) => (/[가-힣]/.test(char) ? char.charCodeAt(0) - FIRST_SYLLABLE : -1);
@@ -32,7 +30,7 @@ function startsWithTyped(name: string, typed: string): boolean {
 
 /** 이름의 일부나 첫소리로 찾는다. 공백과 대소문자는 따지지 않고, 찾는 말이 없으면 모두 맞는다. */
 export function matchesSearch(name: string, query: string): boolean {
-  const [key, typed] = [searchKey(name), searchKey(query)];
+  const [key, typed] = [compactNameKey(name), compactNameKey(query)];
   if (typed === '') return true;
   return Array.from({ length: key.length }, (_, i) => key.slice(i)).some((rest) => startsWithTyped(rest, typed));
 }
