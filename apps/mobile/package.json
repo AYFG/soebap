@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "fsd": "steiger ./src",
     "test": "vitest run",
-    "api:generate": "openapi-typescript ../../docs/openapi.json -o src/shared/api/schema.d.ts"
+    "api:generate": "openapi-typescript ../../docs/openapi.json -o src/shared/api/schema.d.ts",
+    "test:live": "node test/live/run.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.9",

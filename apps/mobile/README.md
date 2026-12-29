@@ -19,6 +19,7 @@ npm install
 | `npm run lint` | ESLint |
 | `npm run fsd` | Steiger로 레이어 규칙 검사 |
 | `npm test` | 계산, 기록 흐름, 서버 동기화 테스트. 계산은 저장소의 [공통 테스트 데이터](../../fixtures/README.md)로 검사 |
+| `npm run test:live -- <서버 jar>` | 동기화 코드를 이 컴퓨터에 띄운 진짜 서버에 붙여 시험. 약 1분 |
 | `npm run db:generate` | `src/shared/db/schema.ts`를 고친 뒤 마이그레이션 만들기 |
 | `npm run api:generate` | [openapi.json](../../docs/openapi.json)이 바뀐 뒤 서버 API의 타입 만들기 |
 | `npm run prebuild` | `android/` 만들기. 저장소에는 올리지 않음 |
@@ -27,6 +28,14 @@ npm install
 ## 서버 연결
 
 서버의 연결 화면이 만든 QR(`soebap://pair?url=…&code=…`)을 설정 → 서버 연결에서 찍습니다. 배포용 빌드는 `https` 주소만 받습니다. `http`는 개발용 빌드에서만 되고, 에뮬레이터에서 이 PC의 서버는 `http://10.0.2.2:<포트>`입니다.
+
+### 진짜 서버와 시험
+
+서버 폴더에서 `./gradlew bootJar`로 만든 jar를 적으면 빈 MariaDB와 서버를 띄워 시험하고 모두 치웁니다. Docker가 켜져 있어야 하고, 서버는 Java 21로 실행합니다. `java`가 다른 버전이면 `SOEBAP_JAVA`에 Java 21의 실행 파일을 적습니다.
+
+```sh
+npm run test:live -- ../server/build/libs/soebap-server-0.1.0.jar
+```
 
 ## APK
 
