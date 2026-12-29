@@ -94,7 +94,7 @@ const item = (id: string) => {
 };
 const wanted = () => listEstimates().filter((e) => e.wanted.length > 0).map((e) => [e.itemId, e.error]);
 
-test('값 없이 저장한 음식은 연결되면 뒤에서 채우고, 서버로 다시 보낸다', async () => {
+test('M4 값 없이 저장한 음식은 연결되면 뒤에서 채우고, 서버로 다시 보낸다', async () => {
   const id = add();
   await fillEstimates();
   expect([sent, wanted()]).toEqual([[], [[id, null]]]);
@@ -108,7 +108,7 @@ test('값 없이 저장한 음식은 연결되면 뒤에서 채우고, 서버로
   expect(sent).toHaveLength(1);
 });
 
-test('직접 적은 값은 덮어쓰지 않고, 칼로리와 단백질을 모두 적었으면 묻지 않는다', async () => {
+test('M3 직접 적은 값은 덮어쓰지 않고, 칼로리와 단백질을 모두 적었으면 묻지 않는다', async () => {
   saveConnection({ url: 'https://soebap.example', token: 't' });
   answer = () => reply(VALUES);
   const some = add({ kcal: 280 });
@@ -267,7 +267,7 @@ test('모르는 음식은 이름을 고칠 때까지 다시 묻지 않는다', a
   expect(item(id).kcal).toBe(315);
 });
 
-test('서버가 답을 만들지 못하면 세 번까지만 저절로 다시 묻고, 그 음식 때문에 다음 음식이 막히지 않는다', async () => {
+test('M5 서버가 답을 만들지 못하면 세 번까지만 저절로 다시 묻고, 그 음식 때문에 다음 음식이 막히지 않는다', async () => {
   saveConnection({ url: 'https://soebap.example', token: 't' });
   const id = add();
   answer = fail(504, 'ESTIMATE_TIMEOUT');

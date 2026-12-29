@@ -24,13 +24,13 @@ test('한 줄로 요약한다', () => {
   expect(describeCardio({ kind: 'CYCLE', ...normalizeCardio('CYCLE', { ...v, distanceMeters: null }) })).toBe('30:00 · 저항 8');
 });
 
-test('거리를 적지 않은 달리기는 거리를 비우고 시간만 보인다', () => {
+test('C1 거리를 적지 않은 달리기는 거리를 비우고 시간만 보인다', () => {
   const saved = normalizeCardio('TREADMILL', { ...v, durationSeconds: 1200, distanceMeters: 0, incline: null });
   expect(saved.distanceMeters).toBeNull();
   expect(describeCardio({ kind: 'TREADMILL', ...saved })).toBe('20:00');
 });
 
-test('러닝머신의 속도와 거리는 시간으로 서로 바꾼다', () => {
+test('C2 러닝머신의 속도와 거리는 시간으로 서로 바꾼다', () => {
   expect(metersAtSpeed(8, 1800)).toBe(4000);
   expect(speedKmh({ durationSeconds: 1800, distanceMeters: 4000 })).toBe(8);
   // 나누어떨어지지 않아도 고른 속도가 그대로 보인다.

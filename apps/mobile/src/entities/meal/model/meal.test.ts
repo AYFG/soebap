@@ -4,7 +4,7 @@ import { changeAmount, describeNutrition, eatenAtFor, slotAt, sumFoods, unknownN
 
 const at = (hour: number) => new Date(2030, 0, 1, hour, 30).getTime();
 
-test('끼니는 시각에 맞춰 고른다', () => {
+test('M7 끼니는 시각에 맞춰 고른다', () => {
   expect([3, 4, 10, 11, 14, 15, 17, 20, 21].map((h) => slotAt(at(h)))).toEqual([
     'SNACK', 'BREAKFAST', 'BREAKFAST', 'LUNCH', 'LUNCH', 'SNACK', 'DINNER', 'DINNER', 'SNACK',
   ]);
@@ -14,7 +14,7 @@ test('지금 시각의 끼니가 아니거나 지난 날이면 먹은 시각을 
   expect([eatenAtFor('2030-01-01', 'DINNER', at(20)), eatenAtFor('2030-01-01', 'BREAKFAST', at(20)), eatenAtFor('2029-12-31', 'DINNER', at(20))]).toEqual([at(20), null, null]);
 });
 
-test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
+test('M1 M6 칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
   const known = { kcal: 300, proteinG: 10.1, carbsG: 40.2, fatG: null };
   const foods = [known, { kcal: null, proteinG: 0.2, carbsG: null, fatG: null }];
   const sum = sumFoods(foods);
@@ -26,7 +26,7 @@ test('칼로리를 모르는 음식은 0 이 아니라 따로 센다', () => {
   expect(describeNutrition(sumFoods([]))).toBe('');
 });
 
-test('양을 바꾸면 칼로리와 단백질도 비율대로 바뀐다', () => {
+test('M2 양을 바꾸면 칼로리와 단백질도 비율대로 바뀐다', () => {
   const food = { amount: '1인분', kcal: 301, proteinG: 12.5, carbsG: 40, fatG: null };
   expect(changeAmount(food, '1.5인분')).toEqual({ amount: '1.5인분', kcal: 452, proteinG: 18.8, carbsG: 60, fatG: null });
   expect(changeAmount({ ...food, kcal: null }, '0.5인분')).toEqual({ amount: '0.5인분', kcal: null, proteinG: 6.3, carbsG: 20, fatG: null });

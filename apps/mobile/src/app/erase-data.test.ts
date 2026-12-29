@@ -167,7 +167,7 @@ test('답을 기다리는 대화는 서버에 새로 남을 수 있어 지우지
   expect(listConversations()).toEqual([]);
 });
 
-test('둘 다 지울 때는 서버에서 지웠다는 204 를 받은 다음에만 휴대폰을 지운다', async () => {
+test('D6 둘 다 지울 때는 서버에서 지웠다는 204 를 받은 다음에만 휴대폰을 지운다', async () => {
   const days = () => listBodyWeights('2030-01-01', '2030-01-31').length;
   saveBodyWeight('2030-01-10', 70, null);
   connect();

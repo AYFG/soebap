@@ -139,7 +139,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-test('휴식을 시작하면 10초 전과 끝을 제시각에 예약하고, 다음 세트를 적는다', async () => {
+test('T3 휴식을 시작하면 10초 전과 끝을 제시각에 예약하고, 다음 세트를 적는다', async () => {
   await rest();
   const next = '벤치프레스 · 60kg × 10';
   expect(alarm('warning')).toEqual({ kind: 'warning', at: T0 + REST_MS - 10_000, title: '휴식 10초 남음', body: next });
@@ -147,7 +147,7 @@ test('휴식을 시작하면 10초 전과 끝을 제시각에 예약하고, 다�
   expect(phone.countdown).toEqual({ endsAt: T0 + REST_MS, next });
 });
 
-test('앱을 떠나면 화면을 덮는 휴식 끝 알림으로, 돌아오면 덮지 않는 것으로 바꾼다', async () => {
+test('T5 앱을 떠나면 화면을 덮는 휴식 끝 알림으로, 돌아오면 덮지 않는 것으로 바꾼다', async () => {
   await rest();
   await moveTo('background');
   expect(alarm('end')).toMatchObject({ kind: 'end', at: T0 + REST_MS });
@@ -156,7 +156,7 @@ test('앱을 떠나면 화면을 덮는 휴식 끝 알림으로, 돌아오면 �
   expect(alarm('end')).toMatchObject({ kind: 'endOpen', at: T0 + REST_MS });
 });
 
-test('휴식 시간을 바꾸면 두 알림을 옮기고, 10초 안으로 줄이면 끝날 때만 알린다', async () => {
+test('T8 휴식 시간을 바꾸면 두 알림을 옮기고, 10초 안으로 줄이면 끝날 때만 알린다', async () => {
   await rest();
   await does(T0 + 1000, () => adjustRestTimer(15));
   expect([alarm('warning')?.at, alarm('end')?.at]).toEqual([T0 + REST_MS + 5000, T0 + REST_MS + 15_000]);
@@ -210,7 +210,7 @@ test('방금 울린 휴식 끝 알림은 앱으로 돌아와도 지우지 않는
   expect(phone.calls).toBe(calls);
 });
 
-test('앱이 다시 켜지면 저장된 시각으로 휴식 알림을 되살린다', async () => {
+test('T4 앱이 다시 켜지면 저장된 시각으로 휴식 알림을 되살린다', async () => {
   await rest();
   await killApp();
   // 강제 종료나 휴대폰 재시작으로 시스템의 알람까지 사라진 경우
@@ -237,7 +237,7 @@ test('꺼져 있는 동안 운동이 없어졌으면 다시 켤 때 남은 알�
   expect([phone.alarms.size, phone.countdown, phone.idle]).toEqual([0, null, null]);
 });
 
-test('설정에서 끈 휴식 알림만 예약하지 않고, 쉬는 중에 끄면 바로 지운다', async () => {
+test('T11 설정에서 끈 휴식 알림만 예약하지 않고, 쉬는 중에 끄면 바로 지운다', async () => {
   setNotificationSetting('restWarning', false);
   await rest();
   expect([alarm('warning'), alarm('end')?.at]).toEqual([null, T0 + REST_MS]);
@@ -250,7 +250,7 @@ test('설정에서 끈 휴식 알림만 예약하지 않고, 쉬는 중에 끄�
   expect([alarm('warning')?.at, alarm('end'), phone.countdown]).toEqual([T0 + REST_MS - 10_000, null, null]);
 });
 
-test('마지막 입력에서 30분 뒤로 운동 종료 확인을 예약하고, 입력할 때마다 미룬다', async () => {
+test('T9 마지막 입력에서 30분 뒤로 운동 종료 확인을 예약하고, 입력할 때마다 미룬다', async () => {
   await rest();
   expect(phone.idle).toEqual({ at: T0 + IDLE_REMIND_MS, channel: 'idle-reminder-open' });
   await does(T0 + 10_000, () => endRest());

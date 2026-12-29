@@ -25,7 +25,7 @@ test('횟수는 그 무게로 한 가장 최근 기록에서 채우고, 없으�
   expect(prefillReps(history, 62.5, 0, 8)).toBe(8);
 });
 
-test('두 번째 세트부터는 오늘 그 무게로 방금 한 횟수로 채운다', () => {
+test('S6 두 번째 세트부터는 오늘 그 무게로 방금 한 횟수로 채운다', () => {
   const history = [past([[60, 10], [60, 9]])];
   const today = [{ weightKg: 60, reps: 12 }, { weightKg: 50, reps: 15 }];
   expect(prefillReps(history, 50, 2, 8, today)).toBe(15);
@@ -36,7 +36,7 @@ test('두 번째 세트부터는 오늘 그 무게로 방금 한 횟수로 채�
   expect(prefillReps(history, 60, 1, 8, [{ weightKg: 50, reps: 15 }])).toBe(9);
 });
 
-test('워밍업은 지난번과 같게, 없으면 본 세트의 절반으로 채운다', () => {
+test('S11 워밍업은 지난번과 같게, 없으면 본 세트의 절반으로 채운다', () => {
   expect(prefillWarmup(barbell, [past([[60, 10]], [[40, 8]])], 0, 60)).toEqual({ weightKg: 40, reps: 8 });
   expect(prefillWarmup(barbell, [], 0, 65)).toEqual({ weightKg: 32.5, reps: 10 });
   expect(prefillWarmup(barbell, [], 0, 30)).toEqual({ weightKg: 20, reps: 10 });

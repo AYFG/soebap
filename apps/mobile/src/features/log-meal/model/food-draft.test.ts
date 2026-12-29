@@ -22,7 +22,7 @@ test('이름과 빈 칸이 있을 때만 추정하고, 중량이 없으면 인�
   expect([estimatesItself(typed('현미밥', '')), estimatesItself(filled())]).toEqual([true, false]);
 });
 
-test('추정한 값은 빈 칸에만 넣고, 직접 적은 값은 덮어쓰지 않는다', () => {
+test('M3 추정한 값은 빈 칸에만 넣고, 직접 적은 값은 덮어쓰지 않는다', () => {
   const draft = fillEstimate(setNutrient(typed('현미밥', '200'), 'kcal', '280'), target, ESTIMATE);
   expect(toFood(draft)).toMatchObject({ kcal: 280, proteinG: 6.4 });
   expect(toFood(setGrams(draft, '100'))).toMatchObject({ kcal: 280, proteinG: 3.2 });
@@ -34,7 +34,7 @@ test('늦게 온 추정은 이름이나 중량이 바뀌었으면 버린다', ()
   expect(estimatedCells(fillEstimate(typed('쌀밥', '200'), target, ESTIMATE))).toEqual([]);
 });
 
-test('중량을 바꾸면 추정한 값도 비례해 바뀌고, 이름을 바꾸면 비우고 다시 추정한다', () => {
+test('M2 중량을 바꾸면 추정한 값도 비례해 바뀌고, 이름을 바꾸면 비우고 다시 추정한다', () => {
   // '200' 을 지우고 '300' 을 적는 도중의 값이 섞이지 않는다
   const draft = ['20', '2', '', '3', '30', '300'].reduce(setGrams, filled());
   expect(toFood(draft)).toEqual({ name: '현미밥', amount: '300g', kcal: 450, proteinG: 9.6, carbsG: 99, fatG: 1.8 });
@@ -84,7 +84,7 @@ test('인분으로 추정한 값은 인분을 바꾸면 비례하고, 중량을 
   expect([toFood(weighed)?.kcal, estimateTarget(weighed), estimatesItself(weighed)]).toEqual([null, { name: '현미밥', amount: '150g' }, true]);
 });
 
-test('기다리지 않고 저장하면 빈 칸을 뒤에서 채우고, 일부러 지운 칸은 뺀다', () => {
+test('M4 기다리지 않고 저장하면 빈 칸을 뒤에서 채우고, 일부러 지운 칸은 뺀다', () => {
   expect(cellsToFill(setNutrient(typed('현미밥', ''), 'kcal', '280'))).toEqual(['proteinG', 'carbsG', 'fatG']);
   expect([cellsToFill(filled()), cellsToFill(setNutrient(filled(), 'kcal', ''))]).toEqual([[], []]);
   expect(cellsToFill(startDraft({ name: '현미밥', amount: '200g', kcal: null, proteinG: null, carbsG: null, fatG: null }))).toEqual([]);

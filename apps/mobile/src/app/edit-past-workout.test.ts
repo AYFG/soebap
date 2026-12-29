@@ -27,7 +27,7 @@ beforeEach(() => {
   updateSet(c!.id, { deleted: true });
 });
 
-test('세트를 더하면 직전 세트로 채우고, 운동의 시각과 루틴은 그대로다', () => {
+test('H1 H3 세트를 더하면 직전 세트로 채우고, 운동의 시각과 루틴은 그대로다', () => {
   const [before, routines] = [session(DAY), db.select().from(schema.workoutRoutine).all()];
   const volume = getSummary(before.id)!.volumeKg;
   const { setId, undo } = addPastSet(before, items(DAY)[0]!, false);
@@ -57,7 +57,7 @@ test('더한 종목은 그날보다 앞선 기록으로만 채우고, 되돌리�
   expect(listWorkSets(squat).some((s) => s.date === DAY)).toBe(false);
 });
 
-test('종목을 바꾸면 세트가 새 종목으로 옮겨 가 성장과 다음 무게에 쓰인다', () => {
+test('H5 종목을 바꾸면 세트가 새 종목으로 옮겨 가 성장과 다음 무게에 쓰인다', () => {
   const [bench, dumbbell] = [idOf('벤치프레스'), idOf('덤벨 플라이')];
   const volume = getSummary(session(DAY).id)!.volumeKg;
   const undo = swapPastExercise(items(DAY)[0]!, dumbbell);
@@ -101,7 +101,7 @@ test('운동하는 중에 루틴을 지운 지난 운동을 고쳐도 지금 운
   expect(sets(DAY)).toEqual([['풀업', '0x8']]);
 });
 
-test('음수 무게가 있으면 맨몸이 아닌 종목으로는 무게를 다시 적어야 바꾸고, 되돌리면 무게도 돌아온다', () => {
+test('H2 음수 무게가 있으면 맨몸이 아닌 종목으로는 무게를 다시 적어야 바꾸고, 되돌리면 무게도 돌아온다', () => {
   const [pullUp, bench] = [idOf('풀업'), idOf('벤치프레스')];
   swapPastExercise(items(DAY)[0]!, pullUp);
   const [first, second] = items(DAY)[0]!.sets;

@@ -8,6 +8,7 @@ on:
       - "apps/mobile/**"
       - "fixtures/**"
       - "docs/openapi.json"
+      - "docs/product.md"
       - ".github/workflows/app.yml"
   workflow_dispatch:
     inputs:

@@ -66,7 +66,7 @@ test('빈 질문과 1000자를 넘는 질문은 보내지 않는다', () => {
   expect(listConversations()).toEqual([]);
 });
 
-test('실패하면 까닭을 적고, 다시 시킬 때만 같은 id 로 보낸다', async () => {
+test('Q2 실패하면 까닭을 적고, 다시 시킬 때만 같은 id 로 보낸다', async () => {
   replies = [() => Promise.reject(new Error('끊김')), fail(502, 'ASSISTANT_FAILED'), answered('답')];
   const id = ask('질문', null, nothing)!;
   await idle();

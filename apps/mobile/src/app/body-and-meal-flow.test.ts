@@ -28,7 +28,7 @@ beforeEach(() => {
   }
 });
 
-test('체중은 하루에 하나이고, 다시 적으면 같은 기록을 고친다', () => {
+test('B1 체중은 하루에 하나이고, 다시 적으면 같은 기록을 고친다', () => {
   saveBodyWeight(DAY, 72.4, 1000);
   const { id } = getBodyWeight(DAY)!;
   const undo = saveBodyWeight(DAY, 72.1, 2000);
@@ -46,7 +46,7 @@ test('체중은 하루에 하나이고, 다시 적으면 같은 기록을 고친
   expect(listBodyWeights('2030-01-01', '2030-01-31').map((w) => w.id)).toEqual([id]);
 });
 
-test('7일 평균은 기준일까지 7일만 본다', () => {
+test('B2 7일 평균은 기준일까지 7일만 본다', () => {
   saveBodyWeight('2030-01-03', 90, null);
   saveBodyWeight('2030-01-04', 70, null);
   saveBodyWeight(DAY, 72, null);
@@ -126,7 +126,7 @@ test('늘 거르는 끼니는 하루에 한 번만 채우고, 앱을 열지 않�
   expect(getHabitualSkips()).toEqual({ slots: ['BREAKFAST'], appliedThrough: DAY });
 });
 
-test('자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 하나만 둔다', () => {
+test('M13 자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 하나만 둔다', () => {
   saveFood({ ...rice, name: '우유' });
   saveFood(rice);
   recordFoods({ date: DAY, slot: 'LUNCH', eatenAt: null }, [rice]);
@@ -134,7 +134,7 @@ test('자주 먹는 메뉴는 많이 기록한 순서이고, 같은 이름은 �
   expect(listSavedFoods().map((f) => [f.name, f.kcal])).toEqual([['김밥', 500], ['우유', 480]]);
 });
 
-test('사진은 확인해야 기록이 되고, 되돌리면 다시 확인할 사진이 된다', () => {
+test('M9 사진은 확인해야 기록이 되고, 되돌리면 다시 확인할 사진이 된다', () => {
   const photo = { id: 'p1', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
   insertPhotos([photo]);
   expect(meal('DINNER').status).toBe('NONE');
@@ -156,7 +156,7 @@ test('확인하다 만 사진은 고친 목록이 남고, 늦게 온 분석은 �
   expect(photoFoods(getPhoto('p2')!)).toHaveLength(2);
 });
 
-test('확인한 사진은 기록한 음식과 이어지고, 사진을 지워도 음식은 남는다', () => {
+test('M10 확인한 사진은 기록한 음식과 이어지고, 사진을 지워도 음식은 남는다', () => {
   const photo = { id: 'p3', date: DAY, slot: 'DINNER' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
   const confirm = () => confirmPhoto(photo, [{ ...rice, source: 'MANUAL' }], (f) => addFoods({ date: DAY, slot: 'DINNER', eatenAt: 7 }, f));
   insertPhotos([photo]);
@@ -247,7 +247,7 @@ test('사진의 음식을 모두 옮기면 사진도 따라가고, 일부만 옮
   expect(listPendingPhotos().map((p) => p.id)).toEqual(['p5']);
 });
 
-test('끼니를 통째로 옮기면 음식의 값과 사진이 그대로 따라가고, 바뀐 끼니와 음식을 서버에 다시 보낸다', () => {
+test('M8 끼니를 통째로 옮기면 음식의 값과 사진이 그대로 따라가고, 바뀐 끼니와 음식을 서버에 다시 보낸다', () => {
   const photo = { id: 'p6', date: DAY, slot: 'LUNCH' as const, takenAt: 7, confirmedAt: null, foods: null, draft: null, itemIds: null, analysisError: null };
   insertPhotos([photo]);
   confirmPhoto(photo, [{ ...rice, source: 'AI' }], (f) => addFoods({ date: DAY, slot: 'LUNCH', eatenAt: 7 }, f));

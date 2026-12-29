@@ -53,7 +53,7 @@ beforeEach(async () => {
   Object.assign(disk, { name: '', text: '', canceled: false });
 });
 
-test('내보낸 파일을 새 휴대폰에서 가져오면 지운 것까지 같고, 두 번 가져와도 그대로다', async () => {
+test('D3 내보낸 파일을 새 휴대폰에서 가져오면 지운 것까지 같고, 두 번 가져와도 그대로다', async () => {
   fill();
   const before = rows();
   expect(before.every((r) => r.length > 0)).toBe(true);
@@ -116,7 +116,7 @@ test('파일에 서버 주소와 토큰이 없다', async () => {
   expect(disk.text).not.toMatch(/soebap\.example|secret-token/);
 });
 
-test('망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아무것도 바꾸지 않는다', async () => {
+test('D5 망가진 파일과 더 새로운 파일은 까닭을 나눠 알리고 아무것도 바꾸지 않는다', async () => {
   fill();
   await exportRecords('APP');
   const before = rows();
@@ -240,7 +240,7 @@ test('서버에 있을 수 있으면 원래 이름의 기본 종목을 지웠다
   expect([listExercises().length, db.select().from(s.workoutExercise).all().length]).toEqual([35, 70]);
 });
 
-test('이미 기록한 휴대폰에서 가져오면 이름이 같은 종목은 하나가 되고 기록이 이어진다', async () => {
+test('D4 이미 기록한 휴대폰에서 가져오면 이름이 같은 종목은 하나가 되고 기록이 이어진다', async () => {
   const bench = () => listExercises().find((e) => e.name === '벤치프레스')!;
   seedExercises();
   addPastWorkout(createRoutine([bench().id]), '2030-01-01');

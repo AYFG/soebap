@@ -64,7 +64,7 @@ class RestAlertTest {
   private fun soundService() = shadowOf(app).nextStartedService?.component?.className
 
   @Test
-  fun `알림마다 정한 시각에 알람 시계로 예약하고, 끝 알림은 나중 것 하나만 남긴다`() {
+  fun `T4 알림마다 정한 시각에 알람 시계로 예약하고, 끝 알림은 나중 것 하나만 남긴다`() {
     alert(RestAlertKind.WARNING).schedule(app, 1_000)
     alert(RestAlertKind.END).schedule(app, 11_000)
     alert(RestAlertKind.END_OPEN).schedule(app, 12_000)
@@ -90,7 +90,7 @@ class RestAlertTest {
   }
 
   @Test
-  fun `소리 모드에서는 소리와 진동을 모두 시스템에 맡긴다`() {
+  fun `T6 소리 모드에서는 소리와 진동을 모두 시스템에 맡긴다`() {
     route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
     ring(AudioManager.RINGER_MODE_NORMAL)
     assertEquals("rest-end-sound", shown()?.channelId)
@@ -99,14 +99,14 @@ class RestAlertTest {
   }
 
   @Test
-  fun `진동 모드에서는 진동 채널로 알리고, 이어폰이 없으면 소리를 내지 않는다`() {
+  fun `T6 진동 모드에서는 진동 채널로 알리고, 이어폰이 없으면 소리를 내지 않는다`() {
     ring(AudioManager.RINGER_MODE_VIBRATE)
     assertEquals("rest-end-vibrate", shown()?.channelId)
     assertNull(soundService())
   }
 
   @Test
-  fun `진동 모드에서 이어폰으로 듣고 있으면 이어폰으로 소리를 내는 서비스를 켠다`() {
+  fun `T6 진동 모드에서 이어폰으로 듣고 있으면 이어폰으로 소리를 내는 서비스를 켠다`() {
     route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
     ring(AudioManager.RINGER_MODE_VIBRATE)
     assertEquals(RestSoundService::class.java.name, soundService())
@@ -121,7 +121,7 @@ class RestAlertTest {
   }
 
   @Test
-  fun `무음 모드에서는 이어폰이 있어도 소리 없이 직접 진동한다`() {
+  fun `T6 무음 모드에서는 이어폰이 있어도 소리 없이 직접 진동한다`() {
     route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
     ring(AudioManager.RINGER_MODE_SILENT)
     assertEquals("rest-end-vibrate", shown()?.channelId)
@@ -131,7 +131,7 @@ class RestAlertTest {
   }
 
   @Test
-  fun `방해 금지 중이거나 알림이 꺼져 있으면 직접 소리나 진동을 내지 않는다`() {
+  fun `T7 방해 금지 중이거나 알림이 꺼져 있으면 직접 소리나 진동을 내지 않는다`() {
     route(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
     notifications.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
     ring(AudioManager.RINGER_MODE_SILENT)
@@ -145,7 +145,7 @@ class RestAlertTest {
   }
 
   @Test
-  fun `화면을 덮는 것은 앱을 떠났을 때의 휴식 끝뿐이고, 진동 채널에는 소리가 없다`() {
+  fun `T5 화면을 덮는 것은 앱을 떠났을 때의 휴식 끝뿐이고, 진동 채널에는 소리가 없다`() {
     val high =
       RestAlertKind.entries.filter { kind ->
         val sound = kind.channelFor(app, AudioManager.RINGER_MODE_NORMAL)

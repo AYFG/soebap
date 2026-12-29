@@ -73,7 +73,7 @@ test('기본 종목은 한 번만 넣는다', () => {
   expect(listExercises()).toHaveLength(35);
 });
 
-test('루틴 이름은 부위로 짓고, 순서를 바꾸거나 종목을 지우면 다시 짓는다', () => {
+test('R4 루틴 이름은 부위로 짓고, 순서를 바꾸거나 종목을 지우면 다시 짓는다', () => {
   const id = makeRoutine('케이블 푸시다운', '벤치프레스', '오버헤드프레스', '딥스');
   const routine = () => listRoutines().find((r) => r.id === id)!;
   expect(routine().name).toBe('가슴·어깨·삼두');
@@ -86,7 +86,7 @@ test('루틴 이름은 부위로 짓고, 순서를 바꾸거나 종목을 지우
   expect(routine().name).not.toBe('');
 });
 
-test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', () => {
+test('R1 루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', () => {
   const [a, b, c] = [makeRoutine('벤치프레스'), makeRoutine('랫풀다운'), makeRoutine('스쿼트')];
   const run = (id: string, day: number) => {
     startWorkout(id, T0 + day * 24 * 60 * MIN);
@@ -107,7 +107,7 @@ test('루틴은 순서대로 돌고, 지운 루틴의 다음부터 잇는다', (
   expect(getNextRoutineId()).toBe(a);
 });
 
-test('자유 운동은 루틴 없이 시작하고, 다음 차례와 루틴 목록을 바꾸지 않는다', () => {
+test('R2 자유 운동은 루틴 없이 시작하고, 다음 차례와 루틴 목록을 바꾸지 않는다', () => {
   const [bench, squat] = [exerciseId('벤치프레스'), exerciseId('스쿼트')];
   expect(() => startFreeWorkout([])).toThrow();
   const id = startFreeWorkout([bench, squat], T0);
@@ -148,7 +148,7 @@ test('빠뜨린 자유 운동도 앞선 기록으로 채워 추가하고 되돌�
   expect(listPastSessions('2030-01-05', '2030-01-05')).toEqual([]);
 });
 
-test('시작부터 끝까지: 휴식, 되돌리기, 요약', () => {
+test('S7 S9 T1 T12 시작부터 끝까지: 휴식, 되돌리기, 요약', () => {
   const routine = makeRoutine('벤치프레스', '랫풀다운');
   const id = startWorkout(routine, T0);
   expect(startWorkout(routine, T0)).toBe(id);
@@ -181,7 +181,7 @@ test('시작부터 끝까지: 휴식, 되돌리기, 요약', () => {
   expect(current().sets).toHaveLength(1);
 });
 
-test('휴식 시간을 바꾸면 그 종목에 기억하고, 15초 아래로 내려가지 않는다', () => {
+test('T2 휴식 시간을 바꾸면 그 종목에 기억하고, 15초 아래로 내려가지 않는다', () => {
   startWorkout(makeRoutine('벤치프레스'), T0);
   lift(T0);
   adjustRestTimer(15, T0 + 1000);
@@ -194,7 +194,7 @@ test('휴식 시간을 바꾸면 그 종목에 기억하고, 15초 아래로 내
   expect(restPhase(getActiveWorkout()!.state, T0 + 3000).kind).toBe('NONE');
 });
 
-test('순서, 건너뛰기, 교체는 오늘만 바뀌고 하던 종목은 이어서 한다', () => {
+test('R3 S4 순서, 건너뛰기, 교체는 오늘만 바뀌고 하던 종목은 이어서 한다', () => {
   const routine = makeRoutine('벤치프레스', '오버헤드프레스', '케이블 푸시다운');
   const id = startWorkout(routine, T0);
   const [bench, press, push] = getActiveWorkout()!.exercises.map((e) => e.id) as [string, string, string];
@@ -219,7 +219,7 @@ test('순서, 건너뛰기, 교체는 오늘만 바뀌고 하던 종목은 이�
   ]);
 });
 
-test('운동 중에 넣은 종목은 고른 순서대로 맨 뒤에 붙고 루틴은 그대로다', () => {
+test('S14 운동 중에 넣은 종목은 고른 순서대로 맨 뒤에 붙고 루틴은 그대로다', () => {
   const routine = makeRoutine('벤치프레스', '오버헤드프레스');
   const id = startWorkout(routine, T0);
   const names = () => getActiveWorkout()!.exercises.map((e) => e.exercise.name);
@@ -254,7 +254,7 @@ test('넣은 종목의 세트를 하고 되돌리면 그 세트와 휴식도 지
   expect(currentExercise(getActiveWorkout()!.exercises)).toBeUndefined();
 });
 
-test('끝난 운동에 종목을 넣으면 이어서 하고, 되돌리면 원래 시각으로 다시 끝난다', () => {
+test('S5 끝난 운동에 종목을 넣으면 이어서 하고, 되돌리면 원래 시각으로 다시 끝난다', () => {
   const routine = makeRoutine('벤치프레스');
   const id = startWorkout(routine, T0);
   lift(T0 + MIN);
@@ -297,7 +297,7 @@ test('다른 운동을 하고 있으면 끝난 운동에 종목을 넣지 않는
   expect(getWorkout(id)!.exercises).toHaveLength(1);
 });
 
-test('종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸다', () => {
+test('T10 종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸다', () => {
   const id = startWorkout(makeRoutine('벤치프레스'), T0);
   lift(T0 + 5 * MIN);
   expect(finishAbandonedWorkout(T0 + 5 * MIN + IDLE_FINISH_MS - 1)).toBeNull();
@@ -318,7 +318,7 @@ test('한 세트도 하지 않은 운동은 남기지 않고 다음 차례도 �
   expect(current().exercise.name).toBe('벤치프레스');
 });
 
-test('다음 세트는 방금 세트로, 다음 운동의 첫 세트는 지난번 첫 세트로 채운다', () => {
+test('S6 다음 세트는 방금 세트로, 다음 운동의 첫 세트는 지난번 첫 세트로 채운다', () => {
   const plan = () => planSet(getActiveWorkout()!, current(), getExerciseHistory(current().exerciseId, getActiveWorkout()!.session.id), {});
   startWorkout(makeRoutine('벤치프레스'), T0);
   expect(plan()).toMatchObject({ weightKg: 20, reps: 8 });
@@ -333,7 +333,7 @@ test('다음 세트는 방금 세트로, 다음 운동의 첫 세트는 지난�
   expect(plan()).toMatchObject({ index: 1, weightKg: 65, reps: 10 });
 });
 
-test('운동 중에 유산소를 기록해도 운동과 휴식은 이어지고, 세트 없이 끝내면 유산소만 남는다', () => {
+test('C3 운동 중에 유산소를 기록해도 운동과 휴식은 이어지고, 세트 없이 끝내면 유산소만 남는다', () => {
   const id = startWorkout(makeRoutine('벤치프레스'), T0);
   const cardio = { kind: 'STAIR_CLIMBER', date: '2030-01-01', sessionId: id, durationSeconds: 1200, distanceMeters: null, speedLevel: 7, incline: null, resistance: null } as const;
   lift(T0 + MIN);
@@ -377,7 +377,7 @@ test('지난 운동은 최근 것부터 모으고, 되돌린 세트와 지금 �
   expect(history[0]!.warmups).toEqual([{ weightKg: 30, reps: 10 }]);
 });
 
-test('빠뜨린 운동은 그날보다 앞선 기록으로 채우고 시간과 RPE 는 비운다', () => {
+test('H4 빠뜨린 운동은 그날보다 앞선 기록으로 채우고 시간과 RPE 는 비운다', () => {
   const routine = makeRoutine('벤치프레스');
   for (const [day, weightKg] of [[0, 60], [4, 80]] as const) {
     startWorkout(routine, T0 + day * 24 * 60 * MIN);
@@ -424,7 +424,7 @@ test('고칠 때마다 revision 이 1씩 늘고, 지우면 표시만 남는다',
   expect(row).toMatchObject({ revision: 2, deleted: true, uploadedRevision: 0 });
 });
 
-test('오늘 세트를 늘리거나 줄이면 그날 목표만 바뀌고 휴식은 이어진다', () => {
+test('S10 오늘 세트를 늘리거나 줄이면 그날 목표만 바뀌고 휴식은 이어진다', () => {
   const routine = makeRoutine('벤치프레스', '랫풀다운');
   const id = startWorkout(routine, T0);
   const bench = current().id;
@@ -481,7 +481,7 @@ test('마지막 세트로 끝난 운동도 세트를 지우지 않고 한 세트
   expect(getSummary(id)).toMatchObject({ setCount: 3, durationSeconds: 6 * 60 });
 });
 
-test('본 세트의 무게를 바꾸면 워밍업의 절반 무게와 휴식 뒤 다음 세트에도 쓴다', () => {
+test('S8 S11 본 세트의 무게를 바꾸면 워밍업의 절반 무게와 휴식 뒤 다음 세트에도 쓴다', () => {
   const id = startWorkout(makeRoutine('벤치프레스'), T0);
   const item = current();
   const plan = () => planSet(getActiveWorkout()!, current(), [], useSetDraft.getState().drafts);

@@ -15,7 +15,7 @@ beforeAll(async () => {
 
 const letters = () => new QueryClient().fetchQuery({ ...monthQuery('2030-01'), staleTime: 0 });
 
-test('루틴을 지우거나 새로 만들어도 지난 기록의 루틴 글자는 그대로다', async () => {
+test('R5 루틴을 지우거나 새로 만들어도 지난 기록의 루틴 글자는 그대로다', async () => {
   const [exercise] = listExercises();
   const [a, b] = [createRoutine([exercise!.id]), createRoutine([exercise!.id])];
   addPastWorkout(a, '2030-01-01');

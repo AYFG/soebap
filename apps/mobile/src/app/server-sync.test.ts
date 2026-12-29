@@ -188,7 +188,7 @@ test('틀린 코드로는 연결하지 않는다', async () => {
   expect(getConnection()).toBeNull();
 });
 
-test('새 휴대폰은 고를 때까지 올리지 않고, 가져오면 이전 기록과 같아진다', async () => {
+test('D7 새 휴대폰은 고를 때까지 올리지 않고, 가져오면 이전 기록과 같아진다', async () => {
   workout();
   saveBodyWeight('2030-01-09', 73, 1_893_456_000_000);
   await pairServer(LINK, '이전 휴대폰');

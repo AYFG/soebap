@@ -5,14 +5,14 @@ import { matchesSearch } from './search';
 const NAMES = ['벤치프레스', '인클라인 벤치프레스', '덤벨 플라이', '스쿼트', 'T바 로우'];
 const find = (query: string) => NAMES.filter((name) => matchesSearch(name, query));
 
-test('이름의 일부로 찾고, 공백과 대소문자는 따지지 않는다', () => {
+test('R9 이름의 일부로 찾고, 공백과 대소문자는 따지지 않는다', () => {
   expect(find('벤치')).toEqual(['벤치프레스', '인클라인 벤치프레스']);
   expect(find('인클라인벤치')).toEqual(['인클라인 벤치프레스']);
   expect(find(' 덤 벨플 ')).toEqual(['덤벨 플라이']);
   expect(find('t바')).toEqual(['T바 로우']);
 });
 
-test('첫소리로 찾는다', () => {
+test('R9 첫소리로 찾는다', () => {
   expect(find('ㅂㅊㅍ')).toEqual(['벤치프레스', '인클라인 벤치프레스']);
   expect(find('ㄷㅂㅍ')).toEqual(['덤벨 플라이']);
   expect(find('스ㅋ')).toEqual(['스쿼트']);

@@ -18,13 +18,13 @@ function check(actual: number | null, expected: number | null, tolerance: number
   else expect(Math.abs(actual - expected)).toBeLessThanOrEqual(tolerance);
 }
 
-describe('추정 1RM', () => {
+describe('S1 S2 추정 1RM', () => {
   const f = load<Fixture<'days'>>('estimated-one-rep-max.json');
   test.each(f.sets)('$name', (c) => check(estimatedOneRepMax(c.input), c.expected, f.tolerance));
-  test.each(f.days)('그날: $name', (c) => check(bestOneRepMax(c.input), c.expected, f.tolerance));
+  test.each(f.days)('S3 그날: $name', (c) => check(bestOneRepMax(c.input), c.expected, f.tolerance));
 });
 
-describe('볼륨', () => {
+describe('S1 S12 볼륨', () => {
   const f = load<Fixture<'totals'>>('volume.json');
   test.each(f.sets)('$name', (c) => check(setVolume(c.input), c.expected, f.tolerance));
   test.each(f.totals)('합계: $name', (c) => check(totalVolume(c.input), c.expected, f.tolerance));

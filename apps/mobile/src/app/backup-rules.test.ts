@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 const require = createRequire(import.meta.url);
 type Mods = { mods: { android: Record<'dangerous' | 'manifest', (config: unknown) => Promise<unknown>> } };
 
-test('구글 백업과 새 휴대폰으로 옮기기에 기록 DB 만 넣는다', async () => {
+test('D1 구글 백업과 새 휴대폰으로 옮기기에 기록 DB 만 넣는다', async () => {
   const root = mkdtempSync(join(tmpdir(), 'soebap-'));
   try {
     const plugin = require('../../plugins/with-backup-rules') as (config: object) => Mods;

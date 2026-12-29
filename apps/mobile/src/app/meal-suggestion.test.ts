@@ -57,7 +57,7 @@ test('제안이 없는 답은 전과 같다', async () => {
   expect(getQuestion(await receive())).toMatchObject({ answer: '답', mealSuggestions: null, error: null });
 });
 
-test('제안은 누르기 전에는 기록하지 않고, 한 번만 들어간다', async () => {
+test('Q1 제안은 누르기 전에는 기록하지 않고, 한 번만 들어간다', async () => {
   const id = await receive([lunch]);
   expect(eaten()).toEqual([]);
   expect(logSuggestion(at(id), { replace: false })).not.toBeNull();

@@ -40,7 +40,7 @@ test('종목을 고치면 지난 기록과 루틴에 새 이름으로 나오고,
   expect(routines()[0]![0]).toBe('가슴·등');
 });
 
-test('빈 이름과 이미 있는 이름은 막고, 숨긴 종목의 이름도 막는다', () => {
+test('R6 빈 이름과 이미 있는 이름은 막고, 숨긴 종목의 이름도 막는다', () => {
   const id = idOf('벤치프레스');
   expect(() => edit(id, { name: '  ' })).toThrow();
   expect(() => edit(id, { name: ' 스쿼트 ' })).toThrow();
@@ -54,7 +54,7 @@ test('빈 이름과 이미 있는 이름은 막고, 숨긴 종목의 이름도 �
   expect(getExercise(twin).restSeconds).toBe(60);
 });
 
-test('종목을 숨기면 목록과 루틴에서 빠지고 기록과 지금 운동에는 남는다', () => {
+test('R7 R8 종목을 숨기면 목록과 루틴에서 빠지고 기록과 지금 운동에는 남는다', () => {
   const [bench, row] = [idOf('벤치프레스'), idOf('랫풀다운')];
   const a = createRoutine([bench, row]);
   const only = createRoutine([bench]);
