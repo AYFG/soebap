@@ -52,6 +52,16 @@ cd android
 
 Windows에서 경로가 260자를 넘어 `ninja: error: mkdir(...)`로 실패하면 저장소를 짧은 경로에 둡니다. 릴리스 빌드는 폴더 이름이 더 길어서, 그래도 실패하면 `android/app/build.gradle`의 `externalNativeBuild.cmake.buildStagingDirectory`를 짧은 경로로 바꿉니다.
 
+## 화면 시험
+
+[Maestro](https://maestro.mobile.dev)로 에뮬레이터에서 운동 한 번과 식단 입력 한 번을 실제로 눌러 봅니다. 릴리스 APK를 설치한 에뮬레이터에서 실행하고, 두 시험에 약 2분 걸립니다. 화면의 글자로 찾으므로 문구를 바꾸면 `.maestro/`도 고칩니다. GitHub Actions에서는 돌리지 않습니다.
+
+```sh
+maestro test --device emulator-5554 .maestro
+```
+
+시험은 앱의 데이터를 지우고 시작합니다. 기록이 있는 휴대폰에서 돌리지 않게 `--device`로 에뮬레이터를 적습니다.
+
 ## 휴식 알림 테스트
 
 예약과 취소는 `npm test`가, 울리는 순간의 소리 모드별 동작은 네이티브 테스트가 검사합니다. 네이티브 테스트는 `npm run prebuild`를 한 뒤 휴대폰 없이 실행합니다.

@@ -8,9 +8,9 @@ const numbers = (text: string) => [...text.matchAll(NUMBER)].map(([, n]) => n!);
 
 // 설명에 예로 든 번호는 빼고 센다.
 const rules = numbers(body.split('## 규칙 번호')[0]!);
-const files = [...globSync('src/**/*.test.ts'), ...globSync('modules/*/android/src/test/**/*.kt')];
+const files = [...globSync('src/**/*.test.ts'), ...globSync('modules/*/android/src/test/**/*.kt'), ...globSync('.maestro/*.yaml')];
 const tested = new Set(
-  files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/['`]((?:[RSTPCMBHQD]\d+ )+)/g)].flatMap(([, n]) => n!.trim().split(' '))),
+  files.flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/(?:['`]|^name: )((?:[RSTPCMBHQD]\d+ )+)/gm)].flatMap(([, n]) => n!.trim().split(' '))),
 );
 
 test('규칙 번호는 겹치지 않고, 테스트 이름의 번호는 기획에 있다', () => {

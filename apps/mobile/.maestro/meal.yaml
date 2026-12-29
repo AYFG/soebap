@@ -1,0 +1,52 @@
+# 새로 설치한 앱에서 음식 하나를 직접 적는다. 서버에 연결하지 않는다.
+# 입력 칸은 이름표와 글자가 같아 두 번째 것을 누른다.
+appId: dev.soebap.app
+name: D2 M12 음식을 직접 적고, 앱을 다시 켜도 남는다
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn: "식단"
+- assertVisible: "기록 없음"
+- tapOn: ".*에 음식 추가"
+- tapOn: "음식 이름"
+- inputText: "닭가슴살"
+- tapOn:
+    text: "중량 \\(선택\\)"
+    index: 1
+- inputText: "150"
+# 키보드가 아래 칸을 가리므로 내리고 누른다
+- hideKeyboard
+- assertVisible: "서버에 연결되어 있지 않아.*"
+- tapOn:
+    text: "칼로리"
+    index: 1
+- inputText: "248"
+- hideKeyboard
+- tapOn:
+    text: "단백질"
+    index: 1
+- inputText: "46"
+- hideKeyboard
+- takeScreenshot: 8-음식-적기
+- tapOn: "추가"
+- assertVisible: ".*에 닭가슴살 기록함"
+- assertVisible: "닭가슴살"
+- assertVisible: ".*248.*kcal.*"
+- takeScreenshot: 9-식단
+
+# 하루씩 옮기고, 오늘 이후로는 가지 않는다
+- tapOn: "전날"
+- assertVisible: "기록 없음"
+- assertNotVisible: "닭가슴살"
+- tapOn: "다음 날"
+- assertVisible: "닭가슴살"
+- tapOn: "다음 날"
+- assertVisible: "오늘"
+- assertVisible: "닭가슴살"
+
+- stopApp
+- launchApp
+- tapOn: "식단"
+- assertVisible: "닭가슴살"
