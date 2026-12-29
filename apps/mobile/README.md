@@ -39,6 +39,8 @@ cd android
 
 결과는 `android/app/build/outputs/apk/`에 생깁니다.
 
+푸시하면 GitHub Actions의 `APK` 검사가 네이티브 테스트를 돌리고 arm64용 릴리스 APK가 만들어지는지 봅니다. 만든 APK는 보관하지 않습니다.
+
 Windows에서 경로가 260자를 넘어 `ninja: error: mkdir(...)`로 실패하면 저장소를 짧은 경로에 둡니다. 릴리스 빌드는 폴더 이름이 더 길어서, 그래도 실패하면 `android/app/build.gradle`의 `externalNativeBuild.cmake.buildStagingDirectory`를 짧은 경로로 바꿉니다.
 
 ## 휴식 알림 테스트

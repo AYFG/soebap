@@ -1,0 +1,64 @@
+# 릴리스 APK 가 만들어지는지 검사한다. 만든 APK 는 올리거나 배포하지 않는다.
+# 서명은 prebuild 가 만드는 디버그 키로 하므로 비밀값이 필요 없다.
+name: APK
+
+on:
+  push:
+    branches: [main, "app/**"]
+    paths:
+      - "apps/mobile/**"
+      - "!apps/mobile/**/*.test.ts"
+      - "!apps/mobile/**/*.md"
+      - ".github/workflows/apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/package-lock.json
+            apps/mobile/modules/*/android/build.gradle
+      - name: 라이브러리 설치
+        run: npm ci
+      - name: android 폴더 만들기
+        run: npm run prebuild -- --no-install
+      - name: 휴식 알림 네이티브 테스트
+        working-directory: apps/mobile/android
+        run: ./gradlew :rest-alert:testDebugUnitTest --console=plain
+      # 시간을 줄이려고 요즘 휴대폰의 구조 하나만 만든다.
+      - name: 릴리스 APK 만들기
+        working-directory: apps/mobile/android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a --console=plain
+      - name: APK 확인
+        working-directory: apps/mobile/android/app/build/outputs/apk/release
+        run: |
+          ls -l app-release.apk
+          unzip -l app-release.apk > files.txt
+          grep -q "assets/index.android.bundle" files.txt
+          grep -q "lib/arm64-v8a/" files.txt
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify app-release.apk
