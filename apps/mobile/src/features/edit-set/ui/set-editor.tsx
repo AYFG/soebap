@@ -13,19 +13,25 @@ type Props = {
   /** 세트를 지우고 되돌리는 함수를 돌려준다. */
   onRemove: () => () => void;
   onClose: () => void;
+  /** 고치거나 되돌린 뒤에 부른다. */
+  onChange?: () => void;
 };
 
 const RPES = [null, 7, 8, 9, 10] as const;
 
 /** 지난 세트 하나를 고치거나 지운다. 고르는 즉시 저장하고 되돌릴 수 있다. */
-export function SetEditor({ exercise, set, onRemove, onClose }: Props) {
+export function SetEditor({ exercise, set, onRemove, onClose, onChange }: Props) {
   const [picking, setPicking] = useState<'weightKg' | 'reps' | null>(null);
   const weight = weightFormat(exercise);
 
   const change = (values: Partial<Pick<WorkoutSet, 'weightKg' | 'reps' | 'rpe'>>) => {
-    updateSet(set.id, values);
+    const save = (next: typeof values) => {
+      updateSet(set.id, next);
+      onChange?.();
+    };
+    save(values);
     setPicking(null);
-    showUndo('세트 고침', () => updateSet(set.id, { weightKg: set.weightKg, reps: set.reps, rpe: set.rpe }));
+    showUndo('세트 고침', () => save({ weightKg: set.weightKg, reps: set.reps, rpe: set.rpe }));
   };
 
   const remove = () => {

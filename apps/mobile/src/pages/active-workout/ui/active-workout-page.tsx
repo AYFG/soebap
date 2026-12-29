@@ -8,6 +8,7 @@ import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entiti
 import {
   activeWorkoutQuery,
   currentExercise,
+  isRemaining,
   touchState,
   type ActiveWorkout,
   type SessionExercise,
@@ -16,6 +17,8 @@ import { exerciseHistoryQuery } from '@/entities/workout-set';
 import { addExercises } from '@/features/add-exercises';
 import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
+import { removeDoneSet } from '@/features/edit-past-workout';
+import { SetEditor } from '@/features/edit-set';
 import { confirmOrder } from '@/features/reorder-exercises';
 import { swapExercise } from '@/features/swap-exercise';
 import { LAYOUT } from '@/shared/config';
@@ -45,6 +48,8 @@ export function ActiveWorkoutPage() {
 function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const router = useRouter();
   const [overlay, setOverlay] = useState<Overlay>(null);
+  /** 고치고 있는 끝낸 세트 */
+  const [setId, setSetId] = useState<string | null>(null);
   const { session, state } = active;
   const { data: cardio = [] } = useQuery(sessionCardioQuery(session.id));
   const startedAt = session.startedAt ?? state.lastInputAt;
@@ -53,15 +58,22 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const { data: history } = useQuery({ ...exerciseHistoryQuery(current?.exerciseId ?? '', session.id), enabled: !!current });
   const started = state.ordered || !LAYOUT.orderBeforeStart;
   const closeOverlay = useCallback(() => setOverlay((o) => (o && o.kind !== 'ORDER' && started ? { kind: 'ORDER' } : null)), [started]);
+  const ordering = overlay ? overlay.kind === 'ORDER' : !current;
+  const edited = active.exercises
+    .filter((e) => ordering && !isRemaining(e))
+    .flatMap((item) => [...item.warmups, ...item.sets].map((set) => ({ item, set })))
+    .find(({ set }) => set.id === setId);
+  const editing = !!edited;
 
   useEffect(() => {
-    if (!overlay) return;
+    if (!overlay && !editing) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      closeOverlay();
+      if (editing) setSetId(null);
+      else closeOverlay();
       return true;
     });
     return () => sub.remove();
-  }, [overlay, closeOverlay]);
+  }, [overlay, editing, closeOverlay]);
 
   const showSummary = (id: string) => router.replace({ pathname: '/summary/[id]', params: { id } });
 
@@ -75,7 +87,10 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     });
   };
 
-  const openOrder = () => setOverlay({ kind: 'ORDER' });
+  const openOrder = () => {
+    setSetId(null);
+    setOverlay({ kind: 'ORDER' });
+  };
 
   const openCardio = () => {
     touchState(session.id);
@@ -131,6 +146,8 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
       active={active}
       onSwap={(item) => setOverlay({ kind: 'SWAP', item })}
       onWarmup={canWarmUp ? addWarmup : undefined}
+      selectedSetId={setId}
+      onSelectSet={setSetId}
       footer={
         <View>
           {cardio.map((c) => (
@@ -166,19 +183,30 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
     );
   }
 
-  if (overlay?.kind === 'ORDER' || !current) {
+  if (ordering || !current) {
     return (
       <Screen>
         <WorkoutTimerBar title={current ? '순서' : '남은 종목 없음'} startedAt={startedAt} />
         {rest.kind === 'RESTING' ? <Txt className="px-6 pb-2 text-muted">휴식 {formatClock(rest.remainingSeconds)} 남음</Txt> : null}
         {order}
-        <View className="px-6 pt-2">
-          {current ? (
-            <Button label="돌아가기" variant="solid" onPress={closeOverlay} />
-          ) : (
-            <Button label="운동 끝내기" variant="solid" onPress={finish} />
-          )}
-        </View>
+        {edited ? (
+          <SetEditor
+            key={edited.set.id}
+            exercise={edited.item.exercise}
+            set={edited.set}
+            onChange={() => touchState(session.id)}
+            onRemove={() => removeDoneSet(edited.item, edited.set)}
+            onClose={() => setSetId(null)}
+          />
+        ) : (
+          <View className="px-6 pt-2">
+            {current ? (
+              <Button label="돌아가기" variant="solid" onPress={closeOverlay} />
+            ) : (
+              <Button label="운동 끝내기" variant="solid" onPress={finish} />
+            )}
+          </View>
+        )}
       </Screen>
     );
   }

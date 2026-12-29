@@ -1,5 +1,6 @@
 import { adjustRest } from '@/entities/exercise';
 import { getActiveWorkout, REST_CLEARED, touchState, type WorkoutState } from '@/entities/workout';
+import { getSet } from '@/entities/workout-set';
 import { transact } from '@/shared/db';
 import { useNow } from '@/shared/lib';
 
@@ -44,9 +45,11 @@ export function useRestPhase(state: RestState): RestPhase {
 export function adjustRestTimer(deltaSeconds: number, now = Date.now()): void {
   transact(() => {
     const active = getActiveWorkout();
-    if (!active?.state.restEndsAt) return;
+    if (!active?.state.restEndsAt || !active.state.restSetId) return;
     const { restSetId, restEndsAt } = active.state;
-    const rested = active.exercises.find((e) => [...e.sets, ...e.warmups].some((s) => s.id === restSetId));
+    // 쉬는 동안 그 세트를 지웠어도 휴식은 이어지므로 지운 세트에서도 종목을 찾는다.
+    const owner = getSet(restSetId)?.sessionExerciseId;
+    const rested = active.exercises.find((e) => e.id === owner);
     if (!rested) return;
     const applied = adjustRest(rested.exerciseId, deltaSeconds);
     touchState(active.session.id, now, { restEndsAt: restEndsAt + applied * 1000 });

@@ -32,6 +32,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
   const plan = history && planSet(active, item, history, drafts);
   /** 방금 목표 세트를 모두 채운 종목. 한 세트 더 하면 이어서 한다. */
   const finished = active.exercises.find((e) => e.status === 'ACTIVE' && e.id !== item.id && e.sets.some((s) => s.id === active.state.restSetId) && !isRemaining(e));
+  const undoable = active.exercises.some((e) => [...e.sets, ...e.warmups].some((s) => s.id === active.state.restSetId));
   const clock = formatClock(remainingSeconds);
   const size = useBigFontSize(clock, MAX_FONT);
   const lineHeight = Math.round(size * 1.02);
@@ -81,7 +82,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           <Button label="+15초" variant="line" className="min-h-[56px] flex-1" onPress={() => adjustRestTimer(15)} />
         </View>
         <View className="-mx-3 flex-row flex-wrap justify-between">
-          <Button label="방금 세트 되돌리기" onPress={undo} />
+          {undoable ? <Button label="방금 세트 되돌리기" onPress={undo} /> : <View />}
           <Button label="휴식 건너뛰기" onPress={() => endRest()} />
         </View>
       </View>

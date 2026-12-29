@@ -54,7 +54,7 @@ Windows에서 경로가 260자를 넘어 `ninja: error: mkdir(...)`로 실패하
 
 ## 화면 시험
 
-[Maestro](https://maestro.mobile.dev)로 에뮬레이터에서 운동 한 번과 식단 입력 한 번을 실제로 눌러 봅니다. 릴리스 APK를 설치한 에뮬레이터에서 실행하고, 두 시험에 약 2분 걸립니다. 화면의 글자로 찾으므로 문구를 바꾸면 `.maestro/`도 고칩니다. GitHub Actions에서는 돌리지 않습니다.
+[Maestro](https://maestro.mobile.dev)로 에뮬레이터에서 운동 한 번, 끝낸 세트 고치기, 식단 입력 한 번을 실제로 눌러 봅니다. 릴리스 APK를 설치한 에뮬레이터에서 실행하고, 세 시험에 약 4분 걸립니다. 화면의 글자로 찾으므로 문구를 바꾸면 `.maestro/`도 고칩니다. GitHub Actions에서는 돌리지 않습니다.
 
 ```sh
 maestro test --device emulator-5554 .maestro

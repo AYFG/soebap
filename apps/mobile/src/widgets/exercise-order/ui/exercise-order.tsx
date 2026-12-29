@@ -1,9 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { Image, Pressable, View } from 'react-native';
 
 import { exercisePicturesQuery } from '@/entities/exercise';
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
+import { addDoneSet } from '@/features/edit-past-workout';
+import { SetChips, setLabel } from '@/features/edit-set';
 import { reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
 import { Button, DragList, showUndo, Txt } from '@/shared/ui';
@@ -17,16 +19,24 @@ type Props = {
   onSwap: (item: SessionExercise) => void;
   /** 맨 앞 종목에 워밍업을 더한다. 더할 수 없으면 뺀다. */
   onWarmup?: (item: SessionExercise) => void;
+  /** 고치려고 고른 끝낸 세트 */
+  selectedSetId: string | null;
+  onSelectSet: (id: string) => void;
   footer?: ReactElement;
 };
 
-/** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. */
-export function ExerciseOrder({ active, onSwap, onWarmup, footer }: Props) {
+const DONE_LABELS = { ACTIVE: '끝냄', SKIPPED: '건너뜀', SWAPPED: '바꿈' } as const;
+
+const doneSets = (e: SessionExercise) => [...e.warmups, ...e.sets];
+
+/** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. 그 아래에서 끝낸 종목의 세트를 고친다. */
+export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelectSet, footer }: Props) {
   // 휴식 타이머가 화면을 다시 그려도 끌고 있는 목록은 그대로 둔다.
   const remaining = useMemo(() => active.exercises.filter(isRemaining), [active.exercises]);
   const { data: pictures } = useQuery(exercisePicturesQuery);
   const picture = pictures?.get(remaining[0]?.exerciseId ?? '');
-  const skipped = active.exercises.filter((e) => e.status === 'SKIPPED');
+  const done = active.exercises.filter((e) => !isRemaining(e) && (e.status === 'SKIPPED' || doneSets(e).length > 0));
+  const [openId, setOpenId] = useState<string | null>(null);
   const reorder = (items: SessionExercise[]) =>
     reorderExercises(
       active.session.id,
@@ -38,18 +48,50 @@ export function ExerciseOrder({ active, onSwap, onWarmup, footer }: Props) {
     showUndo(`${item.exercise.name} 건너뜀`, () => setExerciseSkipped(item, false));
   };
 
+  const addSet = (item: SessionExercise) => {
+    const { setId, undo } = addDoneSet(active.session, item);
+    onSelectSet(setId);
+    showUndo('세트 추가함', undo);
+  };
+
   return (
     <DragList
       items={remaining}
       onReorder={reorder}
       footer={
         <View>
-          {skipped.map((item) => (
-            <View key={item.id} className="min-h-[56px] flex-row items-center justify-between border-b border-line pl-6 pr-3">
-              <Txt className="flex-1 text-muted">{item.exercise.name} · 건너뜀</Txt>
-              <Button label="다시 하기" onPress={() => setExerciseSkipped(item, false)} />
-            </View>
-          ))}
+          {done.map((item) => {
+            const sets = doneSets(item);
+            const open = item.id === openId && sets.length > 0;
+            return (
+              <View key={item.id} className="border-b border-line">
+                <View className="flex-row items-center pr-3">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityHint={open ? '접습니다' : '한 세트를 고칩니다'}
+                    accessibilityState={{ expanded: open }}
+                    disabled={sets.length === 0}
+                    onPress={() => setOpenId(open ? null : item.id)}
+                    className="min-h-[64px] flex-1 justify-center py-2 pl-6 active:opacity-60"
+                  >
+                    <Txt className="text-lg text-muted">
+                      {item.exercise.name} · {DONE_LABELS[item.status]}
+                    </Txt>
+                    {open || sets.length === 0 ? null : (
+                      <Txt className="mt-1 text-sm text-muted">{sets.map((s) => setLabel(item.exercise, s)).join(' · ')}</Txt>
+                    )}
+                  </Pressable>
+                  {item.status === 'SKIPPED' ? <Button label="다시 하기" onPress={() => setExerciseSkipped(item, false)} /> : null}
+                </View>
+                {open ? (
+                  <View className="px-6 pb-2">
+                    <SetChips exercise={item.exercise} sets={sets} selectedId={selectedSetId} onSelect={onSelectSet} />
+                    <Button label="+ 세트" accessibilityLabel={`${item.exercise.name} 세트 추가`} className="-ml-3 self-start" onPress={() => addSet(item)} />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
           {footer}
         </View>
       }

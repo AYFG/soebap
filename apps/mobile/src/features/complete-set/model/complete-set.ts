@@ -47,7 +47,7 @@ export function undoSet(now = Date.now()): WorkoutSet | null {
   return transact(() => {
     const active = getActiveWorkout();
     const set = active?.state.restSetId ? getSet(active.state.restSetId) : undefined;
-    if (!active || !set) return null;
+    if (!active || !set || set.deleted) return null;
     removeSet(set.id);
     touchState(active.session.id, now, REST_CLEARED);
     return set;

@@ -1,0 +1,97 @@
+# 끝낸 종목의 세트를 운동 중에 고친다. 서버에 연결하지 않는다.
+appId: dev.soebap.app
+name: S15 끝낸 종목의 세트를 고치고 지우고 더해도 하던 종목과 휴식이 이어진다
+---
+- launchApp:
+    clearState: true
+    permissions:
+      notifications: allow
+- tapOn: "자유 운동"
+- tapOn: "종목 찾기"
+- inputText: "프레스"
+- tapOn: "벤치프레스"
+- tapOn: "인클라인 벤치프레스"
+- tapOn: "2개 넣기"
+
+# 두 세트로 줄여 끝낸다
+- tapOn: "세트 줄이기"
+- tapOn: ".*kg, 무게 바꾸기"
+- tapOn: "직접 입력"
+- inputText: "60"
+- tapOn: "확인"
+- tapOn: "10"
+- tapOn:
+    text: "힘든 정도 8로 세트 완료"
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "휴식 건너뛰기"
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "그냥 완료"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "휴식 .* 남음"
+- assertVisible: "인클라인 벤치프레스 · .*"
+
+# 쉬는 동안 순서 화면에서 펼친다
+- tapOn:
+    text: "인클라인 벤치프레스"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "벤치프레스 · 끝냄.*"
+- takeScreenshot: 1-끝낸-종목
+- tapOn:
+    text: "벤치프레스 · 끝냄.*"
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: 2-펼침
+
+# 무게를 고친다
+- tapOn:
+    text: "벤치프레스 60kg 10회, RPE 8, 고치기"
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: 3-세트-고르기
+- tapOn:
+    text: "60kg"
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    text: "직접 입력"
+    waitToSettleTimeoutMs: 500
+- inputText: "55"
+- takeScreenshot: 4-직접-입력
+- tapOn:
+    text: "확인"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "세트 고침"
+- assertVisible: "벤치프레스 55kg 10회, RPE 8, 고치기"
+
+# 더하고 지운다
+- tapOn:
+    text: "벤치프레스 세트 추가"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "세트 추가함"
+- takeScreenshot: 5-세트-추가
+- tapOn:
+    text: "지우기"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "세트 지움"
+- assertVisible: "인클라인 벤치프레스"
+- assertVisible: "휴식 .* 남음"
+- takeScreenshot: 6-지운-뒤
+- tapOn:
+    text: "돌아가기"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "휴식 .* 남음"
+- assertVisible: "인클라인 벤치프레스 · .*"
+
+# 요약에 고친 값이 들어간다. 55 × 10 + 60 × 10
+- tapOn:
+    text: "운동 끝내기"
+    waitToSettleTimeoutMs: 500
+- assertVisible: "1,150kg"
+- takeScreenshot: 7-요약
+
+# 다음 운동은 고친 무게로 시작한다
+- tapOn: "확인"
+- tapOn: "자유 운동"
+- tapOn: "벤치프레스"
+- tapOn: "1개 넣기"
+- assertVisible: "55kg, 무게 바꾸기"
+- takeScreenshot: 8-다음-운동

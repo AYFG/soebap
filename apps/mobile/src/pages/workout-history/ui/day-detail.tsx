@@ -4,10 +4,10 @@ import { Pressable, View } from 'react-native';
 
 import { CARDIO_KIND_LABELS, describeCardio, type Cardio } from '@/entities/cardio';
 import type { SessionExercise, Workout, WorkoutSession } from '@/entities/workout';
-import type { WorkoutSet } from '@/entities/workout-set';
 import { deleteWorkout } from '@/features/delete-workout';
 import { addPastSet, removePastExercise } from '@/features/edit-past-workout';
-import { formatClock, formatWeight } from '@/shared/lib';
+import { SetChips } from '@/features/edit-set';
+import { formatClock } from '@/shared/lib';
 import { Button, showUndo, Txt } from '@/shared/ui';
 
 type Props = {
@@ -78,9 +78,6 @@ function ExerciseSets({ session, item, selectedSetId, onSelectSet, onPickExercis
     onSelectSet(setId);
     showUndo(isWarmup ? '워밍업 추가함' : '세트 추가함', undo);
   };
-  const signed = item.exercise.equipment === 'BODYWEIGHT';
-  const describe = (s: WorkoutSet) =>
-    `${s.isWarmup ? '워밍업 ' : ''}${formatWeight(s.weightKg, signed)}×${s.reps}${s.rpe === null ? '' : ` @${s.rpe}`}`;
   return (
     <View className="mt-4">
       <View className="-mr-3 flex-row items-center justify-between">
@@ -91,19 +88,7 @@ function ExerciseSets({ session, item, selectedSetId, onSelectSet, onPickExercis
           onPress={() => setEditing(!editing)}
         />
       </View>
-      <View className="-mx-1 mt-1 flex-row flex-wrap">
-        {[...item.warmups, ...item.sets].map((s) => (
-          <View key={s.id} className="p-1">
-            <Button
-              label={describe(s)}
-              accessibilityLabel={`${name} ${s.weightKg}kg ${s.reps}회${s.rpe === null ? '' : `, RPE ${s.rpe}`}, 고치기`}
-              variant="line"
-              selected={s.id === selectedSetId}
-              onPress={() => onSelectSet(s.id)}
-            />
-          </View>
-        ))}
-      </View>
+      <SetChips exercise={item.exercise} sets={[...item.warmups, ...item.sets]} selectedId={selectedSetId} onSelect={onSelectSet} />
       {editing ? (
         <View className="-ml-3 flex-row flex-wrap">
           <Button label="+ 세트" accessibilityLabel={`${name} 세트 추가`} onPress={() => add(false)} />
