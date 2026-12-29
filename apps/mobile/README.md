@@ -40,3 +40,7 @@ cd android
 결과는 `android/app/build/outputs/apk/`에 생깁니다.
 
 Windows에서 경로가 260자를 넘어 `ninja: error: mkdir(...)`로 실패하면 저장소를 짧은 경로에 둡니다. 릴리스 빌드는 폴더 이름이 더 길어서, 그래도 실패하면 `android/app/build.gradle`의 `externalNativeBuild.cmake.buildStagingDirectory`를 짧은 경로로 바꿉니다.
+
+## 소리
+
+`modules/rest-alert`의 휴식 소리(`rest_end.wav`, `rest_warning.wav`)는 코드로 합성해 만들었습니다. 녹음이나 외부 음원은 쓰지 않았습니다.

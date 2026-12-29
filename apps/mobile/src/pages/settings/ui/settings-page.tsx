@@ -16,14 +16,22 @@ import {
 } from '@/entities/setting';
 import { setHabitualSkip } from '@/features/skip-meal';
 import { formatVolume, localDate, useToday } from '@/shared/lib';
-import { openNotificationSettings, useNotificationsBlocked } from '@/shared/notifications';
+import { openNotificationSettings, previewRestEnd, previewRestWarning, useNotificationsBlocked, type RestPreview } from '@/shared/notifications';
 import { Button, FoldRow, Header, Screen, Txt } from '@/shared/ui';
+
+import { PREVIEW_NOTICE } from '../model/preview-notice';
 
 const LABELS: Record<NotificationSetting, string> = {
   restWarning: '휴식 끝 10초 전 소리',
   restEnd: '휴식 끝의 진동과 소리',
   restCountdown: '잠금화면의 남은 시간',
   idleReminder: '운동 종료 확인',
+};
+
+/** 미리 들을 수 있는 알림 */
+const PREVIEWS: Partial<Record<NotificationSetting, () => Promise<RestPreview>>> = {
+  restWarning: previewRestWarning,
+  restEnd: previewRestEnd,
 };
 
 const ROW = 'min-h-[64px] flex-row items-center justify-between border-b border-line px-6 active:opacity-60';
@@ -98,16 +106,7 @@ export function SettingsPage() {
           ) : null}
           {settings
             ? NOTIFICATION_SETTINGS.map((key) => (
-                <Pressable
-                  key={key}
-                  accessibilityRole="switch"
-                  accessibilityState={{ checked: settings[key] }}
-                  className={`${ROW} pl-12`}
-                  onPress={() => setNotificationSetting(key, !settings[key])}
-                >
-                  <Txt>{LABELS[key]}</Txt>
-                  <Txt className={settings[key] ? 'font-black' : 'text-muted'}>{settings[key] ? '켬' : '끔'}</Txt>
-                </Pressable>
+                <NotificationRow key={key} label={LABELS[key]} on={settings[key]} onToggle={() => setNotificationSetting(key, !settings[key])} preview={PREVIEWS[key]} />
               ))
             : null}
         </FoldRow>
@@ -117,5 +116,57 @@ export function SettingsPage() {
         </Pressable>
       </ScrollView>
     </Screen>
+  );
+}
+
+type NotificationRowProps = { label: string; on: boolean; onToggle: () => void; preview?: () => Promise<RestPreview> };
+
+function NotificationRow({ label, on, onToggle, preview }: NotificationRowProps) {
+  const [notice, setNotice] = useState<string | null>(null);
+  const state = <Txt className={on ? 'font-black' : 'text-muted'}>{on ? '켬' : '끔'}</Txt>;
+  if (!preview) {
+    return (
+      <Pressable accessibilityRole="switch" accessibilityState={{ checked: on }} className={`${ROW} pl-12`} onPress={onToggle}>
+        <Txt>{label}</Txt>
+        {state}
+      </Pressable>
+    );
+  }
+  return (
+    <View className="border-b border-line pl-12">
+      <View className="min-h-[64px] flex-row items-stretch">
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel={label}
+          accessibilityState={{ checked: on }}
+          className="flex-1 justify-center py-2 active:opacity-60"
+          onPress={onToggle}
+        >
+          <Txt>{label}</Txt>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`${label} 듣기`}
+          className="min-w-[48px] items-center justify-center px-4 active:opacity-60"
+          onPress={() =>
+            preview().then(
+              (result) => setNotice(PREVIEW_NOTICE[result]),
+              (error: unknown) => console.warn('소리를 미리 들려주지 못했습니다', error),
+            )
+          }
+        >
+          <Txt className="underline">듣기</Txt>
+        </Pressable>
+        {/* 켬·끔을 눌러도 바뀐다. 화면 읽기에는 앞의 스위치 하나만 읽힌다. */}
+        <Pressable accessible={false} importantForAccessibility="no-hide-descendants" className="min-w-[48px] items-end justify-center pr-6 active:opacity-60" onPress={onToggle}>
+          {state}
+        </Pressable>
+      </View>
+      {notice ? (
+        <Txt accessibilityLiveRegion="polite" className="pb-4 pr-6 text-sm text-muted">
+          {notice}
+        </Txt>
+      ) : null}
+    </View>
   );
 }

@@ -64,7 +64,7 @@ SQLite 쿼리는 오프라인에서도 멈추지 않도록 `networkMode: 'always
 | TanStack Query / Zustand | 5.108 / 5.1 |
 | NativeWind / Tailwind CSS | 4.2 / 3.4 (NativeWind 4가 3만 지원) |
 | Steiger / FSD 플러그인 | 0.11 / 0.9 |
-| 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크) |
+| 알림 | react-native-notify-kit 10.11 (보관 처리된 Notifee를 잇는 포크). 휴식 알림은 울리는 순간의 소리 모드를 봐야 해서 `modules/rest-alert`의 네이티브 코드가 맡음 |
 | 카메라와 QR / 앨범 / 사진 줄이기 | expo-camera 58.0 / expo-image-picker 58.0 / expo-image-manipulator 58.0 |
 | 기기 토큰 / 통신 상태 | expo-secure-store 58.0 / expo-network 58.0 |
 | 파일로 내보내기 | expo-sharing 58.0 |

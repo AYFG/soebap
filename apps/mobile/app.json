@@ -77,7 +77,6 @@
       ],
       "./plugins/with-backup-rules",
       "./plugins/with-notification-icon",
-      "./plugins/with-rest-sounds",
       "./plugins/with-latest-link"
     ],
     "experiments": {
