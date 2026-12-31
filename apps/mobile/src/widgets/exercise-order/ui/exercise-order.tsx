@@ -20,7 +20,7 @@ type Props = {
   onSwap: (item: SessionExercise) => void;
   /** 맨 앞 종목에 워밍업을 더한다. 더할 수 없으면 뺀다. */
   onWarmup?: (item: SessionExercise) => void;
-  /** 고치려고 고른 끝낸 세트 */
+  /** 고치려고 고른 세트 */
   selectedSetId: string | null;
   onSelectSet: (id: string) => void;
   footer?: ReactElement;
@@ -30,7 +30,7 @@ const DONE_LABELS = { ACTIVE: '끝냄', SKIPPED: '건너뜀', SWAPPED: '바꿈' 
 
 const doneSets = (e: SessionExercise) => [...e.warmups, ...e.sets];
 
-/** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. 그 아래에서 끝낸 종목의 세트를 고친다. */
+/** 남은 종목의 순서. 누르면 맨 앞으로 오고, 맨 앞 종목은 바꾸거나 건너뛸 수 있다. 한 세트가 있는 종목은 펼쳐서 세트를 고친다. */
 export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelectSet, footer }: Props) {
   // 휴식 타이머가 화면을 다시 그려도 끌고 있는 목록은 그대로 둔다.
   const remaining = useMemo(() => active.exercises.filter(isRemaining), [active.exercises]);
@@ -38,6 +38,7 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
   const picture = pictures?.get(remaining[0]?.exerciseId ?? '');
   const done = active.exercises.filter((e) => !isRemaining(e) && (e.status === 'SKIPPED' || doneSets(e).length > 0));
   const [openId, setOpenId] = useState<string | null>(null);
+  const toggle = (item: SessionExercise) => setOpenId(item.id === openId ? null : item.id);
   const reorder = (items: SessionExercise[]) =>
     reorderExercises(
       active.session.id,
@@ -72,7 +73,7 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
                     accessibilityHint={open ? '접습니다' : '한 세트를 고칩니다'}
                     accessibilityState={{ expanded: open }}
                     disabled={sets.length === 0}
-                    onPress={() => setOpenId(open ? null : item.id)}
+                    onPress={() => toggle(item)}
                     className="min-h-[64px] flex-1 justify-center py-2 pl-6 active:opacity-60"
                   >
                     <Txt className="text-lg text-muted">
@@ -98,16 +99,18 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
       }
       renderItem={(item, index) => (
         <View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityHint="맨 앞으로 옮깁니다"
-            onPress={() => reorder([item, ...remaining.filter((e) => e.id !== item.id)])}
-            // 끝낸 세트가 붙어 줄이 바뀌어도 구분선에 닿지 않게 한다.
-            className={`min-h-[64px] justify-center pl-6 active:opacity-60 ${doneSets(item).length > 0 ? 'py-2' : ''}`}
-          >
-            <Txt className={index === 0 ? 'text-2xl font-black' : 'text-lg'}>{item.exercise.name}</Txt>
-            <Txt className="mt-1 text-sm text-muted">{describeGoal(item)}</Txt>
-          </Pressable>
+          <RemainingRow
+            item={item}
+            first={index === 0}
+            open={item.id === openId}
+            onToggle={() => toggle(item)}
+            onMoveFirst={() => reorder([item, ...remaining.filter((e) => e.id !== item.id)])}
+          />
+          {item.id === openId && doneSets(item).length > 0 ? (
+            <View className="pb-2 pl-6">
+              <SetChips exercise={item.exercise} sets={doneSets(item)} selectedId={selectedSetId} onSelect={onSelectSet} />
+            </View>
+          ) : null}
           {index === 0 && picture ? (
             <Image source={PICTURES[picture]} fadeDuration={0} style={{ width: PICTURE_SIZE, height: PICTURE_SIZE, marginLeft: 24 }} />
           ) : null}
@@ -121,5 +124,44 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
         </View>
       )}
     />
+  );
+}
+
+type RowProps = { item: SessionExercise; first: boolean; open: boolean; onToggle: () => void; onMoveFirst: () => void };
+
+/**
+ * 남은 종목의 이름과 목표. 끝낸 세트가 있으면 눌러서 펼친다.
+ * 맨 앞이 아니면 이름은 맨 앞으로 옮기는 데 쓰므로, 세트가 적힌 줄만 펼친다.
+ */
+function RemainingRow({ item, first, open, onToggle, onMoveFirst }: RowProps) {
+  const name = <Txt className={first ? 'text-2xl font-black' : 'text-lg'}>{item.exercise.name}</Txt>;
+  const hasDone = doneSets(item).length > 0;
+  const goal = <Txt className="mt-1 text-sm text-muted">{describeGoal(item, open && hasDone)}</Txt>;
+  const toggle = {
+    accessibilityRole: 'button',
+    accessibilityHint: open ? '접습니다' : '한 세트를 고칩니다',
+    accessibilityState: { expanded: open },
+    onPress: onToggle,
+  } as const;
+  const moveFirst = { accessibilityRole: 'button', accessibilityHint: '맨 앞으로 옮깁니다', onPress: onMoveFirst } as const;
+
+  if (hasDone && !first) {
+    return (
+      <View className="min-h-[64px] justify-center">
+        <Pressable {...moveFirst} className="pl-6 pt-2 active:opacity-60">
+          {name}
+        </Pressable>
+        <Pressable {...toggle} className="pb-2 pl-6 active:opacity-60">
+          {goal}
+        </Pressable>
+      </View>
+    );
+  }
+  return (
+    // 끝낸 세트가 붙어 줄이 바뀌어도 구분선에 닿지 않게 한다.
+    <Pressable {...(hasDone ? toggle : moveFirst)} className={`min-h-[64px] justify-center pl-6 active:opacity-60 ${hasDone ? 'py-2' : ''}`}>
+      {name}
+      {goal}
+    </Pressable>
   );
 }

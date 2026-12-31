@@ -8,7 +8,6 @@ import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entiti
 import {
   activeWorkoutQuery,
   currentExercise,
-  isRemaining,
   touchState,
   type ActiveWorkout,
   type SessionExercise,
@@ -18,7 +17,7 @@ import { addExercises } from '@/features/add-exercises';
 import { useRestPhase } from '@/features/control-rest-timer';
 import { finishWorkout } from '@/features/finish-workout';
 import { removeDoneSet } from '@/features/edit-past-workout';
-import { SetEditor } from '@/features/edit-set';
+import { dropDrafts, SetEditor } from '@/features/edit-set';
 import { confirmOrder } from '@/features/reorder-exercises';
 import { swapExercise } from '@/features/swap-exercise';
 import { LAYOUT } from '@/shared/config';
@@ -48,7 +47,7 @@ export function ActiveWorkoutPage() {
 function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const router = useRouter();
   const [overlay, setOverlay] = useState<Overlay>(null);
-  /** 고치고 있는 끝낸 세트 */
+  /** 순서 화면에서 고치고 있는 세트 */
   const [setId, setSetId] = useState<string | null>(null);
   const { session, state } = active;
   const { data: cardio = [] } = useQuery(sessionCardioQuery(session.id));
@@ -59,8 +58,7 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
   const started = state.ordered || !LAYOUT.orderBeforeStart;
   const closeOverlay = useCallback(() => setOverlay((o) => (o && o.kind !== 'ORDER' && started ? { kind: 'ORDER' } : null)), [started]);
   const ordering = overlay ? overlay.kind === 'ORDER' : !current;
-  const edited = active.exercises
-    .filter((e) => ordering && !isRemaining(e))
+  const edited = (ordering ? active.exercises : [])
     .flatMap((item) => [...item.warmups, ...item.sets].map((set) => ({ item, set })))
     .find(({ set }) => set.id === setId);
   const editing = !!edited;
@@ -195,7 +193,10 @@ function ActiveWorkoutView({ active }: { active: ActiveWorkout }) {
             exercise={edited.item.exercise}
             set={edited.set}
             onChange={() => touchState(session.id)}
-            onRemove={() => removeDoneSet(edited.item, edited.set)}
+            onRemove={() => {
+              dropDrafts(edited.set);
+              return removeDoneSet(edited.item, edited.set);
+            }}
             onClose={() => setSetId(null)}
           />
         ) : (
