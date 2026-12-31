@@ -12,7 +12,7 @@ type Undo = { message: string; undo: () => void };
 
 const useUndo = create<{ current: Undo | null }>(() => ({ current: null }));
 
-/** 확인 창 대신, 한 일을 알리고 되돌릴 수 있게 한다. */
+/** 한 일을 알리고 되돌릴 수 있게 한다. */
 export const showUndo = (message: string, undo: () => void) => useUndo.setState({ current: { message, undo } });
 
 /** 되돌릴 기록이 없어졌을 때 되돌리기 줄을 치운다. */

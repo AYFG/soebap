@@ -8,7 +8,7 @@ import { savedPhotoQuery } from '@/entities/meal-photo';
 import { deleteMealPhoto } from '@/features/delete-meal-photo';
 import { formatDate } from '@/shared/lib';
 import { photoUri } from '@/shared/photos';
-import { Button, Header, Screen, Txt } from '@/shared/ui';
+import { Button, ConfirmBar, Header, Screen, Txt } from '@/shared/ui';
 
 import { FoodRow } from './food-row';
 
@@ -56,22 +56,15 @@ function SavedPhoto({ id, date, slot, itemIds }: Props) {
         </View>
       </ScrollView>
       {confirming ? (
-        <View accessibilityLiveRegion="polite" className="border-t border-line px-6 pt-4">
-          <Txt className="text-lg font-semibold">이 사진을 지울까요?</Txt>
-          <Txt className="mt-1 text-muted">음식 기록은 그대로 남습니다. 지운 사진은 되돌릴 수 없습니다.</Txt>
-          <View className="mt-3 flex-row gap-2">
-            <Button label="취소" variant="line" className="flex-1" onPress={() => setConfirming(false)} />
-            <Button
-              label="지우기"
-              variant="solid"
-              className="flex-1"
-              onPress={() => {
-                router.back();
-                deleteMealPhoto(id);
-              }}
-            />
-          </View>
-        </View>
+        <ConfirmBar
+          title="이 사진을 지울까요?"
+          text="음식 기록은 그대로 남습니다. 지운 사진은 되돌릴 수 없습니다."
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            router.back();
+            deleteMealPhoto(id);
+          }}
+        />
       ) : null}
     </Screen>
   );

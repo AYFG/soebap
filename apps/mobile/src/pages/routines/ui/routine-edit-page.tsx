@@ -6,13 +6,14 @@ import { BackHandler, View } from 'react-native';
 import { addRoutineExercises, deleteRoutine, reorderRoutineExercises, routinesQuery } from '@/entities/routine';
 import { RoutineExerciseEditor } from '@/features/edit-routine';
 import { routineLetter } from '@/shared/lib';
-import { BigText, Button, DragList, Header, Screen, showUndo, Txt } from '@/shared/ui';
+import { BigText, Button, ConfirmBar, DragList, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 
 export function RoutineEditPage({ id }: { id: string }) {
   const router = useRouter();
   const { data } = useQuery(routinesQuery);
   const [adding, setAdding] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const routine = data?.routines.find((r) => r.id === id);
 
   useEffect(() => {
@@ -50,7 +51,7 @@ export function RoutineEditPage({ id }: { id: string }) {
 
   return (
     <Screen>
-      <Header onBack={() => router.back()} right={<Button label="루틴 지우기" onPress={remove} />} />
+      <Header onBack={() => router.back()} right={<Button label="루틴 지우기" disabled={confirming} onPress={() => setConfirming(true)} />} />
       <DragList
         items={routine.exercises}
         onReorder={(items) =>
@@ -67,9 +68,18 @@ export function RoutineEditPage({ id }: { id: string }) {
         }
         renderItem={(item) => <RoutineExerciseEditor item={item} />}
       />
-      <View className="px-6 pt-2">
-        <Button label="종목 추가" variant="solid" onPress={() => setAdding(true)} />
-      </View>
+      {confirming ? (
+        <ConfirmBar
+          title="이 루틴을 지울까요?"
+          text={`넣어 둔 종목 ${routine.exercises.length}개의 구성도 지웁니다. 지난 기록은 그대로 남습니다. 지운 직후에만 되돌릴 수 있습니다.`}
+          onCancel={() => setConfirming(false)}
+          onConfirm={remove}
+        />
+      ) : (
+        <View className="px-6 pt-2">
+          <Button label="종목 추가" variant="solid" onPress={() => setAdding(true)} />
+        </View>
+      )}
     </Screen>
   );
 }

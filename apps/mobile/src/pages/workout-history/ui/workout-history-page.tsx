@@ -11,7 +11,7 @@ import { addPastFreeWorkout, addPastWorkout } from '@/features/add-past-workout'
 import { addPastExercises, removePastSet, setsToReweigh, swapPastExercise } from '@/features/edit-past-workout';
 import { SetEditor } from '@/features/edit-set';
 import { formatDate, routineLetter, useToday } from '@/shared/lib';
-import { Button, dismissUndo, Header, Screen, showUndo, Txt } from '@/shared/ui';
+import { Button, ConfirmBar, dismissUndo, Header, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 
 import { dayQuery } from '../api/history';
@@ -27,6 +27,8 @@ export function WorkoutHistoryPage() {
   const [month, setMonth] = useState(date.slice(0, 7));
   const [setId, setSetId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  /** 지울지 묻고 있는 운동 */
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
   const [picking, setPicking] = useState<{ session: WorkoutSession; swap?: SessionExercise } | 'FREE' | null>(null);
   /** 무게를 다시 적은 뒤에 바꿀 종목 */
@@ -38,12 +40,14 @@ export function WorkoutHistoryPage() {
     .flatMap((w) => w.exercises)
     .flatMap((e) => [...e.warmups, ...e.sets].map((set) => ({ set, item: e })))
     .find(({ set }) => set.id === setId);
+  const removing = day?.workouts.find((w) => w.session.id === removingId);
 
   const select = (next: string) => {
     setDate(next);
     setSetId(null);
     setAdding(false);
     setReweighing(null);
+    setRemovingId(null);
   };
 
   const swapTo = (item: SessionExercise, exerciseId: string, weights: Record<string, number> = {}) => {
@@ -65,6 +69,7 @@ export function WorkoutHistoryPage() {
 
   const pickExercise = (session: WorkoutSession, swap?: SessionExercise) => {
     setReweighing(null);
+    setRemovingId(null);
     // 고르는 동안 세트가 되돌아가면 다른 종목에 잘못 옮겨진다.
     if (swap) dismissUndo();
     setPicking({ session, swap });
@@ -103,6 +108,7 @@ export function WorkoutHistoryPage() {
               <>
                 <DayDetail workouts={day.workouts} cardio={day.cardio} selectedSetId={setId} onSelectSet={(id) => {
                     setReweighing(null);
+                    setRemovingId(null);
                     setSetId(id);
                   }} onPickExercise={pickExercise} />
                 <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
@@ -134,7 +140,15 @@ export function WorkoutHistoryPage() {
                   {day.workouts
                     .filter((w) => w.exercises.some(hasSets))
                     .map(({ session, letter }) => (
-                      <Button key={session.id} label={day.workouts.length > 1 ? `${letter} 지우기` : '운동 지우기'} onPress={() => removeWorkout(session.id)} />
+                      <Button
+                        key={session.id}
+                        label={day.workouts.length > 1 ? `${letter} 지우기` : '운동 지우기'}
+                        onPress={() => {
+                          setSetId(null);
+                          setReweighing(null);
+                          setRemovingId(session.id);
+                        }}
+                      />
                     ))}
                 </View>
               </>
@@ -147,6 +161,16 @@ export function WorkoutHistoryPage() {
               sets={reweighing.sets}
               onDone={(weights) => swapTo(reweighing.item, reweighing.exerciseId, { ...reweighing.weights, ...weights })}
               onCancel={() => setReweighing(null)}
+            />
+          ) : removing ? (
+            <ConfirmBar
+              title={removing.letter.endsWith('운동') ? `${removing.letter}을 지울까요?` : `${removing.letter} 운동을 지울까요?`}
+              text={`종목 ${removing.exercises.filter(hasSets).length}개, 세트 ${removing.exercises.flatMap((e) => [...e.warmups, ...e.sets]).length}개를 지웁니다. 유산소 기록은 남습니다. 지운 직후에만 되돌릴 수 있습니다.`}
+              onCancel={() => setRemovingId(null)}
+              onConfirm={() => {
+                setRemovingId(null);
+                removeWorkout(removing.session.id);
+              }}
             />
           ) : selected ? (
             <SetEditor

@@ -1,5 +1,6 @@
 export { BigValue } from './big-value';
 export { Button } from './button';
+export { ConfirmBar } from './confirm-bar';
 export { DragList } from './drag-list';
 export { FoldRow } from './fold-row';
 export { FormScroll } from './form-scroll';

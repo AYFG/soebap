@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Keyboard, ScrollView, View } from 'react-native';
 
 import { dayMealsQuery, describeMeal, findMeal, MEAL_SLOT_LABELS, type MealSlot } from '@/entities/meal';
 import { formatTimeInput, MealPlace, moveMeal, parseEatenAt, removeMeal, timeText } from '@/features/log-meal';
 import { formatDate, useToday } from '@/shared/lib';
-import { Button, Header, Screen, showUndo, TextField, Txt } from '@/shared/ui';
+import { Button, ConfirmBar, Header, Screen, showUndo, TextField, Txt } from '@/shared/ui';
 
 import { showMeal, useShowMealAgain } from '../lib/show-meal';
 
@@ -22,6 +22,7 @@ export function EditMealPage({ date, slot }: Props) {
   const [eatenAt] = useState(() => findMeal(date, slot)?.eatenAt ?? null);
   const before = timeText(eatenAt);
   const [time, setTime] = useState(before);
+  const [confirming, setConfirming] = useState(false);
   const { data: meals } = useQuery(dayMealsQuery(from.date));
   const { data: targets } = useQuery(dayMealsQuery(place.date));
 
@@ -57,7 +58,16 @@ export function EditMealPage({ date, slot }: Props) {
       <Header
         title={`${from.date === today ? '' : `${formatDate(from.date)} `}${MEAL_SLOT_LABELS[from.slot]} 고치기`}
         onBack={() => router.back()}
-        right={<Button label="모두 지우기" onPress={remove} />}
+        right={
+          <Button
+            label="모두 지우기"
+            disabled={confirming}
+            onPress={() => {
+              Keyboard.dismiss();
+              setConfirming(true);
+            }}
+          />
+        }
       />
       <ScrollView className="flex-1" contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16, gap: 20 }} keyboardShouldPersistTaps="handled">
         <Txt className="text-lg font-semibold">{meal ? describeMeal(meal) : ''}</Txt>
@@ -72,9 +82,18 @@ export function EditMealPage({ date, slot }: Props) {
         </View>
         {joins ? <Txt className="text-sm text-muted">{`${to}에 이미 있는 음식에 더합니다: ${describeMeal(target)}`}</Txt> : null}
       </ScrollView>
-      <View className="px-6 pt-2">
-        <Button label={moved ? `${to}으로 옮기기` : '저장'} variant="solid" disabled={error !== null || (!moved && time === before)} onPress={save} />
-      </View>
+      {confirming ? (
+        <ConfirmBar
+          title={`${MEAL_SLOT_LABELS[from.slot]} 식단을 모두 지울까요?`}
+          text={`음식 ${meal?.items.length ?? 0}개를 지웁니다. 사진은 그대로 남습니다. 지운 직후에만 되돌릴 수 있습니다.`}
+          onCancel={() => setConfirming(false)}
+          onConfirm={remove}
+        />
+      ) : (
+        <View className="px-6 pt-2">
+          <Button label={moved ? `${to}으로 옮기기` : '저장'} variant="solid" disabled={error !== null || (!moved && time === before)} onPress={save} />
+        </View>
+      )}
     </Screen>
   );
 }
