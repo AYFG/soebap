@@ -5,11 +5,12 @@ import { Image, Pressable, View } from 'react-native';
 import { exercisePicturesQuery } from '@/entities/exercise';
 import { isRemaining, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { addDoneSet } from '@/features/edit-past-workout';
-import { SetChips, setLabel } from '@/features/edit-set';
+import { doneSetLabels, SetChips } from '@/features/edit-set';
 import { reorderExercises } from '@/features/reorder-exercises';
 import { setExerciseSkipped } from '@/features/skip-exercise';
 import { Button, DragList, showUndo, Txt } from '@/shared/ui';
 
+import { describeGoal } from '../model/describe-goal';
 import { PICTURES } from './pictures';
 
 const PICTURE_SIZE = 161;
@@ -78,7 +79,7 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
                       {item.exercise.name} · {DONE_LABELS[item.status]}
                     </Txt>
                     {open || sets.length === 0 ? null : (
-                      <Txt className="mt-1 text-sm text-muted">{sets.map((s) => setLabel(item.exercise, s)).join(' · ')}</Txt>
+                      <Txt className="mt-1 text-sm text-muted">{doneSetLabels(item).join(' · ')}</Txt>
                     )}
                   </Pressable>
                   {item.status === 'SKIPPED' ? <Button label="다시 하기" onPress={() => setExerciseSkipped(item, false)} /> : null}
@@ -101,13 +102,11 @@ export function ExerciseOrder({ active, onSwap, onWarmup, selectedSetId, onSelec
             accessibilityRole="button"
             accessibilityHint="맨 앞으로 옮깁니다"
             onPress={() => reorder([item, ...remaining.filter((e) => e.id !== item.id)])}
-            className="min-h-[64px] justify-center pl-6 active:opacity-60"
+            // 끝낸 세트가 붙어 줄이 바뀌어도 구분선에 닿지 않게 한다.
+            className={`min-h-[64px] justify-center pl-6 active:opacity-60 ${doneSets(item).length > 0 ? 'py-2' : ''}`}
           >
             <Txt className={index === 0 ? 'text-2xl font-black' : 'text-lg'}>{item.exercise.name}</Txt>
-            <Txt className="mt-1 text-sm text-muted">
-              {item.sets.length > 0 ? `${item.sets.length} / ` : ''}
-              {item.targetSets}세트 · {item.minReps}–{item.maxReps}회
-            </Txt>
+            <Txt className="mt-1 text-sm text-muted">{describeGoal(item)}</Txt>
           </Pressable>
           {index === 0 && picture ? (
             <Image source={PICTURES[picture]} fadeDuration={0} style={{ width: PICTURE_SIZE, height: PICTURE_SIZE, marginLeft: 24 }} />

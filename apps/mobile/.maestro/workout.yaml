@@ -34,7 +34,7 @@ name: D2 S13 운동을 시작해 세트, 휴식, 종목 추가를 거쳐 끝낸�
 # 휴식. 남은 시간이 계속 바뀌어 화면이 멈추지 않으므로 오래 기다리지 않는다
 - assertVisible: "휴식 .* 남음"
 - assertVisible: "벤치프레스 · 60kg × 10"
-- assertVisible: "2 / 3 세트"
+- assertVisible: "2 / 3 세트 · 앞 세트 60×10 @8"
 - takeScreenshot: 3-휴식
 
 # 쉬는 동안 이름으로 찾아 종목을 더한다

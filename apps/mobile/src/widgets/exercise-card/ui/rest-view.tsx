@@ -11,7 +11,7 @@ import { restoreDraft, useSetDraft } from '@/features/edit-set';
 import { formatClock } from '@/shared/lib';
 import { BigText, Button, Txt, useBigFontSize } from '@/shared/ui';
 
-import { describeSet, planSet } from '../model/plan-set';
+import { describeProgress, describeSet, planSet } from '../model/plan-set';
 
 type Props = {
   active: ActiveWorkout;
@@ -66,12 +66,7 @@ export function RestView({ active, item, remainingSeconds, remainingRatio }: Pro
           <View className="mt-6">
             <Txt className="text-muted">다음</Txt>
             <Txt className="text-xl font-semibold">{plan ? describeSet(item, plan) : item.exercise.name}</Txt>
-            {plan ? (
-              <Txt className="mt-1 text-muted">
-                {plan.isWarmup ? '워밍업 ' : ''}
-                {plan.index + 1} / {plan.total} 세트
-              </Txt>
-            ) : null}
+            {plan ? <Txt className="mt-1 text-muted">{describeProgress(item, plan)}</Txt> : null}
             {finished ? <Button label={`${finished.exercise.name} 한 세트 더`} className="-ml-3 self-start" onPress={() => addTargetSet(finished)} /> : null}
           </View>
         </View>

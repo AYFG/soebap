@@ -2,8 +2,9 @@ import { View } from 'react-native';
 
 import type { Exercise } from '@/entities/exercise';
 import type { WorkoutSet } from '@/entities/workout-set';
-import { formatWeight } from '@/shared/lib';
 import { Button } from '@/shared/ui';
+
+import { setLabel } from '../model/format';
 
 type Props = {
   exercise: Exercise;
@@ -11,10 +12,6 @@ type Props = {
   selectedId: string | null;
   onSelect: (id: string) => void;
 };
-
-/** 60×10 @8 */
-export const setLabel = (exercise: Pick<Exercise, 'equipment'>, s: WorkoutSet) =>
-  `${s.isWarmup ? '워밍업 ' : ''}${formatWeight(s.weightKg, exercise.equipment === 'BODYWEIGHT')}×${s.reps}${s.rpe === null ? '' : ` @${s.rpe}`}`;
 
 /** 한 세트들. 누르면 고칠 세트를 고른다. */
 export function SetChips({ exercise, sets, selectedId, onSelect }: Props) {

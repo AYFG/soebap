@@ -1,3 +1,6 @@
+import type { Exercise } from '@/entities/exercise';
+import type { SessionExercise } from '@/entities/workout';
+import type { WorkoutSet } from '@/entities/workout-set';
 import { formatWeight } from '@/shared/lib';
 import type { ValueFormat } from '@/shared/ui';
 
@@ -16,3 +19,11 @@ export const weightFormat = (e: { equipment: string; incrementKg: number }): Val
     show: (kg) => formatWeight(kg, signed),
   };
 };
+
+/** 60×10 @8 */
+export const setLabel = (exercise: Pick<Exercise, 'equipment'>, s: Pick<WorkoutSet, 'weightKg' | 'reps' | 'rpe' | 'isWarmup'>) =>
+  `${s.isWarmup ? '워밍업 ' : ''}${formatWeight(s.weightKg, exercise.equipment === 'BODYWEIGHT')}×${s.reps}${s.rpe === null ? '' : ` @${s.rpe}`}`;
+
+/** 오늘 그 종목에서 끝낸 세트들. 워밍업이 앞에 온다. */
+export const doneSetLabels = ({ exercise, warmups, sets }: Pick<SessionExercise, 'exercise' | 'warmups' | 'sets'>): string[] =>
+  [...warmups, ...sets].map((s) => setLabel(exercise, s));

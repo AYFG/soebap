@@ -7,7 +7,7 @@ import { exerciseHistoryQuery, type PastWorkout } from '@/entities/workout-set';
 import { suggestWeight } from '@/features/apply-progression';
 import { completeSet } from '@/features/complete-set';
 import { TargetSets } from '@/features/adjust-target-sets';
-import { REPS_FORMAT, useSetDraft, weightFormat } from '@/features/edit-set';
+import { doneSetLabels, REPS_FORMAT, useSetDraft, weightFormat } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
 import { BigValue, Button, Txt, useKeyboardVisible, ValuePicker } from '@/shared/ui';
 
@@ -100,6 +100,7 @@ function SetForm({ active, item, bodyWeightAvgKg, onColor, onFinished, history }
           <BigValue
             text={String(plan.reps)}
             unit="회"
+            recent={{ title: '앞 세트', lines: doneSetLabels(item) }}
             label="횟수 바꾸기"
             active={picking === 'reps'}
             onColor={onColor}

@@ -1,6 +1,6 @@
 import { currentExercise, type ActiveWorkout, type SessionExercise } from '@/entities/workout';
 import { prefillReps, prefillWarmup, prefillWeight, type PastWorkout, type SetValue } from '@/entities/workout-set';
-import { setKey, type Drafts } from '@/features/edit-set';
+import { doneSetLabels, setKey, type Drafts } from '@/features/edit-set';
 import { formatWeight } from '@/shared/lib';
 
 export type PlannedSet = SetValue & {
@@ -52,6 +52,13 @@ export function planSet(
 export function describeSet(item: SessionExercise, plan: PlannedSet): string {
   const weight = formatWeight(plan.weightKg, item.exercise.equipment === 'BODYWEIGHT');
   return `${item.exercise.name} · ${weight}kg × ${plan.reps}`;
+}
+
+/** 몇 번째 세트인지와 오늘 이 종목에서 끝낸 세트. '3 / 4 세트 · 앞 세트 60×10 @8 · 60×9' */
+export function describeProgress(item: SessionExercise, plan: PlannedSet): string {
+  const done = doneSetLabels(item);
+  const place = `${plan.isWarmup ? '워밍업 ' : ''}${plan.index + 1} / ${plan.total} 세트`;
+  return done.length > 0 ? `${place} · 앞 세트 ${done.join(' · ')}` : place;
 }
 
 /** 휴식 뒤에 할 세트. 알림에도 같은 말을 쓴다. */
