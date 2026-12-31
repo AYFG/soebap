@@ -5,6 +5,7 @@ import { getBodyWeightAverage } from '@/entities/body-weight/@x/workout';
 import { listSets, setVolume } from '@/entities/workout-set/@x/workout';
 import { db, insertRow, schema, transact, updateRow } from '@/shared/db';
 
+import { isRemaining } from '../model/rules';
 import type { ActiveWorkout, SessionExercise, Workout, WorkoutSession, WorkoutState } from '../model/types';
 
 const { localWorkoutState, workoutExercise, workoutSession, workoutSessionExercise } = schema;
@@ -216,3 +217,18 @@ export function lastCompletedSet(exercises: readonly SessionExercise[]) {
     .sort((a, b) => (a.completedAt ?? 0) - (b.completedAt ?? 0))
     .at(-1);
 }
+
+/** 마지막 세트를 완료해 남은 종목이 없으면 그 세트의 종목. 이런 운동은 무엇을 더 할지 골라야 이어서 할 수 있다. */
+export function finalSetOwner(exercises: readonly SessionExercise[]): SessionExercise | undefined {
+  if (exercises.some(isRemaining)) return undefined;
+  const last = lastCompletedSet(exercises);
+  return exercises.find((e) => e.id === last?.sessionExerciseId && e.status === 'ACTIVE');
+}
+
+/** 지난 기록에서 이어서 할 수 있는지. 오늘 시작해 끝낸 운동만 되고, 나중에 추가한 운동은 시각이 없어 안 된다. */
+export const canResume = ({ session, exercises }: Workout, today: string): boolean =>
+  !session.deleted &&
+  session.date === today &&
+  session.startedAt !== null &&
+  session.endedAt !== null &&
+  exercises.some((e) => e.sets.length + e.warmups.length > 0);

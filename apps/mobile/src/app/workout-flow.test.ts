@@ -11,7 +11,7 @@ import {
   setRoutineExerciseDeleted,
   updateRoutineExercise,
 } from '@/entities/routine';
-import { currentExercise, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, listPastSessions, reopenSession } from '@/entities/workout';
+import { canResume, currentExercise, finalSetOwner, getActiveWorkout, getSummary, getWorkout, IDLE_FINISH_MS, listPastSessions, reopenSession } from '@/entities/workout';
 import { createCardio, getCardio } from '@/entities/cardio';
 import { getExerciseHistory, updateSet } from '@/entities/workout-set';
 import { addExercises, resumeWithExercises } from '@/features/add-exercises';
@@ -305,6 +305,64 @@ test('T10 종료를 잊으면 마지막 세트를 완료한 시각으로 끝낸�
   expect(getWorkout(id)!.session).toMatchObject({ endedAt: T0 + 5 * MIN, autoEnded: true });
   expect(reopenSession(id, T0 + 90 * MIN)).toBe(true);
   expect(getActiveWorkout()!.session).toMatchObject({ endedAt: null, autoEnded: false });
+});
+
+test('H6 중간에 끝낸 오늘 운동은 하던 종목부터 이어서 하고, 시간은 처음 시작한 시각부터 잰다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스', '스쿼트'), T0);
+  lift(T0 + MIN);
+  finishWorkout(T0 + 10 * MIN);
+  const workout = getWorkout(id)!;
+  expect(canResume(workout, '2030-01-01')).toBe(true);
+  expect(finalSetOwner(workout.exercises)).toBeUndefined();
+
+  expect(reopenSession(id, T0 + 60 * MIN)).toBe(true);
+  expect(canResume(getWorkout(id)!, '2030-01-01')).toBe(false);
+  expect(current()).toMatchObject({ exercise: { name: '벤치프레스' }, sets: [{ weightKg: 60 }] });
+  lift(T0 + 61 * MIN);
+  finishWorkout(T0 + 70 * MIN);
+  expect(getSummary(id)).toMatchObject({ durationSeconds: 70 * 60, setCount: 2 });
+  expect(listPastSessions('2030-01-01', '2030-01-01')).toHaveLength(1);
+});
+
+test('H6 모든 종목을 마친 운동은 마지막 종목을 알려 주어 더 할 것을 고르게 한다', () => {
+  const id = startWorkout(makeRoutine('벤치프레스'), T0);
+  lift(T0);
+  lift(T0 + MIN);
+  const workout = getWorkout(id)!;
+  expect(canResume(workout, '2030-01-01')).toBe(true);
+  const owner = finalSetOwner(workout.exercises)!;
+  expect(owner.exercise.name).toBe('벤치프레스');
+  expect(resumeWithSet(id, owner, T0 + 60 * MIN)).toBeTruthy();
+  expect(current().targetSets).toBe(3);
+});
+
+test('H6 어제 이전 운동, 지운 운동, 나중에 추가한 운동은 이어서 하지 않고, 자정을 넘기면 시작한 날의 운동이다', () => {
+  const routine = makeRoutine('벤치프레스');
+  const late = new Date(2030, 0, 1, 23, 50).getTime();
+  const id = startWorkout(routine, late);
+  lift(late);
+  finishWorkout(late + 20 * MIN);
+  expect(canResume(getWorkout(id)!, '2030-01-02')).toBe(false);
+  expect(canResume(getWorkout(id)!, '2030-01-01')).toBe(true);
+  const undo = deleteWorkout(id);
+  expect(canResume(getWorkout(id)!, '2030-01-01')).toBe(false);
+  undo();
+  expect(canResume(getWorkout(id)!, '2030-01-01')).toBe(true);
+
+  addPastWorkout(routine, '2030-01-02');
+  const [added] = listPastSessions('2030-01-02', '2030-01-02');
+  expect(canResume(getWorkout(added!.id)!, '2030-01-02')).toBe(false);
+});
+
+test('H6 다른 운동을 하고 있으면 끝낸 운동을 다시 열지 않는다', () => {
+  const routine = makeRoutine('벤치프레스');
+  const id = startWorkout(routine, T0);
+  lift(T0);
+  finishWorkout(T0 + MIN);
+  const now = startWorkout(routine, T0 + 2 * MIN);
+  expect(reopenSession(id, T0 + 3 * MIN)).toBe(false);
+  expect(getActiveWorkout()!.session.id).toBe(now);
+  expect(getWorkout(id)!.session.endedAt).toBe(T0 + MIN);
 });
 
 test('한 세트도 하지 않은 운동은 남기지 않고 다음 차례도 바꾸지 않는다', () => {

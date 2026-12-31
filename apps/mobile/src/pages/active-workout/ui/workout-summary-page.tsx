@@ -6,9 +6,8 @@ import { BackHandler, View } from 'react-native';
 import { CARDIO_KIND_LABELS, describeCardio, sessionCardioQuery } from '@/entities/cardio';
 import {
   activeWorkoutQuery,
+  finalSetOwner,
   getWorkout,
-  isRemaining,
-  lastCompletedSet,
   reopenSession,
   workoutSummaryQuery,
   type SessionExercise,
@@ -21,14 +20,20 @@ import { formatClock, formatVolume } from '@/shared/lib';
 import { BigText, Button, Screen, showUndo, Txt } from '@/shared/ui';
 import { ExercisePicker } from '@/widgets/exercise-picker';
 
-export function WorkoutSummaryPage({ id }: { id: string }) {
+type Props = {
+  id: string;
+  /** 이어서 하는 방법을 펼친 채 연다. */
+  resume?: boolean;
+};
+
+export function WorkoutSummaryPage({ id, resume: opened = false }: Props) {
   const router = useRouter();
   const { data: summary } = useQuery(workoutSummaryQuery(id));
   const { data: active } = useQuery(activeWorkoutQuery);
   const { data: cardio = [] } = useQuery(sessionCardioQuery(id));
   const [adding, setAdding] = useState(false);
   /** 이어서 하는 방법을 펼쳤는지 */
-  const [resuming, setResuming] = useState(false);
+  const [resuming, setResuming] = useState(opened);
 
   useEffect(() => {
     if (!adding) return;
@@ -43,12 +48,10 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
 
   // 마지막 세트를 완료해 저절로 끝났으면 그 세트를 되돌리고, 아니면 그대로 이어서 한다.
   const exercises = getWorkout(id)?.exercises ?? [];
-  const last = lastCompletedSet(exercises);
-  const lastOwner = exercises.find((e) => e.id === last?.sessionExerciseId);
-  const endedBySet = !exercises.some(isRemaining) && lastOwner?.status === 'ACTIVE';
+  const lastOwner = finalSetOwner(exercises);
 
   const resume = () => {
-    if (endedBySet) {
+    if (lastOwner) {
       const set = undoFinalSet(id);
       if (!set) return;
       restoreDraft(set);
@@ -117,7 +120,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
       </View>
       <View className="gap-2 px-6">
         <Button label="확인" variant="solid" onPress={() => router.dismissTo('/')} />
-        {active === null && resuming && endedBySet ? (
+        {active === null && resuming && lastOwner ? (
           <View className="-mx-3 items-start">
             <Button label={`${lastOwner.exercise.name} 한 세트 더`} onPress={() => oneMore(lastOwner)} />
             <Button label="종목 추가" onPress={() => setAdding(true)} />
@@ -126,7 +129,7 @@ export function WorkoutSummaryPage({ id }: { id: string }) {
         ) : null}
         <View className="-mx-3 flex-row justify-between">
           <Button label="유산소 추가" onPress={() => router.push({ pathname: '/cardio', params: { sessionId: id } })} />
-          {active === null ? <Button label={resuming && endedBySet ? '닫기' : '이어서 하기'} onPress={endedBySet ? () => setResuming(!resuming) : resume} /> : null}
+          {active === null ? <Button label={resuming && lastOwner ? '닫기' : '이어서 하기'} onPress={lastOwner ? () => setResuming(!resuming) : resume} /> : null}
         </View>
       </View>
     </Screen>

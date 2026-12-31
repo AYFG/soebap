@@ -17,13 +17,16 @@ type Props = {
   onSelectSet: (id: string) => void;
   /** 종목을 고르는 화면을 연다. swap 이 있으면 그 종목을 바꾼다. */
   onPickExercise: (session: WorkoutSession, swap?: SessionExercise) => void;
+  /** 이어서 할 수 있는 운동인지 */
+  resumable: (workout: Workout) => boolean;
+  onResume: (workout: Workout) => void;
 };
 
 export const hasSets = (e: SessionExercise) => e.sets.length + e.warmups.length > 0;
 
 export const removeWorkout = (id: string) => showUndo('운동 지움', deleteWorkout(id));
 
-export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPickExercise }: Props) {
+export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPickExercise, resumable, onResume }: Props) {
   const router = useRouter();
   return (
     <View className="gap-6 px-6">
@@ -49,6 +52,13 @@ export function DayDetail({ workouts, cardio, selectedSetId, onSelectSet, onPick
           {exercises.some(hasSets) ? null : <Txt className="mt-4">남은 세트가 없습니다. 운동도 지울까요?</Txt>}
           <View className="-ml-3 mt-2 flex-row">
             {exercises.some(hasSets) ? null : <Button label="운동 지우기" onPress={() => removeWorkout(session.id)} />}
+            {resumable({ session, exercises }) ? (
+              <Button
+                label="이어서 하기"
+                accessibilityLabel={workouts.length > 1 ? `${letter} 이어서 하기` : undefined}
+                onPress={() => onResume({ session, exercises })}
+              />
+            ) : null}
             {workouts.length > 1 ? <Button label="종목 추가" onPress={() => onPickExercise(session)} /> : null}
           </View>
         </View>

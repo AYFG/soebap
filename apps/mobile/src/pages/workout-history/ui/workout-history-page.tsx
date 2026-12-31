@@ -5,7 +5,16 @@ import { BackHandler, ScrollView, View, type ScrollViewInstance } from 'react-na
 
 import { getExercise } from '@/entities/exercise';
 import { routinesQuery } from '@/entities/routine';
-import { getLastWorkoutDate, type SessionExercise, type WorkoutSession } from '@/entities/workout';
+import {
+  activeWorkoutQuery,
+  canResume,
+  finalSetOwner,
+  getLastWorkoutDate,
+  reopenSession,
+  type SessionExercise,
+  type Workout,
+  type WorkoutSession,
+} from '@/entities/workout';
 import type { WorkoutSet } from '@/entities/workout-set';
 import { addPastFreeWorkout, addPastWorkout } from '@/features/add-past-workout';
 import { addPastExercises, removePastSet, setsToReweigh, swapPastExercise } from '@/features/edit-past-workout';
@@ -34,6 +43,7 @@ export function WorkoutHistoryPage() {
   /** 무게를 다시 적은 뒤에 바꿀 종목 */
   const [reweighing, setReweighing] = useState<{ item: SessionExercise; exerciseId: string; sets: WorkoutSet[]; weights: Record<string, number> } | null>(null);
   const { data: day } = useQuery(dayQuery(date));
+  const { data: active } = useQuery(activeWorkoutQuery);
   const { data: routines } = useQuery(routinesQuery);
 
   const selected = day?.workouts
@@ -75,6 +85,18 @@ export function WorkoutHistoryPage() {
     setPicking({ session, swap });
   };
 
+  const resume = ({ session, exercises }: Workout) => {
+    // 모든 종목을 마쳤으면 무엇을 더 할지 요약 화면에서 고른다.
+    if (finalSetOwner(exercises)) {
+      router.push({ pathname: '/summary/[id]', params: { id: session.id, resume: '1' } });
+      return;
+    }
+    if (!reopenSession(session.id, Date.now())) return;
+    // 운동하는 중에 지난 기록에서 고친 것을 되돌리면 하던 세트와 어긋난다.
+    dismissUndo();
+    router.replace('/workout');
+  };
+
   const own = picking && picking !== 'FREE' ? (day?.workouts.find((w) => w.session.id === picking.session.id)?.exercises ?? []) : [];
   const pick = (ids: string[]) => {
     setPicking(null);
@@ -106,11 +128,19 @@ export function WorkoutHistoryPage() {
             <Txt className="px-6 pb-2 pt-6 text-muted">{formatDate(date)}</Txt>
             {day ? (
               <>
-                <DayDetail workouts={day.workouts} cardio={day.cardio} selectedSetId={setId} onSelectSet={(id) => {
+                <DayDetail
+                  workouts={day.workouts}
+                  cardio={day.cardio}
+                  selectedSetId={setId}
+                  onSelectSet={(id) => {
                     setReweighing(null);
                     setRemovingId(null);
                     setSetId(id);
-                  }} onPickExercise={pickExercise} />
+                  }}
+                  onPickExercise={pickExercise}
+                  resumable={(w) => active === null && canResume(w, today)}
+                  onResume={resume}
+                />
                 <DayBody date={date} meals={day.meals} bodyWeight={day.bodyWeight} />
                 <View className="mt-4 flex-row px-3">
                   {day.workouts.length === 0 ? <Button label="운동 추가" onPress={() => setAdding(!adding)} /> : null}

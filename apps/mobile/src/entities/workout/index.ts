@@ -1,9 +1,11 @@
 export {
   activeWorkoutQuery,
   addSessionExercise,
+  canResume,
   closeSession,
   createSession,
   deleteSession,
+  finalSetOwner,
   getActiveWorkout,
   getDaySessionId,
   getLastWorkoutDate,
